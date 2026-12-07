@@ -3,3 +3,5 @@ node_modules/
 frontend/uploads/*.png 
 frontend/uploads/*.jpg 
 frontend/uploads/*.jpeg 
+repomix-output.*
+backend/dump.sql
