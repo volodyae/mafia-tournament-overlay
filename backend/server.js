@@ -2,7 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 const app = express();
 const path = require('path');
@@ -17,7 +17,18 @@ const io = new Server(server, {
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '../frontend')));
+// Лёгкий пинг для cron-job.org (без обращения к БД, чтобы Neon мог спать)
+app.get('/healthz', (req, res) => res.status(200).type('text/plain').send('OK'));
+
+app.use(express.static(path.join(__dirname, '../frontend'), {
+  setHeaders: (res, filePath) => {
+    if (/\.(html|js|css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (/\.(svg|png|jpg|jpeg|webp|mp3|ogg|wav)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    }
+  }
+}));
 
 // Делаем io доступным для routes
 app.set('io', io);
@@ -38,7 +49,7 @@ app.use('/api/games', gamesRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/audio', audioRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
-app.use('/audio', express.static(path.join(__dirname, '../frontend/audio')));
+app.use('/audio', express.static(path.join(__dirname, '../frontend/audio'), { maxAge: '7d' }));
 
 // WebSocket setup
 const gameEvents = require('./socket/gameEvents');
@@ -66,10 +77,11 @@ async function autoCreateSuperadmin() {
             return;
         }
 
+        const { v4: uuidv4 } = require('uuid');
         const hash = await bcrypt.hash(password, 10);
         await pool.query(
-            'INSERT INTO users (username, password_hash, role, is_active) VALUES ($1, $2, $3, true)',
-            [username, hash, 'superadmin']
+            'INSERT INTO users (id, username, password_hash, role, is_active) VALUES ($1, $2, $3, $4, true)',
+            [uuidv4(), username, hash, 'superadmin']
         );
         console.log(`Superadmin "${username}" created automatically`);
     } catch (err) {

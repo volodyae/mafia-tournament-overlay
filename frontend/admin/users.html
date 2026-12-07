@@ -57,8 +57,8 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Подписка (дней):</label>
-                        <input type="number" id="subscriptionDays" class="form-input" value="30" min="1" max="365" placeholder="Количество дней">
+                        <label id="subscriptionLabel">Подписка (дней):</label>
+                        <input type="number" id="subscriptionDays" class="form-input" value="30" min="0" max="365" placeholder="Количество дней">
                     </div>
 
                     <div class="form-actions">
@@ -227,6 +227,8 @@
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').placeholder = 'Пароль (мин. 6 символов)';
         document.getElementById('passwordLabel').textContent = 'Пароль:';
+        document.getElementById('subscriptionLabel').textContent = 'Подписка (дней, 0 — без ограничения):';
+        document.getElementById('subscriptionLabel').textContent = 'Подписка (дней, 0 — без ограничения):';
         document.getElementById('subscriptionDays').value = '30';
         userModal.classList.add('active');
     });
@@ -244,7 +246,8 @@
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').placeholder = 'Оставьте пустым, чтобы не менять';
         document.getElementById('passwordLabel').textContent = 'Новый пароль (необязательно):';
-        document.getElementById('subscriptionDays').value = '30';
+        document.getElementById('subscriptionLabel').textContent = 'Продлить подписку (дней, 0 — не менять):';
+        document.getElementById('subscriptionDays').value = '0';
         userModal.classList.add('active');
     }
 
@@ -254,11 +257,13 @@
 
         const login = document.getElementById('userLogin').value.trim();
         const password = document.getElementById('userPassword').value;
-        const days = parseInt(document.getElementById('subscriptionDays').value) || 30;
+        const rawDays = parseInt(document.getElementById('subscriptionDays').value, 10);
+        const days = Number.isNaN(rawDays) ? 0 : Math.max(0, rawDays);
 
         if (editingUserId) {
             try {
-                const updateData = { subscription_days: days };
+                const updateData = {};
+                if (days > 0) updateData.subscription_days = days;
                 if (password && password.length >= 6) {
                     updateData.new_password = password;
                 } else if (password && password.length > 0 && password.length < 6) {

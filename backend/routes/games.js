@@ -418,30 +418,38 @@ router.post('/:id/seating', requireAuth, async (req, res) => {
     await client.query('BEGIN');
 
     const currentRes = await client.query(
-      'SELECT player_id, role, team, is_eliminated, elimination_reason FROM game_seating WHERE game_id = $1',
+      'SELECT player_id, role, team, is_eliminated, elimination_reason, card, is_critical, fouls FROM game_seating WHERE game_id = $1',
       [gameId]
     );
     const currentMap = new Map(
-      currentRes.rows.map(row => [row.player_id, { 
-        role: row.role, 
+      currentRes.rows.map(row => [row.player_id, {
+        role: row.role,
         team: row.team,
         is_eliminated: row.is_eliminated,
-        elimination_reason: row.elimination_reason
+        elimination_reason: row.elimination_reason,
+        card: row.card || 'none',
+        is_critical: row.is_critical === true,
+        fouls: row.fouls || 0
       }])
     );
 
     await client.query('DELETE FROM game_seating WHERE game_id = $1', [gameId]);
 
     for (const seat of seating) {
-      const prev = currentMap.get(seat.player_id) || { 
-        role: 'civilian', team: 'red', is_eliminated: false, elimination_reason: null
+      const prev = currentMap.get(seat.player_id) || {
+        role: 'civilian', team: 'red', is_eliminated: false, elimination_reason: null, card: 'none', is_critical: false, fouls: 0
       };
 
       await client.query(
-        `INSERT INTO game_seating (id, game_id, player_id, position, role, team, is_eliminated, elimination_reason)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [uuidv4(), gameId, seat.player_id, seat.position, prev.role, prev.team, prev.is_eliminated, prev.elimination_reason]
+        `INSERT INTO game_seating (id, game_id, player_id, position, role, team, is_eliminated, elimination_reason, card, is_critical, fouls)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [uuidv4(), gameId, seat.player_id, seat.position, prev.role, prev.team, prev.is_eliminated, prev.elimination_reason, prev.card, prev.is_critical, prev.fouls]
       );
+    }
+
+    if (await isGameConfirmed(client, gameId)) {
+      const tournamentId = await getTournamentIdByGame(client, gameId);
+      if (tournamentId) await recalcTournamentCiAndLh(client, tournamentId);
     }
 
     await client.query('COMMIT');
@@ -496,25 +504,26 @@ router.post('/:id/roles', requireAuth, async (req, res) => {
 
 // Обновить список выставленных на голосование
 router.put('/:id/nominees', requireAuth, async (req, res) => {
+  const gameId = req.params.id;
+  const { player_ids } = req.body;
+
+  if (!Array.isArray(player_ids)) {
+    return res.status(400).json({ error: 'player_ids must be an array' });
+  }
+
+  const client = await pool.connect();
   try {
-    const gameId = req.params.id;
-    const { player_ids } = req.body;
-
-    if (!Array.isArray(player_ids)) {
-      return res.status(400).json({ error: 'player_ids must be an array' });
-    }
-
-    await pool.query('DELETE FROM voting_nominees WHERE game_id = $1', [gameId]);
+    await client.query('BEGIN');
+    await client.query('DELETE FROM voting_nominees WHERE game_id = $1', [gameId]);
 
     const uniqueIds = [...new Set(player_ids)];
-
     for (let index = 0; index < uniqueIds.length; index++) {
-      const playerId = uniqueIds[index];
-      await pool.query(
+      await client.query(
         `INSERT INTO voting_nominees (id, game_id, player_id, position) VALUES ($1, $2, $3, $4)`,
-        [uuidv4(), gameId, playerId, index + 1]
+        [uuidv4(), gameId, uniqueIds[index], index + 1]
       );
     }
+    await client.query('COMMIT');
 
     const nominees = await pool.query(
       `SELECT vn.*, p.nickname
@@ -527,8 +536,11 @@ router.put('/:id/nominees', requireAuth, async (req, res) => {
 
     res.json(nominees.rows);
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('Error updating nominees:', error);
     res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
   }
 });
 
@@ -849,25 +861,28 @@ router.post('/:id/player-card', requireAuth, async (req, res) => {
     if (card === 'yellow') finalCard = 'yellow';
     if (card === 'red') finalCard = 'red';
 
-    const result = await pool.query(
-      `UPDATE game_seating SET card = $1 WHERE game_id = $2 AND player_id = $3 RETURNING *`,
+    const prevRes = await pool.query(
+      `SELECT card FROM game_seating WHERE game_id = $1 AND player_id = $2`,
+      [gameId, player_id]
+    );
+    if (prevRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Seating record not found for this player in game' });
+    }
+    const prevCard = prevRes.rows[0].card;
+
+    await pool.query(
+      `UPDATE game_seating SET card = $1 WHERE game_id = $2 AND player_id = $3`,
       [finalCard, gameId, player_id]
     );
 
-        if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Seating record not found for this player in game' });
-    }
-
     if (finalCard === 'red') {
-      // Красная карточка — удаляем игрока
       await pool.query(
         `UPDATE game_seating SET is_eliminated = TRUE, elimination_reason = 'removed'
          WHERE game_id = $1 AND player_id = $2`,
         [gameId, player_id]
       );
-    } else {
-      // Карточка снята или изменена на жёлтую — снимаем удаление,
-      // но только если игрок был удалён именно по красной карточке (reason = 'removed')
+    } else if (prevCard === 'red') {
+      // Снимаем удаление ТОЛЬКО если предыдущая карточка была красной (не трогаем удаление за 4 фола)
       await pool.query(
         `UPDATE game_seating SET is_eliminated = FALSE, elimination_reason = NULL
          WHERE game_id = $1 AND player_id = $2 AND elimination_reason = 'removed'`,

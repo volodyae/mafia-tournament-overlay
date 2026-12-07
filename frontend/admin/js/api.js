@@ -238,13 +238,8 @@ const API = {
     body: JSON.stringify({ player_id: playerId, delta })
   });
 },
-    async getGameScores(gameId) {
+  async getGameScores(gameId) {
     return this.request(`/games/${gameId}/scores`);
-  },
-    async setPlayerCritical(gameId, playerId, is_critical) {
-    return this.request(`/games/${gameId}/player-critical`, {
-      method: 'POST', body: JSON.stringify({ player_id: playerId, is_critical })
-    });
   },
 async getTournamentAccess(tournamentId) {
   return this.request(`/tournaments/${tournamentId}/access`);
