@@ -515,7 +515,29 @@ body.game-page .content {
 #rolesSection.roles-visible .pl-row[data-role="mafia"]    { box-shadow: inset 3.5px 0 0 #6E6E73; }
 #rolesSection.roles-visible .pl-row[data-role="don"]      { box-shadow: inset 3.5px 0 0 #FFFFFF; }
 
-.pl-row.is-out { opacity: 0.36; }
+.pl-row.is-out {
+  opacity: 0.34;
+  background: rgba(0, 0, 0, 0.28);
+}
+.pl-row.is-out .pl-nick-text {
+  color: var(--tx-1);
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.3);
+}
+.pl-out-ic {
+  width: 13px;
+  height: 13px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  opacity: 0.85;
+}
+.pl-out-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--danger);
+  margin-left: 6px;
+  vertical-align: 1px;
+}
 .pl-row.pickable { cursor: pointer; }
 .pl-row.pickable:hover { background: rgba(255, 159, 10, 0.08); }
 .pl-row.picked { background: var(--acc-soft); opacity: 1; }
@@ -841,7 +863,10 @@ body.game-page .content {
   .pl-btn { height: 29px; padding: 0 8px; font-size: 11.5px; }
 
   .studio-table { font-size: 11.5px; }
-  .studio-table .form-input { width: 42px; height: 27px; font-size: 12px; padding: 0 2px; }
+  .studio-table .form-input { width: 64px; height: 30px; font-size: 13px; padding: 0 5px; }
+  #resultEditBlock .studio-table .form-input { width: 52px; text-align: center; }
+  #resultEditBlock .studio-table .form-input::-webkit-inner-spin-button,
+  #resultEditBlock .studio-table .form-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
   .music-progress, .music-volume { display: none; }
 }

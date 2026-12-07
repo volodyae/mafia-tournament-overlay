@@ -120,6 +120,20 @@ function connectWebSocket() {
   }
 }
 
+function getAdminOutReason(playerId) {
+  if (!gameData) return null;
+  const seat = gameData.seating?.find(s => s.player_id === playerId);
+  if (seat && seat.is_eliminated) return 'removed';
+  if (gameData.rounds) {
+    for (const r of gameData.rounds) {
+      if (!r) continue;
+      if (!r.mafia_miss && r.mafia_kill_player_id === playerId) return 'killed';
+      if (!r.nobody_voted_out && Array.isArray(r.voted_out_players) && r.voted_out_players.includes(playerId)) return 'voted';
+    }
+  }
+  return null;
+}
+
 function isPlayerOut(playerId) {
   if (!gameData) return false;
 
@@ -381,7 +395,7 @@ function renderRoles() {
         <div class="pl-num">${seat.position}</div>
 
         <div class="pl-name-wrap">
-            <span class="pl-nick-text">${seat.nickname}</span>
+            <span class="pl-nick-text">${seat.nickname}${outBadge}</span>
             <select class="form-select seating-player-select" data-position="${seat.position}" onchange="updateAvailablePlayers()">
                 <option value="">Выберите игрока</option>
                 ${tournamentPlayers.map(p => `
@@ -726,7 +740,7 @@ async function openScoresModal() {
             step="${scoreStep}"
             min="0"
             ${bonusMaxAttr}
-            style="max-width:80px; padding:6px 8px; min-height:0;">
+            >
         </td>
         <td style="padding:4px 8px;">
           <input
@@ -736,7 +750,7 @@ async function openScoresModal() {
             value="0"
             step="${scoreStep}"
             max="0"
-            style="max-width:80px; padding:6px 8px; min-height:0;">
+            >
         </td>
         <td style="padding:4px 8px;">
           <input
@@ -745,7 +759,7 @@ async function openScoresModal() {
             data-player-id="${seat.player_id}"
             value="${autoPenalty}"
             step="0.05"
-            style="max-width:80px; padding:6px 8px; min-height:0;">
+            >
         </td>
       </tr>
     `;
