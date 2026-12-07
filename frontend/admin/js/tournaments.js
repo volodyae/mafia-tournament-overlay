@@ -39,7 +39,7 @@ function renderTournaments() {
             <h3>🏆 ${tournament.name}</h3>
             <div class="tournament-meta">
                 📅 ${UI.formatDate(tournament.created_at)}<br>
-                🎮 Игр: ${tournament.total_games} | 🪑 Столов: ${tournament.total_tables}<br>
+                🎮 Игр: ${tournament.total_games} | 🪑 Столов: ${tournament.total_tables} | ⚖️ ${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}<br>
                 ${tournament.status === 'active' 
                     ? '<span style="color: var(--success);">✅ Активен</span>' 
                     : '<span style="color: var(--text-secondary);">Завершён</span>'}
@@ -91,6 +91,7 @@ createTournamentForm.addEventListener('submit', async (e) => {
 
     const data = {
         name: document.getElementById('tournamentName').value.trim(),
+        scoring_system: document.getElementById('scoringSystem')?.value || 'bmf',
         total_games: parseInt(document.getElementById('totalGames').value),
         total_tables: parseInt(document.getElementById('totalTables').value),
         player_ids: [] // Пока без игроков (добавим позже)

@@ -128,7 +128,7 @@ async function loadGameData() {
 function updateNextGameButton() {
   const btn = document.getElementById('nextGameBtn');
   if (!btn || !gameData) return;
-  const total = Number(gameData.total_games) || null;
+  const total = Number(gameData.tournament_total_games || gameData.total_games) || null;
   // Кнопка видна всегда, но блокируется на последней игре
     if (total && gameNumber >= total) {
     btn.disabled = true;
@@ -198,21 +198,25 @@ function renderResultEditTable(scoresData) {
   });
 
   // Сортировка по позиции для стабильного вида
+  const isMsl = gameData?.scoring_system === 'msl';
+  const winPoints = isMsl ? 2.5 : 1;
+  const scoreStep = isMsl ? '0.25' : '0.1';
+  const bonusMaxAttr = isMsl ? 'max="5"' : '';
   const sorted = scores.slice().sort((a, b) => a.position - b.position);
 
   body.innerHTML = sorted.map(s => {
-    const win = (editWinnerTeam !== 'draw' && s.team === editWinnerTeam) ? 1 : 0;
+    const win = (editWinnerTeam !== 'draw' && s.team === editWinnerTeam) ? winPoints : 0;
     return `
       <tr data-player-id="${s.player_id}" data-team="${s.team}">
         <td style="padding:4px 6px;">${s.position}</td>
         <td style="padding:4px 6px;">${s.nickname}</td>
         <td style="text-align:center; padding:4px 6px;" class="cell-win">${win === 1 ? '1' : '—'}</td>
         <td style="text-align:center; padding:4px 6px;">
-          <input type="number" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="0.1" min="0"
+          <input type="number" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="${scoreStep}" min="0" ${bonusMaxAttr}
                  style="max-width:70px; padding:4px 6px; min-height:0;">
         </td>
         <td style="text-align:center; padding:4px 6px;">
-          <input type="number" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="0.1" max="0"
+          <input type="number" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="${scoreStep}" max="0"
                  style="max-width:70px; padding:4px 6px; min-height:0;">
         </td>
         <td style="text-align:center; padding:4px 6px;">
@@ -639,6 +643,9 @@ async function openScoresModal() {
     console.error('Не удалось получить авто-штрафы карточек:', e);
   }
 
+  const isMsl = gameData?.scoring_system === 'msl';
+  const scoreStep = isMsl ? '0.25' : '0.1';
+  const bonusMaxAttr = isMsl ? 'max="5"' : '';
   scoresTableBody.innerHTML = gameData.seating
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -654,8 +661,9 @@ async function openScoresModal() {
             class="form-input score-bonus"
             data-player-id="${seat.player_id}"
             value="0"
-            step="0.1"
+            step="${scoreStep}"
             min="0"
+            ${bonusMaxAttr}
             style="max-width:80px; padding:6px 8px; min-height:0;">
         </td>
         <td style="padding:4px 8px;">
@@ -664,7 +672,7 @@ async function openScoresModal() {
             class="form-input score-penalty"
             data-player-id="${seat.player_id}"
             value="0"
-            step="0.1"
+            step="${scoreStep}"
             max="0"
             style="max-width:80px; padding:6px 8px; min-height:0;">
         </td>

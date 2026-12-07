@@ -58,7 +58,8 @@ router.get('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
 router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { name, total_games, total_tables } = req.body;
+    const { name, total_games, total_tables, scoring_system } = req.body;
+    const system = scoring_system === 'msl' ? 'msl' : 'bmf';
     if (!name || !total_games) {
       return res.status(400).json({ error: 'name and total_games are required' });
     }
@@ -68,10 +69,10 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     const tablesCount = total_tables || 1;
 
     const tournamentResult = await client.query(
-      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [tournamentId, name, total_games, tablesCount, req.user.id]
+      [tournamentId, name, total_games, tablesCount, req.user.id, system]
     );
 
     const gamesValues = [];
@@ -106,16 +107,18 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
 // Обновить турнир
 router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   try {
-    const { name, total_games, total_tables, status } = req.body;
+    const { name, total_games, total_tables, status, scoring_system } = req.body;
+    const validSys = (scoring_system === 'bmf' || scoring_system === 'msl') ? scoring_system : null;
     const result = await pool.query(
       `UPDATE tournaments
        SET name = COALESCE($1, name),
            total_games = COALESCE($2, total_games),
            total_tables = COALESCE($3, total_tables),
-           status = COALESCE($4, status)
-       WHERE id = $5
+           status = COALESCE($4, status),
+           scoring_system = COALESCE($5, scoring_system)
+       WHERE id = $6
        RETURNING *`,
-      [name, total_games, total_tables, status, req.params.id]
+      [name, total_games, total_tables, status, validSys, req.params.id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Tournament not found' });
@@ -261,14 +264,14 @@ router.get('/:id/standings', async (req, res) => {
          COUNT(DISTINCT gps.game_id) AS games_played,
          COALESCE(SUM(gps.total_score), 0) AS total_score,
          COALESCE(SUM(gps.total_score - gps.win_score), 0) AS total_extra,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score = 1) AS wins,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score = 1 AND gs.role IN ('don', 'sheriff')) AS wins_as_don_sheriff,
+         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score > 0) AS wins,
+         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score > 0 AND gs.role IN ('don', 'sheriff')) AS wins_as_don_sheriff,
          COUNT(DISTINCT gps.game_id) FILTER (
            WHERE gr1.mafia_kill_player_id = gps.player_id
              AND gr1.mafia_miss = FALSE
              AND gs.team = 'red'
          ) AS first_night_deaths,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score = 0 AND gs.role IN ('don', 'sheriff')) AS losses_as_don_sheriff
+         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score = 0 AND gres.winner_team != 'draw' AND gs.role IN ('don', 'sheriff')) AS losses_as_don_sheriff
        FROM game_player_scores gps
        INNER JOIN games g ON g.id = gps.game_id
        INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE

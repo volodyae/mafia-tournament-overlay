@@ -20,16 +20,25 @@ function getIO(req) {
 //   - жёлтая карточка -> -0.15 * (порядковый номер жёлтой по турниру)
 //   - красная и удаление не суммируются (взаимоисключающие)
 // dbClient — pool или client (для работы внутри транзакции)
-async function calcCardPenaltyForPlayer(dbClient, tournamentId, gameNumber, seat) {
+async function getTournamentScoringSystem(dbClient, tournamentId) {
+  const res = await dbClient.query('SELECT scoring_system FROM tournaments WHERE id = $1', [tournamentId]);
+  return res.rows[0]?.scoring_system === 'msl' ? 'msl' : 'bmf';
+}
+
+function calcMslCi(totalGames, killOrderIndex) {
+  if (killOrderIndex <= 0) return 0;
+  const freeKills = totalGames >= 25 ? 2 : (totalGames > 12 ? 1 : 0);
+  const eff = killOrderIndex - freeKills;
+  return eff <= 0 ? 0 : Math.min(2.0, eff * 0.5);
+}
+
+async function calcCardPenaltyForPlayer(dbClient, tournamentId, gameNumber, seat, scoringSystemOpt = null) {
+  const scoringSystem = scoringSystemOpt || await getTournamentScoringSystem(dbClient, tournamentId);
   let penalty = 0;
 
-  const isRemovedOrRed =
-    seat.card === 'red' ||
-    (seat.is_eliminated && seat.elimination_reason === 'removed');
-
-  if (isRemovedOrRed) {
-    // Удаление / красная карточка: -1 на критике, иначе -0.5
-    penalty += seat.is_critical ? -1 : -0.5;
+  if (scoringSystem === 'bmf') {
+    const isRemovedOrRed = seat.card === 'red' || (seat.is_eliminated && seat.elimination_reason === 'removed');
+    if (isRemovedOrRed) penalty += seat.is_critical ? -1 : -0.5;
   }
 
   if (seat.card === 'yellow') {
@@ -46,7 +55,7 @@ async function calcCardPenaltyForPlayer(dbClient, tournamentId, gameNumber, seat
       [tournamentId, gameNumber, seat.player_id]
     );
     const yellowIndex = parseInt(yellowRes.rows[0].cnt, 10) || 1;
-    penalty += -0.15 * yellowIndex;
+    penalty += (scoringSystem === 'msl' ? -0.5 : -0.15) * yellowIndex;
   }
 
   // Округляем до 2 знаков, чтобы не копить погрешность float
@@ -61,6 +70,7 @@ async function calcCardPenaltyForPlayer(dbClient, tournamentId, gameNumber, seat
 // турнира для указанного игрока. Вызывается при изменении карточки,
 // удаления или критичности в любой игре.
 async function recalcTournamentPenaltiesForPlayer(dbClient, tournamentId, playerId) {
+  const scoringSystem = await getTournamentScoringSystem(dbClient, tournamentId);
   // Берём все подтверждённые игры турнира, где этот игрок есть в scores
   const gamesRes = await dbClient.query(
     `SELECT g.id AS game_id, g.game_number
@@ -84,7 +94,7 @@ async function recalcTournamentPenaltiesForPlayer(dbClient, tournamentId, player
     const seat = seatRes.rows[0];
 
     const newCardPenalty = await calcCardPenaltyForPlayer(
-      dbClient, tournamentId, gameRow.game_number, seat
+      dbClient, tournamentId, gameRow.game_number, seat, scoringSystem
     );
 
     // Обновляем card_penalty и пересчитываем total_score
@@ -105,6 +115,219 @@ async function getTournamentIdByGame(dbClient, gameId) {
     [gameId]
   );
   return res.rows[0]?.tournament_id || null;
+}
+// Хелпер: проверить, подтверждён ли результат конкретной игры
+async function isGameConfirmed(dbClient, gameId) {
+  const res = await dbClient.query(
+    'SELECT confirmed FROM game_results WHERE game_id = $1',
+    [gameId]
+  );
+  return res.rows[0]?.confirmed === true;
+}
+
+// Хелпер: безопасно распарсить voted_out_players из строки/JSONB в массив
+function parseVotedOutPlayers(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+// Хелпер: определить дистанцию игр конкретного игрока в турнире для расчёта B (п. 8 BMF)
+async function getPlayerDistanceGames(dbClient, tournamentId, playerId, totalGames, totalPlayersCount) {
+  // Сколько игр уже рассажено с участием этого игрока в турнире
+  const seatedRes = await dbClient.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE gs.player_id = $2) AS player_seated_games,
+       COUNT(DISTINCT g.id) AS games_with_seating
+     FROM games g
+     INNER JOIN game_seating gs ON gs.game_id = g.id
+     WHERE g.tournament_id = $1`,
+    [tournamentId, playerId]
+  );
+
+  const playerSeatedGames = parseInt(seatedRes.rows[0]?.player_seated_games, 10) || 0;
+  const gamesWithSeating = parseInt(seatedRes.rows[0]?.games_with_seating, 10) || 0;
+
+  // Если рассадка уже сформирована на весь турнир (>= totalGames), берём точное число игр игрока
+  if (totalGames > 0 && gamesWithSeating >= totalGames && playerSeatedGames > 0) {
+    return playerSeatedGames;
+  }
+
+  // Если участников в турнире больше 10 (ротация за 1 столом), оцениваем дистанцию игрока пропорционально,
+  // но не меньше уже фактически рассаженных у него игр
+  if (totalPlayersCount > 10 && totalGames > 0) {
+    const estimated = Math.round((totalGames * 10) / totalPlayersCount);
+    return Math.max(playerSeatedGames, estimated);
+  }
+
+  // Стандартный турнир на 10 игроков: дистанция равна total_games турнира
+  return Math.max(playerSeatedGames, totalGames);
+}
+
+// Каскадный пересчёт win_score, lh_score, ci_score и total_score
+// во ВСЕХ подтверждённых играх турнира (вызывается при подтверждении игры
+// и при правке ролей / 1-го круга / ЛХ в уже подтверждённой игре).
+async function recalcTournamentCiAndLh(dbClient, tournamentId) {
+  const tournamentRes = await dbClient.query(
+    `SELECT
+       t.total_games,
+       t.scoring_system,
+       (SELECT COUNT(*) FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players_count
+     FROM tournaments t
+     WHERE t.id = $1`,
+    [tournamentId]
+  );
+  if (tournamentRes.rows.length === 0) return;
+
+  const totalGames = parseInt(tournamentRes.rows[0].total_games, 10) || 0;
+  const isMsl = tournamentRes.rows[0].scoring_system === 'msl';
+  const winPoints = isMsl ? 2.5 : 1.0;
+  const mslKillOrder = new Map();
+  const totalPlayersCount = parseInt(tournamentRes.rows[0].players_count, 10) || 0;
+
+  // Все подтверждённые игры турнира
+  const confirmedGamesRes = await dbClient.query(
+    `SELECT g.id AS game_id, gr.winner_team
+     FROM games g
+     INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
+     WHERE g.tournament_id = $1
+     ORDER BY g.game_number ASC`,
+    [tournamentId]
+  );
+  if (confirmedGamesRes.rows.length === 0) return;
+
+  const confirmedGameIds = confirmedGamesRes.rows.map(r => r.game_id);
+
+  // Рассадка по всем подтверждённым играм
+  const seatingRes = await dbClient.query(
+    `SELECT game_id, player_id, role, team
+     FROM game_seating
+     WHERE game_id = ANY($1::uuid[])`,
+    [confirmedGameIds]
+  );
+
+  // Первые круги всех подтверждённых игр
+  const rounds1Res = await dbClient.query(
+    `SELECT game_id, mafia_kill_player_id, mafia_miss, voted_out_players
+     FROM game_rounds
+     WHERE game_id = ANY($1::uuid[]) AND round_number = 1`,
+    [confirmedGameIds]
+  );
+
+  // Лучшие ходы всех подтверждённых игр
+  const bestMovesRes = await dbClient.query(
+    `SELECT game_id, first_killed_player_id, suspect_1, suspect_2, suspect_3
+     FROM best_move
+     WHERE game_id = ANY($1::uuid[])`,
+    [confirmedGameIds]
+  );
+
+  // Индексируем данные по game_id
+  const seatingByGame = new Map();
+  for (const s of seatingRes.rows) {
+    if (!seatingByGame.has(s.game_id)) seatingByGame.set(s.game_id, new Map());
+    seatingByGame.get(s.game_id).set(s.player_id, s);
+  }
+
+  const round1ByGame = new Map(rounds1Res.rows.map(r => [r.game_id, r]));
+  const bestMoveByGame = new Map(bestMovesRes.rows.map(bm => [bm.game_id, bm]));
+
+  // 1. Считаем i (общее число первых отстрелов за красную команду в подтверждённых играх турнира) для каждого игрока
+  const firstKillCounts = new Map();
+  for (const gRow of confirmedGamesRes.rows) {
+    const r1 = round1ByGame.get(gRow.game_id);
+    if (!r1 || r1.mafia_miss || !r1.mafia_kill_player_id) continue;
+
+    const gameMap = seatingByGame.get(gRow.game_id);
+    const killedSeat = gameMap ? gameMap.get(r1.mafia_kill_player_id) : null;
+    if (killedSeat && killedSeat.team === 'red') {
+      firstKillCounts.set(
+        killedSeat.player_id,
+        (firstKillCounts.get(killedSeat.player_id) || 0) + 1
+      );
+    }
+  }
+
+  // 2. Вычисляем базовый Ci (ciBase) для каждого игрока, у которого i > 0
+  const ciBaseByPlayer = new Map();
+  for (const [playerId, i] of firstKillCounts.entries()) {
+    const playerDistance = await getPlayerDistanceGames(
+      dbClient, tournamentId, playerId, totalGames, totalPlayersCount
+    );
+    const B = Math.max(4, Math.round(playerDistance * 0.4));
+    const ciBase = i <= B ? (i * 0.4) / B : 0.4;
+    ciBaseByPlayer.set(playerId, ciBase);
+  }
+
+  // 3. Пересчитываем баллы в каждой подтверждённой игре
+  for (const gRow of confirmedGamesRes.rows) {
+    const gId = gRow.game_id;
+    const winnerTeam = gRow.winner_team;
+    const gameSeats = seatingByGame.get(gId) || new Map();
+    const r1 = round1ByGame.get(gId) || null;
+    const bm = bestMoveByGame.get(gId) || null;
+
+    const firstKilledId = (r1 && !r1.mafia_miss && r1.mafia_kill_player_id)
+      ? r1.mafia_kill_player_id
+      : null;
+
+    // Пункт 7.7 Правил BMF: если в первый день заголосовали >= 2 игроков, баллы за ЛХ не начисляются
+    const votedOutDay1 = r1 ? parseVotedOutPlayers(r1.voted_out_players) : [];
+    const lhAllowed = votedOutDay1.length < 2;
+
+    const suspects = bm
+      ? [bm.suspect_1, bm.suspect_2, bm.suspect_3].filter(Boolean)
+      : [];
+    // На всякий случай убираем дубли номеров в ЛХ (п. 7.4 — только уникальные номера)
+    const uniqueSuspects = [...new Set(suspects)];
+
+    let blackCountInLH = 0;
+    for (const pid of uniqueSuspects) {
+      const s = gameSeats.get(pid);
+      if (s && (s.role === 'mafia' || s.role === 'don')) {
+        blackCountInLH++;
+      }
+    }
+    const hasBlackInLH = blackCountInLH > 0;
+    const redWon = winnerTeam === 'red';
+
+    let ciMultiplier = 0;
+    if (hasBlackInLH && !redWon) ciMultiplier = 1.0;
+    else if (hasBlackInLH && redWon) ciMultiplier = 0.5;
+    else if (!hasBlackInLH && !redWon) ciMultiplier = 0.5;
+    else if (!hasBlackInLH && redWon) ciMultiplier = 0.25;
+
+    let curMslKill = 0;
+    if (isMsl && firstKilledId && gameSeats.get(firstKilledId)?.team === 'red') {
+      curMslKill = (mslKillOrder.get(firstKilledId) || 0) + 1;
+      mslKillOrder.set(firstKilledId, curMslKill);
+    }
+    for (const [playerId, seat] of gameSeats.entries()) {
+      const winScore = (winnerTeam !== 'draw' && seat.team === winnerTeam) ? winPoints : 0.0;
+      let lhScore = 0;
+      let ciScore = 0;
+      if (firstKilledId && playerId === firstKilledId && seat.team === 'red') {
+        if (lhAllowed) {
+          if (blackCountInLH >= 3) lhScore = isMsl ? 1.0 : 0.5;
+          else if (blackCountInLH >= 2) lhScore = isMsl ? 0.5 : 0.3;
+        }
+        ciScore = isMsl ? calcMslCi(totalGames, curMslKill) : (Math.round((ciBaseByPlayer.get(playerId) || 0) * ciMultiplier * 100) / 100);
+      }
+      if (isMsl) {
+        const maxB = Math.max(0, 7.5 - winScore);
+        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, judge_bonus = LEAST(judge_bonus, $6), lh_score = $2, ci_score = $3, total_score = ROUND(($1 + LEAST(judge_bonus, $6) + penalty_score + card_penalty + $2 + $3)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, maxB]);
+      } else {
+        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, lh_score = $2, ci_score = $3, total_score = ROUND(($1 + judge_bonus + penalty_score + card_penalty + $2 + $3)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId]);
+      }
+    }
+  }
 }
 
 // Получить игру по номеру внутри турнира
@@ -253,6 +476,13 @@ router.post('/:id/roles', requireAuth, async (req, res) => {
       );
     }
 
+    if (await isGameConfirmed(client, gameId)) {
+      const tournamentId = await getTournamentIdByGame(client, gameId);
+      if (tournamentId) {
+        await recalcTournamentCiAndLh(client, tournamentId);
+      }
+    }
+
     await client.query('COMMIT');
     res.json({ success: true });
   } catch (error) {
@@ -368,6 +598,10 @@ router.post('/:id/rounds', requireAuth, async (req, res) => {
 
     const round = result.rows[0];
     await syncBestMoveFromRound(gameId, round);
+    if (round.round_number === 1 && await isGameConfirmed(pool, gameId)) {
+      const tournamentId = await getTournamentIdByGame(pool, gameId);
+      if (tournamentId) await recalcTournamentCiAndLh(pool, tournamentId);
+    }
     res.json(round);
   } catch (error) {
     console.error('Error adding round:', error);
@@ -422,6 +656,11 @@ router.put('/:id/rounds/:roundNumber', requireAuth, async (req, res) => {
       await syncBestMoveFromRound(gameId, round);
     }
 
+    if (roundNumber === 1 && await isGameConfirmed(pool, gameId)) {
+      const tournamentId = await getTournamentIdByGame(pool, gameId);
+      if (tournamentId) await recalcTournamentCiAndLh(pool, tournamentId);
+    }
+
     res.json(round);
   } catch (error) {
     console.error('Error updating round:', error);
@@ -446,6 +685,11 @@ router.post('/:id/best-move', requireAuth, async (req, res) => {
        RETURNING *`,
       [uuidv4(), gameId, first_killed_player_id, suspect_1, suspect_2, suspect_3]
     );
+
+    if (await isGameConfirmed(pool, gameId)) {
+      const tournamentId = await getTournamentIdByGame(pool, gameId);
+      if (tournamentId) await recalcTournamentCiAndLh(pool, tournamentId);
+    }
 
     res.json(result.rows[0]);
   } catch (error) {
@@ -726,9 +970,14 @@ router.post('/:id/result-confirm', requireAuth, async (req, res) => {
       `SELECT tournament_id, game_number FROM games WHERE id = $1`,
       [gameId]
     );
+    if (gameRes.rows.length === 0) {
+      throw new Error('Game not found');
+    }
     const tournamentId = gameRes.rows[0].tournament_id;
     const gameNumber = gameRes.rows[0].game_number;
-
+    const scoringSystem = await getTournamentScoringSystem(client, tournamentId);
+    const isMsl = scoringSystem === 'msl';
+    const winPoints = isMsl ? 2.5 : 1.0;
 
     const seatingRes = await client.query(
       `SELECT position, player_id, role, team, card, is_eliminated, elimination_reason, is_critical
@@ -736,135 +985,48 @@ router.post('/:id/result-confirm', requireAuth, async (req, res) => {
       [gameId]
     );
 
-    const roundsRes = await client.query(
-      `SELECT * FROM game_rounds WHERE game_id = $1 ORDER BY round_number ASC`,
-      [gameId]
-    );
-
-    const bestMoveRes = await client.query(
-      `SELECT * FROM best_move WHERE game_id = $1`,
-      [gameId]
-    );
-    const bestMove = bestMoveRes.rows[0] || null;
-
     const seatingByPlayer = new Map(
       seatingRes.rows.map(s => [s.player_id, s])
     );
 
-    const firstRound = roundsRes.rows.find(r => r.round_number === 1) || null;
-    const firstKilledId =
-      firstRound && !firstRound.mafia_miss ? firstRound.mafia_kill_player_id : null;
-
-    // === Расчёт Ci ===
-    let ciForFirstKilled = 0;
-
-    if (firstKilledId) {
-      const firstKilledSeat = seatingByPlayer.get(firstKilledId);
-
-      if (firstKilledSeat && firstKilledSeat.team === 'red') {
-        const tournamentRes = await client.query(
-          `SELECT total_games FROM tournaments WHERE id = $1`,
-          [tournamentId]
-        );
-        const totalGames = tournamentRes.rows[0]?.total_games || 0;
-        const B = Math.max(4, Math.round(totalGames * 0.4));
-
-        const firstKillCountRes = await client.query(
-          `SELECT COUNT(*) AS cnt
-           FROM game_rounds gr
-           INNER JOIN games g ON g.id = gr.game_id
-           INNER JOIN game_seating gs ON gs.game_id = gr.game_id AND gs.player_id = gr.mafia_kill_player_id
-           WHERE g.tournament_id = $1
-             AND gr.round_number = 1
-             AND gr.mafia_miss = FALSE
-             AND gr.mafia_kill_player_id = $2
-             AND gs.team = 'red'`,
-          [tournamentId, firstKilledId]
-        );
-        const i = parseInt(firstKillCountRes.rows[0].cnt, 10);
-
-        const ciBase = i <= B ? (i * 0.4) / B : 0.4;
-
-        const suspects = bestMove
-          ? [bestMove.suspect_1, bestMove.suspect_2, bestMove.suspect_3].filter(Boolean)
-          : [];
-
-        let hasBlackInLH = false;
-        for (const pid of suspects) {
-          const s = seatingByPlayer.get(pid);
-          if (s && (s.role === 'mafia' || s.role === 'don')) {
-            hasBlackInLH = true;
-            break;
-          }
-        }
-
-        const redWon = winnerTeam === 'red';
-
-        let ciMultiplier = 0;
-        if (hasBlackInLH && !redWon) ciMultiplier = 1.0;
-        else if (hasBlackInLH && redWon) ciMultiplier = 0.5;
-        else if (!hasBlackInLH && !redWon) ciMultiplier = 0.5;
-        else if (!hasBlackInLH && redWon) ciMultiplier = 0.25;
-
-        ciForFirstKilled = Math.round(ciBase * ciMultiplier * 100) / 100;
-      }
-    }
-
+    // 1. Сохраняем ручные баллы судьи, штрафы и штрафы за карточки для текущей игры
     for (const js of judge_scores) {
       const seat = seatingByPlayer.get(js.player_id);
       if (!seat) continue;
 
-      const judgeBonus = Number(js.bonus) || 0;
-      // Ручной штраф судьи (минусы) — приходит отдельным полем
-      const penaltyScore = Number(js.penalty) || 0;
-      // При ничьей никто не получает балл за победу
-      const winScore = (winnerTeam !== 'draw' && seat.team === winnerTeam) ? 1.0 : 0.0;
+      let judgeBonus = Math.max(0, Number(js.bonus) || 0);
+      const penaltyScore = Math.min(0, Number(js.penalty) || 0);
+      const winScore = (winnerTeam !== 'draw' && seat.team === winnerTeam) ? winPoints : 0.0;
+      if (isMsl) judgeBonus = Math.min(judgeBonus, 5.0, Math.max(0, 7.5 - winScore));
 
-      let lhScore = 0;
-      if (firstKilledId && seat.player_id === firstKilledId && seat.team === 'red') {
-        const suspects = bestMove
-          ? [bestMove.suspect_1, bestMove.suspect_2, bestMove.suspect_3].filter(Boolean)
-          : [];
-        let blackCount = 0;
-        for (const pid of suspects) {
-          const s = seatingByPlayer.get(pid);
-          if (s && (s.role === 'mafia' || s.role === 'don')) blackCount++;
-        }
-        if (blackCount >= 3) lhScore = 0.5;
-        else if (blackCount >= 2) lhScore = 0.3;
-      }
-
-            let ciScore = 0;
-      if (firstKilledId && seat.player_id === firstKilledId && seat.team === 'red') {
-        ciScore = ciForFirstKilled;
-      }
-
-      // Авто-штраф за карточки берём из модалки (судья мог его поправить).
-      // Если по какой-то причине не пришёл — считаем сами как запасной вариант.
       let cardPenalty;
       if (js.card_penalty !== undefined && js.card_penalty !== null) {
         cardPenalty = Number(js.card_penalty) || 0;
       } else {
         cardPenalty = await calcCardPenaltyForPlayer(
-          client, tournamentId, gameNumber, seat
+          client, tournamentId, gameNumber, seat, scoringSystem
         );
       }
 
-      const total = winScore + judgeBonus + penaltyScore + cardPenalty + lhScore + ciScore;
+      const prelimTotal = Math.round((winScore + judgeBonus + penaltyScore + cardPenalty) * 100) / 100;
 
       await client.query(
         `UPDATE game_player_scores
-         SET judge_bonus = $1, win_score = $2, lh_score = $3, ci_score = $4,
-             penalty_score = $5, card_penalty = $6, total_score = $7
-         WHERE game_id = $8 AND player_id = $9`,
-        [judgeBonus, winScore, lhScore, ciScore, penaltyScore, cardPenalty, total, gameId, seat.player_id]
+         SET judge_bonus = $1, win_score = $2, penalty_score = $3, card_penalty = $4, total_score = $5
+         WHERE game_id = $6 AND player_id = $7`,
+        [judgeBonus, winScore, penaltyScore, cardPenalty, prelimTotal, gameId, seat.player_id]
       );
     }
 
+    // 2. Помечаем игру подтверждённой ДО каскадного расчёта Ci,
+    //    чтобы её первый отстрел вошёл в счётчик i и обновил все подтверждённые игры турнира
     await client.query(
       `UPDATE game_results SET confirmed = TRUE WHERE game_id = $1`,
       [gameId]
     );
+
+    // 3. Каскадно пересчитываем win_score, lh_score, ci_score и total_score по всем подтверждённым играм турнира
+    await recalcTournamentCiAndLh(client, tournamentId);
 
     await client.query('COMMIT');
 

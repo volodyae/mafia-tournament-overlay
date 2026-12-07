@@ -39,13 +39,15 @@ class Game {
         return null;
       }
 
-      // Подтягиваем название турнира
+      // Подтягиваем название и общее количество игр турнира
       const tournamentResult = await pool.query(
-        'SELECT name FROM tournaments WHERE id = $1',
+        'SELECT name, total_games, scoring_system FROM tournaments WHERE id = $1',
         [game.tournament_id]
       );
       const tournamentName = tournamentResult.rows[0]?.name || null;
-      
+      const tournamentTotalGames = tournamentResult.rows[0]?.total_games || null;
+      const scoringSystem = tournamentResult.rows[0]?.scoring_system || 'bmf';
+
       // Рассадка с информацией об игроках
       const seating = await pool.query(
         `SELECT gs.*, p.nickname, p.photo_url 
@@ -101,6 +103,8 @@ class Game {
       return {
         ...game,
         tournament_name: tournamentName,
+        tournament_total_games: tournamentTotalGames,
+        scoring_system: scoringSystem,
         seating: seating.rows,
         rounds: processedRounds,
         best_move: bestMove.rows[0] || null,

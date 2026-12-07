@@ -594,7 +594,7 @@
 
         <div class="info-block-right animate-in">
             <div class="series-info"><div class="series-name">СЕРИЯ</div></div>
-            <div class="game-info">ИГРА <span class="game-current">1</span>/5</div>
+            <div class="game-info">ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
         </div>
 
         <div class="bottom-panel"></div>
@@ -703,6 +703,10 @@
 
         document.querySelector('.series-name').textContent = gameData.tournament_name || gameData.series_name || 'СЕРИЯ';
         document.querySelector('.game-current').textContent = gameData.game_number;
+        const totalEl = document.querySelector('.game-total');
+        if (totalEl) {
+            totalEl.textContent = gameData.tournament_total_games || gameData.game_number;
+        }
 
         const bottomPanel = document.querySelector('.bottom-panel');
         const newEliminated = new Set();
@@ -1017,7 +1021,7 @@ prevRoles = newRoles;
                                     </td>
                                     <td class="col-role"><div class="role-chip ${getRoleChipClass(s.role)}"></div></td>
                                     <td class="col-nick">${s.nickname}</td>
-                                    <td class="col-num">${Number(s.win_score) === 1 ? '1' : ''}</td>
+                                    <td class="col-num">${formatScore(s.win_score)}</td>
                                     <td class="col-num">${formatScore(s.judge_bonus)}</td>
                                     <td class="col-num">${formatScore((Number(s.penalty_score) || 0) + (Number(s.card_penalty) || 0))}</td>
                                     <td class="col-num">${formatScore(s.lh_score)}</td>

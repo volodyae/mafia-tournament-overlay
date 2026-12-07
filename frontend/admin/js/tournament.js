@@ -71,7 +71,7 @@ function renderTournamentHeader() {
     tournamentMeta.innerHTML = `
         📅 ${UI.formatDate(tournament.created_at)} | 
         🎮 ${tournament.total_games} игр | 
-        🪑 ${tournament.total_tables} столов
+        🪑 ${tournament.total_tables} столов | ⚖️ Система: ${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}
     `;
 }
 
