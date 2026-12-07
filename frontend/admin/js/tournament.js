@@ -69,9 +69,12 @@ async function loadGames() {
 function renderTournamentHeader() {
     tournamentName.textContent = tournament.name;
     tournamentMeta.innerHTML = `
-        📅 ${UI.formatDate(tournament.created_at)} | 
-        🎮 ${tournament.total_games} игр | 
-        🪑 ${tournament.total_tables} столов | ⚖️ Система: ${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}
+        <span class="tc-sys">${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}</span>
+        <span class="tc-dot">·</span>
+        <span>${tournament.total_games} игр</span>
+        ${tournament.total_tables > 1 ? `<span class="tc-dot">·</span><span>Столов: ${tournament.total_tables}</span>` : ''}
+        <span class="tc-dot">·</span>
+        <span style="color: var(--tx-2);">${UI.formatDate(tournament.created_at)}</span>
     `;
 }
 
@@ -88,8 +91,8 @@ function renderPlayers() {
         <div class="player-card" style="padding: 12px;">
             ${player.photo_url 
                 ? `<img src="${player.photo_url}" alt="${player.nickname}" class="player-photo" style="width: 40px; height: 40px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                   <div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px; display: none;">👤</div>`
-                : `<div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px;">👤</div>`
+                   <div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px; display: none;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
+                : `<div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
             }
             <div class="player-info">
                 <h4 style="font-size: 14px;">${player.nickname}</h4>
@@ -106,24 +109,26 @@ function renderGames() {
     }
 
     gamesList.innerHTML = games.map(game => {
-        const hasSeating = game.seating_count && game.seating_count > 0;
-        const statusText = game.status === 'in_progress' 
-            ? '<span style="color: var(--success);">В процессе</span>'
-            : game.status === 'finished'
-            ? '<span style="color: var(--text-secondary);">Завершена</span>'
-            : 'Не начата';
+        const hasSeating = Number(game.seating_count) === 10;
+        const statusText = game.status === 'finished' ? 'Завершена' : (game.status === 'in_progress' ? 'Идёт игра' : 'Не начата');
+        const dotCls = game.status === 'finished' ? 'ok' : (hasSeating ? 'warn' : 'muted');
 
         return `
-            <div class="tournament-card">
-                <h3>🎮 ИГРА ${game.game_number}/${tournament.total_games}, стол ${game.table_number}</h3>
-                <div class="tournament-meta">
-                    ${game.series_name ? `📺 ${game.series_name}<br>` : ''}
-                    ${statusText}<br>
-                    ${hasSeating ? `✅ Рассадка создана (${game.seating_count}/10)` : '⚠️ Рассадка не создана'}
+            <div class="tournament-card open-game" data-id="${game.id}" data-game-number="${game.game_number}">
+                <div class="tc-main">
+                    <div class="tc-title-row">
+                        <span class="status-dot ${dotCls}"></span>
+                        <h3>Игра ${game.game_number} <span style="color: var(--tx-2); font-weight: 400;">из ${tournament.total_games}</span></h3>
+                    </div>
+                    <div class="tc-subline">
+                        <span>${hasSeating ? '10/10 за столом' : 'Рассадка не задана'}</span>
+                        <span class="tc-dot">·</span>
+                        <span style="color: var(--tx-2);">${statusText}</span>
+                    </div>
                 </div>
-                <button class="btn btn-primary open-game" data-id="${game.id}" data-game-number="${game.game_number}">
-                    ⚙️ ${hasSeating ? 'Управлять игрой' : 'Создать рассадку'}
-                </button>
+                <div class="tc-right">
+                    <svg class="ic tc-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+                </div>
             </div>
         `;
     }).join('');
@@ -198,7 +203,7 @@ function renderModalPlayersList() {
         <div class="player-card" style="display: flex; align-items: center; padding: 12px; margin-bottom: 8px; background: var(--card-bg); border-radius: 8px;">
             ${player.photo_url 
                 ? `<img src="${player.photo_url}" alt="${player.nickname}" style="width: 40px; height: 40px; border-radius: 50%; margin-right: 12px; object-fit: cover;" onerror="this.style.display='none';">`
-                : `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 20px;">👤</div>`
+                : `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 20px;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
             }
             <div style="flex: 1;">
                 <strong>${player.nickname}</strong>

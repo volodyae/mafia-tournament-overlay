@@ -1,6 +1,5 @@
 let tournaments = [];
 
-// DOM элементы
 const tournamentsList = document.getElementById('tournamentsList');
 const createTournamentBtn = document.getElementById('createTournamentBtn');
 const createTournamentModal = document.getElementById('createTournamentModal');
@@ -8,14 +7,12 @@ const createTournamentForm = document.getElementById('createTournamentForm');
 const closeModal = document.getElementById('closeModal');
 const cancelBtn = document.getElementById('cancelBtn');
 
-// Инициализация
 document.addEventListener('DOMContentLoaded', () => {
     loadTournaments();
     setupEventListeners();
     setupNumberInputs();
 });
 
-// Загрузка турниров
 async function loadTournaments() {
     try {
         UI.showLoading(tournamentsList);
@@ -27,47 +24,55 @@ async function loadTournaments() {
     }
 }
 
-// Отрисовка списка турниров
 function renderTournaments() {
     if (tournaments.length === 0) {
         UI.showEmpty(tournamentsList, 'Нет турниров. Создайте первый турнир!');
         return;
     }
 
-    tournamentsList.innerHTML = tournaments.map(tournament => `
-        <div class="tournament-card">
-            <h3>🏆 ${tournament.name}</h3>
-            <div class="tournament-meta">
-                📅 ${UI.formatDate(tournament.created_at)}<br>
-                🎮 Игр: ${tournament.total_games} | 🪑 Столов: ${tournament.total_tables} | ⚖️ ${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}<br>
-                ${tournament.status === 'active' 
-                    ? '<span style="color: var(--success);">✅ Активен</span>' 
-                    : '<span style="color: var(--text-secondary);">Завершён</span>'}
+    tournamentsList.innerHTML = tournaments.map(tournament => {
+        const sysLabel = tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF';
+        const isActive = tournament.status === 'active';
+        return `
+        <div class="tournament-card open-tournament" data-id="${tournament.id}">
+            <div class="tc-main">
+                <div class="tc-title-row">
+                    <span class="status-dot ${isActive ? 'ok' : 'muted'}" title="${isActive ? 'Активен' : 'Завершён'}"></span>
+                    <h3>${tournament.name}</h3>
+                </div>
+                <div class="tc-subline">
+                    <span class="tc-sys">${sysLabel}</span>
+                    <span class="tc-dot">·</span>
+                    <span>${tournament.total_games} игр</span>
+                    ${tournament.total_tables > 1 ? `<span class="tc-dot">·</span><span>${tournament.total_tables} ст.</span>` : ''}
+                    <span class="tc-dot">·</span>
+                    <span style="color: var(--tx-2);">${UI.formatDate(tournament.created_at)}</span>
+                </div>
             </div>
-            <div class="tournament-actions">
-                <button class="btn btn-primary open-tournament" data-id="${tournament.id}">
-                    Открыть турнир
+            <div class="tc-right">
+                <button type="button" class="btn btn-ghost-danger delete-tournament" data-id="${tournament.id}" title="Удалить турнир">
+                    <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 </button>
-                <button class="btn btn-danger delete-tournament" data-id="${tournament.id}">
-                    🗑️ Удалить
-                </button>
+                <svg class="ic tc-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 
-    // Обработчики
-    document.querySelectorAll('.open-tournament').forEach(btn => {
-        btn.addEventListener('click', () => {
-            window.location.href = `tournament.html?id=${btn.dataset.id}`;
+    document.querySelectorAll('.open-tournament').forEach(card => {
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('.delete-tournament')) return;
+            window.location.href = `tournament.html?id=${card.dataset.id}`;
         });
     });
 
     document.querySelectorAll('.delete-tournament').forEach(btn => {
-        btn.addEventListener('click', () => deleteTournament(btn.dataset.id));
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteTournament(btn.dataset.id);
+        });
     });
 }
 
-// Удаление турнира
 async function deleteTournament(tournamentId) {
     const tournament = tournaments.find(t => t.id === tournamentId);
     if (!tournament) return;
@@ -85,16 +90,14 @@ async function deleteTournament(tournamentId) {
     }
 }
 
-// Создание турнира
 createTournamentForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-
     const data = {
         name: document.getElementById('tournamentName').value.trim(),
         scoring_system: document.getElementById('scoringSystem')?.value || 'bmf',
-        total_games: parseInt(document.getElementById('totalGames').value),
-        total_tables: parseInt(document.getElementById('totalTables').value),
-        player_ids: [] // Пока без игроков (добавим позже)
+        total_games: parseInt(document.getElementById('totalGames').value, 10),
+        total_tables: parseInt(document.getElementById('totalTables').value, 10),
+        player_ids: []
     };
 
     try {
@@ -108,50 +111,33 @@ createTournamentForm.addEventListener('submit', async (e) => {
     }
 });
 
-// Открытие модального окна
 createTournamentBtn.addEventListener('click', () => {
     createTournamentModal.classList.add('active');
 });
 
-// Закрытие модального окна
 function setupEventListeners() {
-    closeModal.addEventListener('click', () => {
-        createTournamentModal.classList.remove('active');
-    });
-
-    cancelBtn.addEventListener('click', () => {
-        createTournamentModal.classList.remove('active');
-    });
-
-    // Закрытие по клику вне модалки
+    closeModal.addEventListener('click', () => createTournamentModal.classList.remove('active'));
+    cancelBtn.addEventListener('click', () => createTournamentModal.classList.remove('active'));
     createTournamentModal.addEventListener('click', (e) => {
-        if (e.target === createTournamentModal) {
-            createTournamentModal.classList.remove('active');
-        }
+        if (e.target === createTournamentModal) createTournamentModal.classList.remove('active');
     });
 }
 
-// Кнопки +/- для number input
 function setupNumberInputs() {
     document.querySelectorAll('.btn-plus').forEach(btn => {
         btn.addEventListener('click', () => {
             const input = document.getElementById(btn.dataset.target);
-            const max = parseInt(input.max);
-            const current = parseInt(input.value);
-            if (current < max) {
-                input.value = current + 1;
-            }
+            const max = parseInt(input.max, 10);
+            const current = parseInt(input.value, 10);
+            if (current < max) input.value = current + 1;
         });
     });
-
     document.querySelectorAll('.btn-minus').forEach(btn => {
         btn.addEventListener('click', () => {
             const input = document.getElementById(btn.dataset.target);
-            const min = parseInt(input.min);
-            const current = parseInt(input.value);
-            if (current > min) {
-                input.value = current - 1;
-            }
+            const min = parseInt(input.min, 10);
+            const current = parseInt(input.value, 10);
+            if (current > min) input.value = current - 1;
         });
     });
 }

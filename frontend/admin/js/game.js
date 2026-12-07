@@ -28,6 +28,51 @@ const confirmScoresBtn = document.getElementById('confirmScoresBtn');
 
 let selectedWinnerTeam = null;
 
+function parseScoreValue(raw) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return 0;
+  const n = Number(String(raw).trim().replace(',', '.'));
+  return Number.isNaN(n) ? NaN : n;
+}
+
+function validateJudgeScoresClient(items) {
+  const isMsl = gameData?.scoring_system === 'msl';
+  const isMultiple = (val, step) => Math.abs(Math.round(val / step) - val / step) < 1e-6;
+
+  for (const item of items) {
+    item.bonusEl?.classList.remove('input-invalid');
+    item.penaltyEl?.classList.remove('input-invalid');
+
+    if (Number.isNaN(item.bonus) || item.bonus < 0) {
+      item.bonusEl?.classList.add('input-invalid');
+      UI.showToast('Доп. балл не может быть отрицательным', 'error');
+      item.bonusEl?.focus();
+      return false;
+    }
+    if (Number.isNaN(item.penalty) || item.penalty > 0) {
+      item.penaltyEl?.classList.add('input-invalid');
+      UI.showToast('Штраф должен быть 0 или отрицательным (например -0.5)', 'error');
+      item.penaltyEl?.focus();
+      return false;
+    }
+
+    if (isMsl) {
+      if (!isMultiple(item.bonus, 0.25) || item.bonus > 5) {
+        item.bonusEl?.classList.add('input-invalid');
+        UI.showToast(`МСЛ: доп. балл должен быть от 0 до 5 с шагом 0.25 (введено: ${item.bonus})`, 'error');
+        item.bonusEl?.focus();
+        return false;
+      }
+      if (!isMultiple(item.penalty, 0.25)) {
+        item.penaltyEl?.classList.add('input-invalid');
+        UI.showToast(`МСЛ: штраф должен быть кратен 0.25 (введено: ${item.penalty})`, 'error');
+        item.penaltyEl?.focus();
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 // Инициализация
 document.addEventListener('DOMContentLoaded', async () => {
   const urlParams = new URLSearchParams(window.location.search);
@@ -49,7 +94,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 function connectWebSocket() {
   try {
     const socketUrl = window.OVERLAY_CONFIG?.SOCKET_URL || window.location.origin;
-    socket = io(socketUrl);
+    socket = io(socketUrl, {
+    auth: { token: localStorage.getItem('auth_token') || '' }
+  });
     window.gameSocket = socket; // делаем доступным для панели управления
     
     socket.on('connect', () => {
@@ -146,18 +193,21 @@ function gameIdFromData() {
 // Проверяем, подтверждены ли результаты; если да — показываем редактируемую таблицу
 async function updateResultButtons() {
   const editBlock = document.getElementById('resultEditBlock');
+  const initialBtns = document.getElementById('initialWinnerBtns');
   try {
     const scoresData = await API.request(`/games/${gameIdFromData()}/scores`);
     if (scoresData && scoresData.result && scoresData.result.confirmed) {
       if (showStandingsBtn) showStandingsBtn.disabled = false;
       renderResultEditTable(scoresData);
       if (editBlock) editBlock.style.display = 'block';
+      if (initialBtns) initialBtns.style.display = 'none';
     } else {
       if (editBlock) editBlock.style.display = 'none';
+      if (initialBtns) initialBtns.style.display = 'flex';
     }
   } catch (e) {
-    // Результаты ещё не созданы — прячем таблицу
     if (editBlock) editBlock.style.display = 'none';
+    if (initialBtns) initialBtns.style.display = 'flex';
   }
 }
 
@@ -173,23 +223,18 @@ function renderResultEditTable(scoresData) {
   const scores = scoresData.scores || [];
   editWinnerTeam = scoresData.result.winner_team;
 
-  // Переключатель исхода
   const teams = [
-    { key: 'red', text: 'Победа МИР', cls: 'btn-success' },
-    { key: 'black', text: 'Победа МАФ', cls: 'btn-danger' },
-    { key: 'draw', text: 'Ничья', cls: 'btn-secondary' }
+    { key: 'red', text: 'Победа МИР', activeCls: 'active-red' },
+    { key: 'black', text: 'Победа МАФ', activeCls: 'active-black' },
+    { key: 'draw', text: 'Ничья', activeCls: 'active-draw' }
   ];
-  label.innerHTML = 'Исход: ' + teams.map(t =>
-    `<button class="btn ${t.cls} result-winner-btn" data-team="${t.key}"
-       style="padding:6px 12px; font-size:13px; margin-right:6px; ${editWinnerTeam === t.key ? '' : 'opacity:0.45;'}">
-       ${t.text}${editWinnerTeam === t.key ? ' ✓' : ''}
-     </button>`
-  ).join('');
+  label.innerHTML = `<div class="winner-segmented">${teams.map(t =>
+    `<button type="button" class="winner-seg-btn result-winner-btn ${editWinnerTeam === t.key ? t.activeCls : ''}" data-team="${t.key}">${t.text}</button>`
+  ).join('')}</div>`;
 
   label.querySelectorAll('.result-winner-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       editWinnerTeam = btn.dataset.team;
-      // Перерисовываем подсветку исхода и пересчитываем колонку "Победа" визуально
       renderResultEditTable({
         result: { winner_team: editWinnerTeam },
         scores: collectResultRows(scores)
@@ -197,7 +242,6 @@ function renderResultEditTable(scoresData) {
     });
   });
 
-  // Сортировка по позиции для стабильного вида
   const isMsl = gameData?.scoring_system === 'msl';
   const winPoints = isMsl ? 2.5 : 1;
   const scoreStep = isMsl ? '0.25' : '0.1';
@@ -208,24 +252,21 @@ function renderResultEditTable(scoresData) {
     const win = (editWinnerTeam !== 'draw' && s.team === editWinnerTeam) ? winPoints : 0;
     return `
       <tr data-player-id="${s.player_id}" data-team="${s.team}">
-        <td style="padding:4px 6px;">${s.position}</td>
-        <td style="padding:4px 6px;">${s.nickname}</td>
-        <td style="text-align:center; padding:4px 6px;" class="cell-win">${win === 1 ? '1' : '—'}</td>
-        <td style="text-align:center; padding:4px 6px;">
-          <input type="number" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="${scoreStep}" min="0" ${bonusMaxAttr}
-                 style="max-width:70px; padding:4px 6px; min-height:0;">
+        <td>${s.position}</td>
+        <td style="max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.nickname}</td>
+        <td style="text-align:center;" class="cell-win">${win > 0 ? win : '—'}</td>
+        <td style="text-align:center;">
+          <input type="number" inputmode="decimal" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="${scoreStep}" min="0" ${bonusMaxAttr}>
         </td>
-        <td style="text-align:center; padding:4px 6px;">
-          <input type="number" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="${scoreStep}" max="0"
-                 style="max-width:70px; padding:4px 6px; min-height:0;">
+        <td style="text-align:center;">
+          <input type="number" inputmode="decimal" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="${scoreStep}" max="0">
         </td>
-        <td style="text-align:center; padding:4px 6px;">
-          <input type="number" class="form-input res-card" value="${Number(s.card_penalty) || 0}" step="0.05"
-                 style="max-width:70px; padding:4px 6px; min-height:0;">
+        <td style="text-align:center;">
+          <input type="number" inputmode="decimal" class="form-input res-card" value="${Number(s.card_penalty) || 0}" step="0.05">
         </td>
-        <td style="text-align:center; padding:4px 6px;">${Number(s.lh_score) || 0}</td>
-        <td style="text-align:center; padding:4px 6px;">${Number(s.ci_score) || 0}</td>
-        <td style="text-align:center; padding:4px 6px; font-weight:700;" class="cell-total">${Number(s.total_score) || 0}</td>
+        <td style="text-align:center; color:var(--tx-1);">${Number(s.lh_score) || '—'}</td>
+        <td style="text-align:center; color:var(--tx-1);">${Number(s.ci_score) || '—'}</td>
+        <td style="text-align:center; font-weight:700;" class="cell-total">${Number(s.total_score) || 0}</td>
       </tr>
     `;
   }).join('');
@@ -296,11 +337,13 @@ async function copyText(text) {
 function renderRoles() {
   const hasSeating = gameData.seating && gameData.seating.length > 0;
 
+  const tBtnEl = document.getElementById('toggleSeatingEditBtn');
   if (!hasSeating) {
+    if (tBtnEl) tBtnEl.style.display = 'none';
     rolesGrid.innerHTML = Array.from({ length: 10 }, (_, i) => {
       const position = i + 1;
       return `
-        <div class="pl-row">
+        <div class="pl-row empty-seat">
           <div class="pl-num">${position}</div>
           <div class="pl-name-wrap">
             <select class="form-select seating-player-select" data-position="${position}" onchange="updateAvailablePlayers()">
@@ -316,6 +359,7 @@ function renderRoles() {
     return;
   }
 
+  if (tBtnEl) tBtnEl.style.display = 'inline-flex';
   rolesGrid.innerHTML = gameData.seating.map(seat => {
     const fouls = seat.fouls || 0;
     const out = seat.is_eliminated;
@@ -333,10 +377,11 @@ function renderRoles() {
     const nominated = (gameData.nominees || []).some(n => n.player_id === seat.player_id);
 
     return `
-    <div class="pl-row ${out ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}">
+    <div class="pl-row ${out ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}" data-role="${seat.role || 'civilian'}">
         <div class="pl-num">${seat.position}</div>
 
         <div class="pl-name-wrap">
+            <span class="pl-nick-text">${seat.nickname}</span>
             <select class="form-select seating-player-select" data-position="${seat.position}" onchange="updateAvailablePlayers()">
                 <option value="">Выберите игрока</option>
                 ${tournamentPlayers.map(p => `
@@ -473,6 +518,16 @@ function renderRoles() {
   applyPickHighlight();
 }
 
+function exitSeatingEditMode() {
+  rolesSection.classList.remove('editing-seating');
+  const tBtn = document.getElementById('toggleSeatingEditBtn');
+  if (tBtn) {
+    tBtn.textContent = 'Изменить рассадку';
+    tBtn.classList.remove('is-saving');
+  }
+  if (saveSeatingBtn) saveSeatingBtn.style.display = 'none';
+}
+
 window.updateAvailablePlayers = () => {
   const selects = document.querySelectorAll('.seating-player-select');
   const selectedPlayerIds = Array.from(selects)
@@ -530,6 +585,7 @@ saveSeatingBtn.addEventListener('click', async () => {
 
   try {
     await API.createSeating(gameIdFromData(), seating);
+    exitSeatingEditMode();
     UI.showToast('Рассадка сохранена');
 
     socket.emit('game_updated', { gameId: gameIdFromData() });
@@ -646,6 +702,12 @@ async function openScoresModal() {
   const isMsl = gameData?.scoring_system === 'msl';
   const scoreStep = isMsl ? '0.25' : '0.1';
   const bonusMaxAttr = isMsl ? 'max="5"' : '';
+  const hintEl = document.getElementById('scoresRuleHint');
+  if (hintEl) {
+    hintEl.textContent = isMsl
+      ? 'Система МСЛ: доп. балл от 0 до 5 с шагом 0.25 (например: 0.25, 0.5, 1.25)'
+      : 'Система BMF: доп. балл с шагом 0.1';
+  }
   scoresTableBody.innerHTML = gameData.seating
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -770,6 +832,28 @@ function setupEventListeners() {
     });
   }
 
+  const toggleSeatingEditBtn = document.getElementById('toggleSeatingEditBtn');
+  if (toggleSeatingEditBtn) {
+    toggleSeatingEditBtn.addEventListener('click', () => {
+      if (rolesSection.classList.contains('editing-seating')) {
+        const selects = document.querySelectorAll('.seating-player-select');
+        const dirty = !gameData?.seating?.length || Array.from(selects).some(s => {
+          const seat = gameData.seating.find(x => String(x.position) === s.dataset.position);
+          return !seat || s.value !== seat.player_id;
+        });
+        if (!dirty) {
+          exitSeatingEditMode();
+        } else {
+          saveSeatingBtn.click();
+        }
+      } else {
+        rolesSection.classList.add('editing-seating');
+        toggleSeatingEditBtn.textContent = 'Сохранить рассадку';
+        toggleSeatingEditBtn.classList.add('is-saving');
+      }
+    });
+  }
+
   const rolesToggle = document.getElementById('rolesToggle');
 if (rolesToggle) {
   rolesToggle.addEventListener('click', () => {
@@ -800,29 +884,26 @@ if (rolesToggle) {
   if (confirmScoresBtn) {
     confirmScoresBtn.addEventListener('click', async () => {
       try {
-        // Собираем по каждому игроку: доп.балл, ручной штраф, авто-штраф карточек
-        const rows = scoresTableBody.querySelectorAll('tr');
-        const judge_scores = [];
+        const items = [];
         scoresTableBody.querySelectorAll('.score-bonus').forEach(bonusInput => {
           const playerId = bonusInput.dataset.playerId;
           const penaltyInput = scoresTableBody.querySelector(`.score-penalty[data-player-id="${playerId}"]`);
           const cardInput = scoresTableBody.querySelector(`.score-card-penalty[data-player-id="${playerId}"]`);
-
-          // Доп. балл — только положительный или 0
-          let bonus = Number(bonusInput.value || 0);
-          if (bonus < 0) bonus = 0;
-
-          // Штраф — только отрицательный или 0
-          let penalty = Number(penaltyInput ? penaltyInput.value : 0);
-          if (penalty > 0) penalty = 0;
-
-          judge_scores.push({
+          items.push({
             player_id: playerId,
-            bonus: bonus,
-            penalty: penalty,
-            card_penalty: Number(cardInput ? cardInput.value : 0)
+            bonus: parseScoreValue(bonusInput.value),
+            penalty: parseScoreValue(penaltyInput?.value),
+            card_penalty: parseScoreValue(cardInput?.value) || 0,
+            bonusEl: bonusInput,
+            penaltyEl: penaltyInput
           });
         });
+
+        if (!validateJudgeScoresClient(items)) return;
+
+        const judge_scores = items.map(({ player_id, bonus, penalty, card_penalty }) => ({
+          player_id, bonus, penalty, card_penalty
+        }));
 
         await API.request(`/games/${gameIdFromData()}/result-confirm`, {
           method: 'POST',
@@ -850,18 +931,28 @@ if (saveResultBtn) {
     saveResultBtn.addEventListener('click', async () => {
         try {
             const rows = document.querySelectorAll('#resultEditBody tr');
-            const judge_scores = [];
+            const items = [];
             rows.forEach(tr => {
                 const playerId = tr.dataset.playerId;
                 if (!playerId) return;
-                let bonus = Number(tr.querySelector('.res-bonus')?.value) || 0;
-                let penalty = Number(tr.querySelector('.res-penalty')?.value) || 0;
-                const card_penalty = Number(tr.querySelector('.res-card')?.value) || 0;
-                // те же ограничения знаков, что и в модалке судьи
-                bonus = Math.max(bonus, 0);
-                penalty = Math.min(penalty, 0);
-                judge_scores.push({ player_id: playerId, bonus, penalty, card_penalty });
+                const bonusEl = tr.querySelector('.res-bonus');
+                const penaltyEl = tr.querySelector('.res-penalty');
+                const cardEl = tr.querySelector('.res-card');
+                items.push({
+                  player_id: playerId,
+                  bonus: parseScoreValue(bonusEl?.value),
+                  penalty: parseScoreValue(penaltyEl?.value),
+                  card_penalty: parseScoreValue(cardEl?.value) || 0,
+                  bonusEl,
+                  penaltyEl
+                });
             });
+
+            if (!validateJudgeScoresClient(items)) return;
+
+            const judge_scores = items.map(({ player_id, bonus, penalty, card_penalty }) => ({
+              player_id, bonus, penalty, card_penalty
+            }));
 
             if (!editWinnerTeam) {
                 UI.showToast('Не выбран итог игры', 'error');

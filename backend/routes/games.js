@@ -4,7 +4,8 @@ const router = express.Router();
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 const Game = require('../models/Game');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireActiveSubscription, requireGameTournamentAccess } = require('../middleware/auth');
+const requireGameWrite = [requireAuth, requireActiveSubscription, requireGameTournamentAccess];
 
 // Хелпер: достаём io из app в момент вызова, а не при загрузке модуля
 function getIO(req) {
@@ -370,7 +371,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Создать игру
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', ...requireGameWrite, async (req, res) => {
   try {
     const { tournament_id, game_number, table_number, series_name } = req.body;
     const game = await Game.create({ tournament_id, game_number, table_number, series_name });
@@ -382,7 +383,7 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 // Скрыть / показать оверлей
-router.post('/:id/overlay-visibility', requireAuth, async (req, res) => {
+router.post('/:id/overlay-visibility', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { overlay_hidden } = req.body;
@@ -404,7 +405,7 @@ router.post('/:id/overlay-visibility', requireAuth, async (req, res) => {
 });
 
 // Создать или обновить рассадку игры, сохраняя роли
-router.post('/:id/seating', requireAuth, async (req, res) => {
+router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
   const client = await pool.connect();
 
   try {
@@ -464,7 +465,7 @@ router.post('/:id/seating', requireAuth, async (req, res) => {
 });
 
 // Назначить роли
-router.post('/:id/roles', requireAuth, async (req, res) => {
+router.post('/:id/roles', ...requireGameWrite, async (req, res) => {
   const client = await pool.connect();
 
   try {
@@ -503,7 +504,7 @@ router.post('/:id/roles', requireAuth, async (req, res) => {
 });
 
 // Обновить список выставленных на голосование
-router.put('/:id/nominees', requireAuth, async (req, res) => {
+router.put('/:id/nominees', ...requireGameWrite, async (req, res) => {
   const gameId = req.params.id;
   const { player_ids } = req.body;
 
@@ -569,7 +570,7 @@ async function syncBestMoveFromRound(gameId, round) {
 }
 
 // Добавить круг
-router.post('/:id/rounds', requireAuth, async (req, res) => {
+router.post('/:id/rounds', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const {
@@ -622,7 +623,7 @@ router.post('/:id/rounds', requireAuth, async (req, res) => {
 });
 
 // Обновить круг — обновляются ТОЛЬКО переданные поля
-router.put('/:id/rounds/:roundNumber', requireAuth, async (req, res) => {
+router.put('/:id/rounds/:roundNumber', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const roundNumber = parseInt(req.params.roundNumber, 10);
@@ -681,7 +682,7 @@ router.put('/:id/rounds/:roundNumber', requireAuth, async (req, res) => {
 });
 
 // Установить лучший ход
-router.post('/:id/best-move', requireAuth, async (req, res) => {
+router.post('/:id/best-move', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { first_killed_player_id, suspect_1, suspect_2, suspect_3 } = req.body;
@@ -711,7 +712,7 @@ router.post('/:id/best-move', requireAuth, async (req, res) => {
 });
 
 // Дисквалификация / восстановление игрока
-router.post('/:id/player-elimination', requireAuth, async (req, res) => {
+router.post('/:id/player-elimination', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { player_id, eliminated } = req.body;
@@ -748,7 +749,7 @@ router.post('/:id/player-elimination', requireAuth, async (req, res) => {
   }
 });
 // Установить/снять критичность круга для игрока (для расчёта штрафа за удаление)
-router.post('/:id/player-critical', requireAuth, async (req, res) => {
+router.post('/:id/player-critical', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { player_id, is_critical } = req.body;
@@ -779,7 +780,7 @@ router.post('/:id/player-critical', requireAuth, async (req, res) => {
   }
 });
 // Изменение количества фолов игрока (инкремент/декремент, диапазон 0..4)
-router.post('/:id/player-foul', requireAuth, async (req, res) => {
+router.post('/:id/player-foul', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { player_id, delta } = req.body;
@@ -814,7 +815,7 @@ router.post('/:id/player-foul', requireAuth, async (req, res) => {
 
 // Превью авто-штрафа за карточки/удаление для всех игроков игры
 // (для предзаполнения модалки результата). Возвращает { player_id: penalty }
-router.get('/:id/card-penalties', requireAuth, async (req, res) => {
+router.get('/:id/card-penalties', requireAuth, requireGameTournamentAccess, async (req, res) => {
   try {
     const gameId = req.params.id;
 
@@ -848,7 +849,7 @@ router.get('/:id/card-penalties', requireAuth, async (req, res) => {
 });
 
 // Установить карточку игроку
-router.post('/:id/player-card', requireAuth, async (req, res) => {
+router.post('/:id/player-card', ...requireGameWrite, async (req, res) => {
   try {
     const gameId = req.params.id;
     const { player_id, card } = req.body;
@@ -911,7 +912,7 @@ router.post('/:id/player-card', requireAuth, async (req, res) => {
 });
 
 // Инициализировать результат игры
-router.post('/:id/result-init', requireAuth, async (req, res) => {
+router.post('/:id/result-init', ...requireGameWrite, async (req, res) => {
   const gameId = req.params.id;
   const { winner_team } = req.body;
 
@@ -958,7 +959,7 @@ router.post('/:id/result-init', requireAuth, async (req, res) => {
 });
 
 // Подтвердить результаты игры и посчитать баллы
-router.post('/:id/result-confirm', requireAuth, async (req, res) => {
+router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
   const gameId = req.params.id;
   const { judge_scores } = req.body;
   const io = getIO(req);
@@ -1009,8 +1010,21 @@ router.post('/:id/result-confirm', requireAuth, async (req, res) => {
       const seat = seatingByPlayer.get(js.player_id);
       if (!seat) continue;
 
-      let judgeBonus = Math.max(0, Number(js.bonus) || 0);
-      const penaltyScore = Math.min(0, Number(js.penalty) || 0);
+      const rawBonus = Number(js.bonus) || 0;
+      const rawPenalty = Number(js.penalty) || 0;
+
+      if (isMsl) {
+        const isQuarter = (v) => Math.abs(Math.round(v * 4) - v * 4) < 1e-6;
+        if (!isQuarter(rawBonus) || rawBonus < 0 || rawBonus > 5) {
+          throw new Error(`В системе МСЛ доп. балл должен быть от 0 до 5 с шагом 0.25 (получено: ${rawBonus})`);
+        }
+        if (!isQuarter(rawPenalty) || rawPenalty > 0) {
+          throw new Error(`В системе МСЛ штраф должен быть кратен 0.25 (получено: ${rawPenalty})`);
+        }
+      }
+
+      let judgeBonus = Math.max(0, rawBonus);
+      const penaltyScore = Math.min(0, rawPenalty);
       const winScore = (winnerTeam !== 'draw' && seat.team === winnerTeam) ? winPoints : 0.0;
       if (isMsl) judgeBonus = Math.min(judgeBonus, 5.0, Math.max(0, 7.5 - winScore));
 

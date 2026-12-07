@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { requireAuth, requireActiveSubscription } = require('../middleware/auth');
 
 // Проверяем, настроен ли Cloudinary
 const useCloudinary = !!(
@@ -55,7 +56,7 @@ const upload = multer({
     limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5242880 }
 });
 
-router.post('/player-photo', upload.single('photo'), async (req, res) => {
+router.post('/player-photo', requireAuth, requireActiveSubscription, upload.single('photo'), async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ error: 'Файл не загружен' });

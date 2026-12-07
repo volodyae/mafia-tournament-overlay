@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Player = require('../models/Player');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireActiveSubscription } = require('../middleware/auth');
 
 // GET /api/players - Получить всех игроков
 router.get('/', async (req, res) => {
@@ -38,7 +38,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /api/players - Создать игрока
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const player = await Player.create(req.body);
     res.status(201).json(player);
@@ -48,7 +48,7 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 // PUT /api/players/:id - Обновить игрока
-router.put('/:id', requireAuth, async (req, res) => {
+router.put('/:id', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const player = await Player.update(req.params.id, req.body);
     if (!player) {
@@ -61,7 +61,7 @@ router.put('/:id', requireAuth, async (req, res) => {
 });
 
 // DELETE /api/players/:id - Удалить игрока
-router.delete('/:id', requireAuth, async (req, res) => {
+router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const player = await Player.delete(req.params.id);
     if (!player) {

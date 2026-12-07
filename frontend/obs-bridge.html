@@ -4,20 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OBS Bridge</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #020617;
+            background: #09090B;
             color: #F9FAFB;
             padding: 40px;
             line-height: 1.6;
         }
         h1 { font-size: 24px; margin-bottom: 24px; }
         .status-block {
-            background: #111827;
-            border: 1px solid #1F2937;
+            background: #121215;
+            border: 1px solid rgba(255,255,255,0.08);
             border-radius: 12px;
             padding: 20px;
             margin-bottom: 16px;
@@ -48,7 +48,7 @@
         input {
             flex: 1;
             padding: 10px 12px;
-            border: 1px solid #1F2937;
+            border: 1px solid rgba(255,255,255,0.08);
             border-radius: 8px;
             background: #020617;
             color: #F9FAFB;
@@ -58,16 +58,16 @@
             padding: 10px 20px;
             border: none;
             border-radius: 8px;
-            background: #3B82F6;
-            color: white;
+            background: #FAFAFA;
+            color: #09090B;
             font-weight: 600;
             cursor: pointer;
             font-size: 14px;
         }
-        button:hover { background: #2563EB; }
+        button:hover { background: #E4E4E7; }
         .log {
-            background: #111827;
-            border: 1px solid #1F2937;
+            background: #121215;
+            border: 1px solid rgba(255,255,255,0.08);
             border-radius: 12px;
             padding: 16px;
             max-height: 300px;
@@ -185,8 +185,8 @@
 </head>
 <body>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
-    <h1 style="margin:0;">🔗 OBS Bridge</h1>
-    <a href="/admin/index.html" style="color:#3B82F6; text-decoration:none; font-size:14px;">← Назад в админку</a>
+    <h1 style="margin:0;">OBS Bridge</h1>
+    <a href="/admin/index.html" style="color:#A1A1AA; text-decoration:none; font-size:14px;">← Назад в админку</a>
 </div>
 
     <p style="color:#9CA3AF; margin-bottom:24px; margin-top:0;">
@@ -196,17 +196,27 @@
 
     <!-- Сервер -->
     <div class="status-block">
-        <h3 style="margin-bottom:12px;">📡 Сервер</h3>
+        <h3 style="margin-bottom:12px;">Сервер</h3>
         <div class="status-row">
             <div class="status-dot" id="serverDot"></div>
             <span class="label">Статус:</span>
             <span class="value" id="serverStatus">Отключен</span>
         </div>
+        <div class="status-row">
+            <span class="label">Аккаунт:</span>
+            <span class="value" id="authUserStatus">Не авторизован</span>
+            <button id="bridgeLogoutBtn" style="display:none; padding:4px 10px; font-size:12px; background:#374151;">Сменить</button>
+        </div>
+        <div class="form-row" id="bridgeLoginRow" style="display:none; margin-top:8px; margin-bottom:0;">
+            <input type="text" id="bridgeLoginUser" placeholder="Логин ведущего">
+            <input type="password" id="bridgeLoginPass" placeholder="Пароль">
+            <button id="bridgeLoginBtn">Войти</button>
+        </div>
     </div>
 
     <!-- OBS -->
     <div class="status-block">
-        <h3 style="margin-bottom:12px;">🎬 OBS WebSocket</h3>
+        <h3 style="margin-bottom:12px;">OBS WebSocket</h3>
         <div class="form-row">
             <input type="text" id="obsUrl" placeholder="ws://localhost:4455" value="ws://localhost:4455">
             <input type="text" id="obsPass" placeholder="Пароль (если есть)" value="">
@@ -225,7 +235,7 @@
     </div>
 
     <!-- Лог -->
-    <h3 style="margin-bottom:12px;">📋 Лог событий</h3>
+    <h3 style="margin-bottom:12px;">Лог событий</h3>
     <div class="log" id="logBox"></div>
 
     <script src="/config.js"></script>
@@ -247,14 +257,91 @@
     const serverStatusEl = document.getElementById('serverStatus');
 
     const socketUrl = window.OVERLAY_CONFIG?.SOCKET_URL || window.location.origin;
-    const socket = io(socketUrl);
+    const apiBase = window.OVERLAY_CONFIG?.API_BASE_URL || (window.location.origin + '/api');
+    const authUserStatusEl = document.getElementById('authUserStatus');
+    const bridgeLoginRow = document.getElementById('bridgeLoginRow');
+    const bridgeLogoutBtn = document.getElementById('bridgeLogoutBtn');
+
+    function escapeHtml(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateAuthUI(username) {
+        if (username) {
+            authUserStatusEl.textContent = username;
+            authUserStatusEl.style.color = '#10B981';
+            bridgeLoginRow.style.display = 'none';
+            bridgeLogoutBtn.style.display = 'inline-block';
+        } else {
+            authUserStatusEl.textContent = 'Войдите для привязки OBS к аккаунту';
+            authUserStatusEl.style.color = '#F59E0B';
+            bridgeLoginRow.style.display = 'flex';
+            bridgeLogoutBtn.style.display = 'none';
+        }
+    }
+
+    const socket = io(socketUrl, {
+        auth: { token: localStorage.getItem('auth_token') || '' }
+    });
+
+    function registerBridge() {
+        const token = localStorage.getItem('auth_token');
+        if (!token) {
+            updateAuthUI(null);
+            return;
+        }
+        socket.emit('authenticate', { token }, (authRes) => {
+            if (!authRes || !authRes.ok) {
+                updateAuthUI(null);
+                log('Требуется вход в аккаунт для OBS Bridge', 'err');
+                return;
+            }
+            updateAuthUI(authRes.user.username);
+            socket.emit('obs_bridge_register', {}, (regRes) => {
+                if (regRes && regRes.ok) {
+                    log('OBS Bridge привязан к аккаунту: ' + regRes.username, 'ok');
+                    if (obsConnected) sendSceneList();
+                }
+            });
+        });
+    }
+
+    socket.on('obs_auth_required', () => updateAuthUI(null));
+
+    document.getElementById('bridgeLoginBtn').addEventListener('click', async () => {
+        const username = document.getElementById('bridgeLoginUser').value.trim();
+        const password = document.getElementById('bridgeLoginPass').value;
+        if (!username || !password) return;
+        try {
+            const resp = await fetch(apiBase + '/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || 'Ошибка входа');
+            localStorage.setItem('auth_token', data.token);
+            localStorage.setItem('auth_user', JSON.stringify(data.user));
+            document.getElementById('bridgeLoginPass').value = '';
+            log('Вход выполнен: ' + data.user.username, 'ok');
+            registerBridge();
+        } catch (err) {
+            log('Ошибка входа: ' + err.message, 'err');
+        }
+    });
+
+    bridgeLogoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('auth_user');
+        updateAuthUI(null);
+    });
 
     socket.on('connect', () => {
         serverDot.classList.add('ok');
         serverDot.classList.remove('err');
         serverStatusEl.textContent = 'Подключен';
         log('Подключен к серверу', 'ok');
-        socket.emit('obs_bridge_register');
+        registerBridge();
     });
 
     socket.on('disconnect', () => {
@@ -362,7 +449,7 @@
 
     function renderScenes() {
         scenesListEl.innerHTML = scenes.map(s =>
-            `<div class="scene-tag ${s === currentScene ? 'active' : ''}">${s}</div>`
+            `<div class="scene-tag ${s === currentScene ? 'active' : ''}">${escapeHtml(s)}</div>`
         ).join('');
     }
 

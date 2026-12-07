@@ -4,29 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Управление пользователями</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
     <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
     <div class="container">
         <nav class="navbar">
-            <h1>🏆 Админ-панель Мафии</h1>
+            <h1><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 6 8-6v12"/></svg></span><span>Mafia Studio</span></h1>
             <div class="nav-links">
                 <a href="index.html" class="nav-link">Турниры</a>
                 <a href="players.html" class="nav-link">Игроки</a>
                 <a href="users.html" class="nav-link active" id="usersLink" style="display:none;">Пользователи</a>
-                <span style="margin-left: auto; display: flex; align-items: center; gap: 12px;">
-                    <span id="currentUser" style="color: var(--text-secondary); font-size: 14px;"></span>
-                    <a href="#" class="nav-link" id="changePassLink">🔑</a>
-                    <a href="#" class="nav-link" onclick="API.logout(); return false;">Выход</a>
+                <span class="nav-user-group">
+                    <span id="currentUser" class="nav-user-pill"></span>
+                    <a href="#" id="changePassLink" class="nav-link nav-icon-btn" title="Сменить пароль"><svg class="ic" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></a>
+                    <a href="#" class="nav-link nav-icon-btn" title="Выйти" onclick="API.logout(); return false;"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
                 </span>
             </div>
         </nav>
 
         <div class="content">
             <div class="page-header">
-                <h2>Управление пользователями</h2>
-                <button class="btn btn-primary" id="addUserBtn">+ Добавить пользователя</button>
+                <h2>Пользователи</h2>
+                <button class="btn btn-primary" id="addUserBtn">+ Добавить</button>
             </div>
 
             <div id="usersList" class="tournaments-list">
@@ -173,33 +173,40 @@
 
             let statusHtml = '';
             if (isSuper) {
-                statusHtml = '<span style="color: var(--yellow-team-solid);">⭐ Суперадмин</span>';
+                statusHtml = '<span class="status-pill warn">Суперадмин</span>';
             } else if (!isActive) {
-                statusHtml = '<span style="color: var(--danger);">🚫 Деактивирован</span>';
+                statusHtml = '<span class="status-pill bad">Деактивирован</span>';
             } else if (isExpired) {
-                statusHtml = '<span style="color: var(--danger);">⏰ Подписка истекла</span>';
+                statusHtml = '<span class="status-pill bad">Подписка истекла</span>';
             } else if (subDate) {
-                statusHtml = `<span style="color: var(--success);">✅ Активен до ${UI.formatDate(user.subscription_until)}</span>`;
+                statusHtml = `<span class="status-pill ok">До ${UI.formatDate(user.subscription_until)}</span>`;
             } else {
-                statusHtml = '<span style="color: var(--success);">✅ Бессрочный</span>';
+                statusHtml = '<span class="status-pill ok">Бессрочный</span>';
             }
 
             return `
-                <div class="tournament-card">
-                    <h3>👤 ${user.username}</h3>
-                    <div class="tournament-meta">
-                        ${statusHtml}<br>
-                        📅 Создан: ${UI.formatDate(user.created_at)}
-                    </div>
-                    ${!isSuper ? `
-                        <div class="tournament-actions">
-                            <button class="btn btn-primary edit-user" data-id="${user.id}">✏️ Редактировать</button>
-                            <button class="btn ${isActive ? 'btn-secondary' : 'btn-success'} toggle-user" data-id="${user.id}" data-active="${isActive}">
-                                ${isActive ? '🚫 Деактивировать' : '✅ Активировать'}
-                            </button>
-                            <button class="btn btn-danger delete-user" data-id="${user.id}" data-username="${user.username}">🗑️ Удалить</button>
+                <div class="user-row-card">
+                    <div class="ur-top">
+                        <div>
+                            <div class="tc-title-row">
+                                <h3>${user.username}</h3>
+                                ${statusHtml}
+                            </div>
+                            <div class="tc-subline" style="margin-top: 2px;">
+                                <span style="color: var(--tx-2);">Создан ${UI.formatDate(user.created_at)}</span>
+                            </div>
                         </div>
-                    ` : ''}
+                        ${!isSuper ? `
+                        <div class="tc-right">
+                            <button class="btn btn-secondary edit-user" data-id="${user.id}">Изменить</button>
+                            <button class="btn ${isActive ? 'btn-secondary' : 'btn-success'} toggle-user" data-id="${user.id}" data-active="${isActive}">
+                                ${isActive ? 'Блок' : 'Актив.'}
+                            </button>
+                            <button class="btn btn-ghost-danger delete-user" data-id="${user.id}" data-username="${user.username}" title="Удалить">
+                                <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                            </button>
+                        </div>` : ''}
+                    </div>
                 </div>
             `;
         }).join('');
@@ -227,7 +234,6 @@
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').placeholder = 'Пароль (мин. 6 символов)';
         document.getElementById('passwordLabel').textContent = 'Пароль:';
-        document.getElementById('subscriptionLabel').textContent = 'Подписка (дней, 0 — без ограничения):';
         document.getElementById('subscriptionLabel').textContent = 'Подписка (дней, 0 — без ограничения):';
         document.getElementById('subscriptionDays').value = '30';
         userModal.classList.add('active');

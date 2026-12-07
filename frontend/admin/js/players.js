@@ -1,7 +1,15 @@
 let players = [];
 let editingPlayerId = null;
 let photoUploadMode = 'upload'; // 'upload' или 'url'
-let uploadedPhotoUrl = null;
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // DOM элементы
 const playersList = document.getElementById('playersList');
@@ -40,27 +48,33 @@ function renderPlayers(playersToRender) {
         return;
     }
 
-    playersList.innerHTML = playersToRender.map(player => `
-        <div class="player-card" data-id="${player.id}">
-            ${player.photo_url 
-                ? `<img src="${player.photo_url}" alt="${player.nickname}" class="player-photo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                   <div class="player-placeholder" style="display:none;">👤</div>`
-                : `<div class="player-placeholder">👤</div>`
+    playersList.innerHTML = playersToRender.map(player => {
+        const safeNick = escapeHtml(player.nickname);
+        const safePhoto = player.photo_url && /^(https?:\/\/|\/uploads\/)/i.test(player.photo_url)
+            ? escapeHtml(player.photo_url)
+            : '';
+        return `
+        <div class="player-card" data-id="${escapeHtml(player.id)}">
+            ${safePhoto
+                ? `<img src="${safePhoto}" alt="${safeNick}" class="player-photo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                   <div class="player-placeholder" style="display:none;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
+                : `<div class="player-placeholder"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
             }
             <div class="player-info">
-                <h4>${player.nickname}</h4>
+                <h4>${safeNick}</h4>
                 <small style="color: var(--text-secondary);">ID: ${player.id.slice(0, 8)}...</small>
             </div>
             <div class="player-actions">
                 <button class="btn btn-secondary btn-icon edit-player" data-id="${player.id}" title="Редактировать">
-                    ✏️
+                    <svg class="ic" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button class="btn btn-danger btn-icon delete-player" data-id="${player.id}" title="Удалить">
-                    🗑️
+                <button class="btn btn-ghost-danger btn-icon delete-player" data-id="${player.id}" title="Удалить">
+                    <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 </button>
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
     // Добавляем обработчики
     document.querySelectorAll('.edit-player').forEach(btn => {
@@ -95,7 +109,6 @@ addPlayerBtn.addEventListener('click', () => {
     modalTitle.textContent = 'Добавить игрока';
     playerForm.reset();
     document.getElementById('photoPreview').style.display = 'none';
-    uploadedPhotoUrl = null;
     
     // Сброс режима на загрузку
     photoUploadMode = 'upload';
