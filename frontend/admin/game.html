@@ -64,7 +64,8 @@
     </div>
   </div>
 
-  <div class="gt-row-timers">
+  <div class="gt-obs-scenes" id="obsScenesBar" style="display:none;"></div>
+            <div class="gt-row-timers">
     <button class="timer-btn" id="timerBtn60" data-seconds="60" type="button">
       <span class="timer-fill"></span>
       <span class="timer-content">
@@ -141,9 +142,10 @@
                     <button class="btn btn-success" id="saveResultBtn" style="margin-top:12px;">Сохранить изменения</button>
                 </div>
 
-                <button class="btn btn-secondary" id="showStandingsBtn" disabled style="margin-top:12px;">
-                    Промежуточный итог
-                </button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <button class="btn btn-secondary" id="showStandingsBtn" disabled>Промежуточный итог</button>
+        <button class="btn btn-secondary" id="hideResultsOverlayBtn" title="Вернуть обычный игровой оверлей в эфир">Скрыть таблицу с экрана</button>
+    </div>
             </div>
         </div>
     </div>
@@ -513,6 +515,22 @@ const MusicPlayer = (() => {
         }
     });
 
+    function shuffleTracks(arr, avoidFirstUrl) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        if (arr.length > 1 && avoidFirstUrl && arr[0].url === avoidFirstUrl) {
+            const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+            const tmp = arr[0];
+            arr[0] = arr[swapIdx];
+            arr[swapIdx] = tmp;
+        }
+        return arr;
+    }
+
     async function loadTracks() {
         try {
             const baseUrl = window.OVERLAY_CONFIG?.BASE_URL || '';
@@ -521,7 +539,8 @@ const MusicPlayer = (() => {
                     'Authorization': 'Bearer ' + (localStorage.getItem('auth_token') || '')
                 }
             });
-            tracks = await response.json();
+            const loaded = await response.json();
+            tracks = shuffleTracks(Array.isArray(loaded) ? loaded.slice() : []);
 
             if (tracks.length === 0) {
                 trackName.textContent = 'Нет треков';
@@ -626,18 +645,19 @@ const MusicPlayer = (() => {
     }
 
     audio.addEventListener('ended', () => {
+        if (tracks.length === 0) return;
         if (currentIndex < tracks.length - 1) {
             currentIndex++;
-            const baseUrl = window.OVERLAY_CONFIG?.BASE_URL || '';
-            audio.src = `${baseUrl}${tracks[currentIndex].url}`;
-            trackName.textContent = tracks[currentIndex].name;
-            progressSlider.value = 0;
-            fadeIn();
         } else {
-            isPlaying = false;
-            setPlayIcon();
-            progressSlider.value = 0;
+            const lastUrl = tracks[currentIndex]?.url;
+            shuffleTracks(tracks, lastUrl);
+            currentIndex = 0;
         }
+        const baseUrl = window.OVERLAY_CONFIG?.BASE_URL || '';
+        audio.src = `${baseUrl}${tracks[currentIndex].url}`;
+        trackName.textContent = tracks[currentIndex].name;
+        progressSlider.value = 0;
+        fadeIn();
     });
 
     playBtn.addEventListener('click', togglePlay);
@@ -730,15 +750,36 @@ const OBSManager = (() => {
     }
 
     function renderSceneButtons() {
+        const scenesBar = document.getElementById('obsScenesBar') || obsSectionEl;
         obsSectionEl.querySelectorAll('.obs-scene-btn').forEach(b => b.remove());
+        scenesBar.querySelectorAll('.obs-scene-btn').forEach(b => b.remove());
+
+        if (!obsScenes || obsScenes.length === 0) {
+            if (scenesBar.id === 'obsScenesBar') scenesBar.style.display = 'none';
+            return;
+        }
+        if (scenesBar.id === 'obsScenesBar') scenesBar.style.display = 'flex';
+
+        let activeBtn = null;
         obsScenes.forEach(scene => {
             const btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = 'obs-scene-btn';
-            if (scene === obsCurrentScene) btn.classList.add('active-scene');
+            const isActive = obsCurrentScene && String(scene).trim() === String(obsCurrentScene).trim();
+            if (isActive) {
+                btn.classList.add('active-scene');
+                activeBtn = btn;
+            }
             btn.textContent = scene;
             btn.addEventListener('click', () => doSwitchScene(scene));
-            obsSectionEl.appendChild(btn);
+            scenesBar.appendChild(btn);
         });
+
+        if (activeBtn && scenesBar.scrollWidth > scenesBar.clientWidth) {
+            requestAnimationFrame(() => {
+                activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            });
+        }
     }
 
     function doSwitchScene(sceneName) {

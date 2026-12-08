@@ -41,12 +41,14 @@ class Game {
 
       // Подтягиваем название и общее количество игр турнира
       const tournamentResult = await pool.query(
-        'SELECT name, total_games, scoring_system FROM tournaments WHERE id = $1',
+        'SELECT name, total_games, scoring_system, overlay_theme, overlay_settings FROM tournaments WHERE id = $1',
         [game.tournament_id]
       );
       const tournamentName = tournamentResult.rows[0]?.name || null;
       const tournamentTotalGames = tournamentResult.rows[0]?.total_games || null;
       const scoringSystem = tournamentResult.rows[0]?.scoring_system || 'bmf';
+      const overlayTheme = tournamentResult.rows[0]?.overlay_theme || 'obsidian';
+      const overlaySettings = tournamentResult.rows[0]?.overlay_settings || {};
 
       // Рассадка с информацией об игроках
       const seating = await pool.query(
@@ -105,6 +107,8 @@ class Game {
         tournament_name: tournamentName,
         tournament_total_games: tournamentTotalGames,
         scoring_system: scoringSystem,
+        overlay_theme: overlayTheme,
+        overlay_settings: overlaySettings,
         seating: seating.rows,
         rounds: processedRounds,
         best_move: bestMove.rows[0] || null,

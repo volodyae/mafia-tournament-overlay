@@ -79,6 +79,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   tournamentId = urlParams.get('tournament');
   gameNumber = parseInt(urlParams.get('game'), 10);
 
+  const backLink = document.getElementById('gtBackLink');
+  if (backLink && tournamentId) {
+    backLink.href = `tournament.html?id=${encodeURIComponent(tournamentId)}`;
+  }
+
   if (!tournamentId || !gameNumber) {
     UI.showToast('Игра не найдена (нет tournament или game в URL)', 'error');
     setTimeout(() => window.location.href = 'index.html', 2000);
@@ -186,7 +191,21 @@ async function loadGameData() {
   }
 }
 
+function syncStandingsButtonLabel() {
+  if (!showStandingsBtn || !gameData) return;
+  const total = Number(gameData.tournament_total_games || gameData.total_games) || 0;
+  const isFinalGame = total > 0 && Number(gameData.game_number || gameNumber) >= total;
+  if (isFinalGame) {
+    showStandingsBtn.textContent = 'Итоговая таблица турнира';
+    showStandingsBtn.classList.add('btn-final-standings');
+  } else {
+    showStandingsBtn.textContent = 'Промежуточный итог';
+    showStandingsBtn.classList.remove('btn-final-standings');
+  }
+}
+
 function updateNextGameButton() {
+  syncStandingsButtonLabel();
   const btn = document.getElementById('nextGameBtn');
   if (!btn || !gameData) return;
   const total = Number(gameData.tournament_total_games || gameData.total_games) || null;
@@ -389,6 +408,14 @@ function renderRoles() {
     const expanded = Number(plExpanded) === Number(seat.position);
     const outNow = isPlayerOut(seat.player_id);
     const nominated = (gameData.nominees || []).some(n => n.player_id === seat.player_id);
+    const outReason = outNow ? getAdminOutReason(seat.player_id) : null;
+    const outBadge = outReason === 'killed'
+      ? '<span class="pl-out-tag" title="Отстрелен"><span class="pl-out-ic ic-kill"></span></span>'
+      : outReason === 'voted'
+        ? '<span class="pl-out-tag" title="Заголосован"><span class="pl-out-ic ic-voted"></span></span>'
+        : outReason
+          ? '<span class="pl-out-tag" title="Удалён">УД</span>'
+          : '';
 
     return `
     <div class="pl-row ${out ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}" data-role="${seat.role || 'civilian'}">
@@ -736,7 +763,7 @@ async function openScoresModal() {
             type="number"
             class="form-input score-bonus"
             data-player-id="${seat.player_id}"
-            value="0"
+            value="${isMsl ? '2.5' : '0'}"
             step="${scoreStep}"
             min="0"
             ${bonusMaxAttr}
@@ -997,6 +1024,15 @@ if (saveResultBtn) {
 }
 
   // Кнопка «Промежуточный итог»
+  const hideResBtn = document.getElementById('hideResultsOverlayBtn');
+  if (hideResBtn) {
+    hideResBtn.addEventListener('click', () => {
+      if (!gameData) return;
+      socket.emit('hide_results_overlay', { gameId: gameIdFromData() });
+      UI.showToast('Таблица скрыта с экрана трансляции');
+    });
+  }
+
   if (showStandingsBtn) {
     showStandingsBtn.addEventListener('click', () => {
       if (!gameData) return;
@@ -1459,64 +1495,104 @@ function vcResult(st, alive) {
   return { type: 'raise', ids: leaders };
 }
 
+function vcNickById(pid) {
+  const s = (gameData?.seating || []).find(x => x.player_id === pid);
+  return s ? s.nickname : '';
+}
+
 function vcRender(n) {
   const st = vcState(n);
   const k = st.candidates.length;
   if (!k) return '';
   const alive = vcAlive(n).length;
-  const list = ids => ids.map(ppNum).join(', ');
+  const list = ids => ids.map(id => '№' + ppNum(id)).join(', ');
   const btn = (act, text, cls = 'secondary') =>
     `<button type="button" class="btn btn-${cls}" data-act="${act}">${text}</button>`;
   const reset = `<button type="button" class="vc-icon" data-act="vc-reset" title="Сбросить подсчёт">${VC_ICON_RESET}</button>`;
-  const actions = (primary, withNobody) =>
-    `<div class="vc-actions">${primary}${withNobody ? btn('vc-nobody', 'Никто не выбыл') : ''}</div>`;
-  const plain = ids => ids.map(id => `<span class="pp-nom">${ppNum(id)}</span>`).join('');
 
-  // 1-й день, один кандидат (4.4.12)
+  // 1-й день, один кандидат (п. 4.4.12 — голосование не проводится)
   if (st.stage === 'main' && k === 1 && n === 1) {
-    return `<div class="vc-cands">${plain(st.candidates)}</div>${actions(btn('vc-nobody', 'Никто не выбыл', 'primary'), false)}`;
+    const onlyNum = ppNum(st.candidates[0]);
+    return `<div class="vc-box">
+      <div class="vc-head">
+        <div class="vc-status">Выставлен один кандидат <b>№${onlyNum}</b> · в 1-й день не голосуется</div>
+        ${btn('vc-nobody', 'Завершить день (Никто не выбыл)', 'primary')}
+      </div>
+    </div>`;
   }
 
-  // Подъём
+  // Стадия «Подъём» двоих/нескольких после повторной ничьей
   if (st.stage === 'raise') {
     const need = Math.floor(alive / 2) + 1;
     const nums = Array.from({ length: alive + 1 }, (_, v) =>
       `<button type="button" class="vc-num ${st.raise === v ? 'sel' : ''}" data-act="vc-raise" data-v="${v}">${v}</button>`).join('');
-    let primary = '', withNobody = true;
+    let primary = '';
+    let showNobody = true;
     if (st.raise !== null) {
-      if (st.raise >= need) primary = btn('vc-confirm', `Выбывают ${list(st.candidates)}`, 'primary');
-      else { primary = btn('vc-confirm', 'Никто не выбыл', 'primary'); withNobody = false; }
+      if (st.raise >= need) primary = btn('vc-confirm', `Поднять (${list(st.candidates)})`, 'primary');
+      else { primary = btn('vc-confirm', 'Оставить за столом (Никто не выбыл)', 'primary'); showNobody = false; }
     }
-    return `<div class="vc-cands"><span class="vc-tag">Подъём · ${need}+</span>${plain(st.candidates)}${reset}</div>
-      <div class="vc-nums">${nums}</div>${actions(primary, withNobody)}`;
+    return `<div class="vc-box">
+      <div class="vc-head">
+        <div class="vc-status"><span class="vc-tag">ПОДЪЁМ</span> За подъём ${list(st.candidates)} · нужно <b>${need}+</b> из ${alive}</div>
+        <div class="vc-head-right">${showNobody ? btn('vc-nobody', 'Никто не выбыл') : ''}${reset}</div>
+      </div>
+      <div class="vc-nums">${nums}</div>
+      ${primary ? `<div class="vc-actions">${primary}</div>` : ''}
+    </div>`;
   }
 
-  // Подсчёт / переголосование
+  // Основное голосование / Переголосование
   vcAutoFill(st, alive);
   const active = st.counts.findIndex(v => v === null);
+  const leftVotes = active > -1 ? (alive - st.counts.slice(0, active).reduce((a, v) => a + (v || 0), 0)) : 0;
 
   const cands = st.candidates.map((id, i) => {
-    const c = st.counts[i];
-    const dis = (c === null || i === k - 1) ? 'disabled' : '';
-    return `<button type="button" class="vc-cand ${i === active ? 'active' : ''} ${c !== null ? 'set' : ''}" data-act="vc-edit" data-i="${i}" ${dis}><span class="vc-c-num">${ppNum(id)}</span><span class="vc-c-cnt">${c !== null ? c : ''}</span></button>`;
+    const cnt = st.counts[i];
+    const isLast = i === k - 1;
+    const isActive = i === active;
+    const isSet = cnt !== null;
+    const dis = (!isSet || isLast) ? 'disabled' : '';
+    const nick = vcNickById(id);
+    const valLabel = isSet ? cnt : (isLast ? 'авто' : '?');
+    return `<button type="button" class="vc-cand ${isActive ? 'active' : ''} ${isSet ? 'set' : ''} ${isLast ? 'is-auto' : ''}" data-act="vc-edit" data-i="${i}" ${dis} title="${nick}">
+      <span class="vc-c-num">№${ppNum(id)}</span>
+      <span class="vc-c-arrow">→</span>
+      <span class="vc-c-cnt">${valLabel}</span>
+    </button>`;
   }).join('');
+
+  let statusHtml = '';
+  if (active > -1) {
+    const actId = st.candidates[active];
+    const actNick = vcNickById(actId);
+    statusHtml = `${st.stage === 'revote' ? '<span class="vc-tag">ПЕРЕГОЛОСОВАНИЕ</span> ' : ''}Голосов за <b>№${ppNum(actId)}${actNick ? ' (' + actNick + ')' : ''}</b> <span class="vc-rem-pill">доступно: ${leftVotes}</span>`;
+  } else {
+    statusHtml = `${st.stage === 'revote' ? '<span class="vc-tag">ПЕРЕГОЛОСОВАНИЕ</span> ' : ''}Все голоса распределены (${alive} из ${alive})`;
+  }
 
   let nums = '';
   if (active > -1) {
-    const left = alive - st.counts.slice(0, active).reduce((a, v) => a + (v || 0), 0);
-    nums = '<div class="vc-nums">' + Array.from({ length: left + 1 }, (_, v) =>
+    nums = '<div class="vc-nums">' + Array.from({ length: leftVotes + 1 }, (_, v) =>
       `<button type="button" class="vc-num" data-act="vc-set" data-i="${active}" data-v="${v}">${v}</button>`).join('') + '</div>';
   }
 
   const res = vcResult(st, alive);
-  let primary = '', withNobody = true;
-  if (res && res.type === 'out')    primary = btn('vc-confirm', `Выбывает №${ppNum(res.ids[0])}`, 'primary');
-  if (res && res.type === 'revote') primary = btn('vc-revote', 'Переголосование', 'primary');
-  if (res && res.type === 'raise')  primary = btn('vc-to-raise', 'Подъём', 'primary');
-  if (res && res.type === 'nobody') { primary = btn('vc-nobody', 'Никто не выбыл', 'primary'); withNobody = false; }
+  let primary = '', showNobody = true;
+  if (res && res.type === 'out')    primary = btn('vc-confirm', `Заголосован №${ppNum(res.ids[0])} — Подтвердить`, 'primary');
+  if (res && res.type === 'revote') primary = btn('vc-revote', `Ничья (${list(res.ids)}) → Переголосование`, 'primary');
+  if (res && res.type === 'raise')  primary = btn('vc-to-raise', `Повторная ничья → На подъём (${list(res.ids)})`, 'primary');
+  if (res && res.type === 'nobody') { primary = btn('vc-nobody', 'Никто не выбыл — Подтвердить', 'primary'); showNobody = false; }
 
-  const tag = st.stage === 'revote' ? '<span class="vc-tag">Переголос.</span>' : '';
-  return `<div class="vc-cands">${tag}${cands}${reset}</div>${nums}${actions(primary, withNobody)}`;
+  return `<div class="vc-box">
+    <div class="vc-head">
+      <div class="vc-status">${statusHtml}</div>
+      <div class="vc-head-right">${showNobody ? btn('vc-nobody', 'Никто не выбыл') : ''}${reset}</div>
+    </div>
+    <div class="vc-cands">${cands}</div>
+    ${nums}
+    ${primary ? `<div class="vc-actions">${primary}</div>` : ''}
+  </div>`;
 }
 
 async function vcAction(act, el) {

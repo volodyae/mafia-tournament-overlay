@@ -2,28 +2,123 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Оверлей Спортивной Мафии</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
-    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=1920, height=1080">
+    <title>Mafia Broadcast Overlay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@600;700;800&family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Oswald:wght@500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Tektur:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --red-team-solid: #EF4444;
-            --black-team-solid: #1F2937;
-            --yellow-team-solid: #FACC15;
+            --red-main: #C41E3A;
+            --red-rgb: 196, 30, 58;
+            --red-dark: #6D0D1E;
+
+            --black-main: #151519;
+            --black-dark: #070709;
+
+            --don-main: #151519;
+            --don-dark: #070709;
+
+            --sheriff-main: #E5A93C;
+            --sheriff-rgb: 229, 169, 60;
+            --sheriff-dark: #9A6812;
+
             --text-primary: #FFFFFF;
-            --text-secondary: #E5E7EB;
-            --text-muted: #9CA3AF;
+            --text-secondary: #E4E4E7;
+
+            --font-main: 'Oswald', sans-serif;
+            --nick-size: 19px;
+            --nick-track: 0.015em;
+            --chip-num-size: 22px;
+            --series-size: 38px;
+            --game-size: 24px;
+            --portrait-bg-alpha: 0;
             --overlay-scale: 1;
+        }
+
+        body[data-font="oswald"] {
+            --font-main: 'Oswald', sans-serif;
+            --nick-size: 19px; --nick-track: 0.015em; --chip-num-size: 22px; --series-size: 38px; --game-size: 24px;
+        }
+        body[data-font="bebas"] {
+            --font-main: 'Sofia Sans Extra Condensed', 'Oswald', sans-serif;
+            --nick-size: 23px; --nick-track: 0.025em; --chip-num-size: 25px; --series-size: 44px; --game-size: 27px;
+        }
+        body[data-font="fira"] {
+            --font-main: 'Fira Sans Extra Condensed', 'Oswald', sans-serif;
+            --nick-size: 20px; --nick-track: 0.015em; --chip-num-size: 22px; --series-size: 39px; --game-size: 24px;
+        }
+        body[data-font="alumni"] {
+            --font-main: 'Alumni Sans', 'Oswald', sans-serif;
+            --nick-size: 25px; --nick-track: 0.025em; --chip-num-size: 27px; --series-size: 48px; --game-size: 29px;
+        }
+        body[data-font="tektur"] {
+            --font-main: 'Tektur', 'Oswald', sans-serif;
+            --nick-size: 17px; --nick-track: 0.005em; --chip-num-size: 19.5px; --series-size: 34px; --game-size: 21px;
+        }
+
+        body[data-don="same"] { --don-main: #151519; --don-dark: #070709; }
+        body[data-don="platinum"] { --don-main: #222229; --don-dark: #0A0A0D; }
+        body[data-don="onyx"] { --don-main: #1E232E; --don-dark: #0B0D13; }
+
+        /* ЕДИНАЯ ГЕОМЕТРИЯ ЭФИРА */
+        body[data-card="classic"] {
+            --rad-chip: 4px;
+            --rad-role: 7px;
+            --rad-strip: 0 0 4px 4px;
+            --rad-pedestal: 12px 12px 0 0;
+            --rad-row: 6px;
+        }
+        body[data-card="pill"] {
+            --rad-chip: 7px;
+            --rad-role: 11px;
+            --rad-strip: 11px;
+            --rad-pedestal: 18px 18px 11px 11px;
+            --rad-row: 11px;
+        }
+        body[data-card="angled"] {
+            --rad-chip: 1px;
+            --rad-role: 2px;
+            --rad-strip: 0;
+            --rad-pedestal: 0;
+            --rad-row: 2px;
+        }
+        body[data-card="angled"] .num-badge,
+        body[data-card="angled"] .voted-multi-container {
+            clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+        }
+        body[data-card="angled"] .role-badge {
+            clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+        }
+        body[data-card="angled"] .player-role-strip {
+            clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+        }
+        body[data-card="angled"] .player-number {
+            clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+            padding-right: 3px;
+        }
+        body[data-card="angled"] .bcast-row {
+            clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Oswald', -apple-system, sans-serif;
+            font-family: var(--font-main);
             background: transparent;
             overflow: hidden;
             color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Оптическая калибровка символа № для любых шрифтов (включая Tektur) */
+        .numero-sign {
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.84em;
+            font-weight: 600;
+            margin-right: 1px;
+            opacity: 0.92;
         }
 
         .overlay-container {
@@ -33,311 +128,629 @@
             transform-origin: top left;
         }
 
-        /* ===== ГРАДИЕНТЫ / ФОНЫ ===== */
         .overlay-background-gradient {
-            position: absolute; left: 0; right: 0; bottom: 0; height: 45%;
-            background: linear-gradient(to top, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.8) 25%, rgba(0,0,0,0.0) 60%);
+            position: absolute; left: 0; right: 0; bottom: 0; height: 42%;
+            background: linear-gradient(to top, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.74) 24%, rgba(0,0,0,0.0) 62%);
             z-index: 0; pointer-events: none;
+            transition: opacity 0.45s ease;
         }
 
         .overlay-vignette {
-            position: absolute; left: 0; right: 0; top: 0; height: 100%;
-            background: radial-gradient(ellipse at center, rgba(0,0,0,0.0) 0%, rgba(0,0,0,0.0) 70%, rgba(0,0,0,0.5) 85%, rgba(0,0,0,0.8) 100%);
+            position: absolute; inset: 0;
+            background:
+                radial-gradient(circle at 0% 0%, rgba(0,0,0,0.66) 0%, rgba(0,0,0,0.25) 21%, transparent 42%),
+                radial-gradient(circle at 100% 0%, rgba(0,0,0,0.64) 0%, rgba(0,0,0,0.24) 22%, transparent 42%);
             z-index: 0; pointer-events: none;
-            -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 75%, rgba(0,0,0,0) 100%);
-            mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 55%, rgba(0,0,0,0) 75%, rgba(0,0,0,0) 100%);
+            transition: opacity 0.45s ease;
         }
 
-        /* ===== АНИМАЦИИ ПАНЕЛЕЙ ===== */
+        body.no-vignette .overlay-background-gradient,
+        body.no-vignette .overlay-vignette { opacity: 0; }
+
         .info-block-left, .info-block-right, .bottom-panel {
-            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+            transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.52s ease;
         }
-
         .overlay-container.visible .info-block-left,
         .overlay-container.visible .info-block-right,
-        .overlay-container.visible .bottom-panel { opacity: 1; transform: translate(0,0); }
+        .overlay-container.visible .bottom-panel { opacity: 1; transform: translate(0, 0); }
 
-        .overlay-container.hidden .info-block-left { opacity: 0; transform: translateX(-120%); }
-        .overlay-container.hidden .info-block-right { opacity: 0; transform: translateX(120%); }
-        .overlay-container.hidden .bottom-panel { opacity: 0; transform: translateY(120%); }
+        .overlay-container.hidden .info-block-left { opacity: 0; transform: translateX(-80px); }
+        .overlay-container.hidden .info-block-right { opacity: 0; transform: translateX(80px); }
+        .overlay-container.hidden .bottom-panel { opacity: 0; transform: translateY(110px); }
 
-        /* ===== LEFT INFO ===== */
+        /* ===== ЛЕВЫЙ ВЕРХНИЙ БЛОК ===== */
         .info-block-left {
-            position: absolute; top: 10px; left: 20px;
-            background: transparent; padding: 16px; min-width: 320px; z-index: 1;
-        }
-
-        .top-info-row { display: flex; gap: 120px; margin-bottom: 11px; }
-        .best-move { display: flex; align-items: center; gap: 8px; width: 100px; flex-shrink: 0; }
-        .best-move-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
-        .best-move-players { display: flex; gap: 11px; align-items: center; }
-        .best-move-player { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-
-        .best-move-number-wrapper, .nominee-number-wrapper, .round-number-wrapper {
-            position: relative; width: 22px; height: 28px;
-            display: inline-flex; align-items: center; justify-content: center;
-            border-radius: 2px; overflow: hidden;
-        }
-
-        .best-move-bg, .nominee-bg, .round-bg { position: absolute; inset: 0; }
-        .best-move-bg.team-red, .nominee-bg.team-red, .round-bg.team-red { background: var(--red-team-solid); }
-        .best-move-bg.team-black, .nominee-bg.team-black, .round-bg.team-black { background: var(--black-team-solid); }
-        .round-bg.neutral { background: transparent; }
-
-        .best-move-gradient, .nominee-gradient, .round-gradient {
-            position: absolute; inset: 0;
-            background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.0) 100%);
-        }
-
-        .best-move-number, .nominee-number, .round-number {
-            position: relative; z-index: 2; font-size: 17px; font-weight: 700;
-            padding: 1px 8px 0 8px; color: #fff; transform: translateY(-2px);
-        }
-
-        .round-number.cross { font-size: 11px; }
-        .nominees { display: flex; align-items: center; gap: 8px; }
-        .nominees-title { font-size: 16px; font-weight: 600; color: var(--text-primary); text-transform: uppercase; }
-        .nominees-list { display: flex; gap: 11px; align-items: center; }
-        .nominee-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-
-        /* ===== ROUNDS GRID ===== */
-        .rounds-grid {
-            display: grid;
-            /* Первая колонка — иконка действия, остальные задаются через JS-переменную */
-            grid-template-columns: 28px repeat(var(--rounds-count, 6), 32px);
-            grid-auto-rows: 30px;
-            column-gap: 0;
-            row-gap: 0;
-            align-items: center;
-        }
-
-        /* Ячейка заголовка (номер круга) */
-        .rounds-grid .rg-head {
-            height: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-primary);
-            opacity: 0.6;
-        }
-
-        /* Пустая ячейка в углу (над колонкой иконок) */
-        .rounds-grid .rg-head-empty {
-            height: 22px;
-        }
-
-        /* Ячейка с иконкой действия (первая колонка) */
-        .rounds-grid .rg-action {
-            width: 28px;
-            height: 30px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding-right: 8px;
-            box-sizing: content-box;
-        }
-
-        /* Обычная ячейка данных — фиксированный бокс, контент по центру */
-        .rounds-grid .rg-cell {
-            width: 32px;
-            height: 30px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .rounds-grid .action-icon {
-            font-size: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* ===== MULTI VOTED ===== */
-        .voted-multi-container { position: relative; width: 22px; height: 28px; border-radius: 4px; overflow: hidden; }
-        .voted-multi-bg { position: absolute; inset: 0; }
-        .voted-multi-bg.neutral { background: transparent; }
-        .voted-multi-gradient { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.0) 100%); }
-        .voted-multi-content { position: absolute; inset: 0; display: flex; align-items: stretch; justify-content: stretch; }
-        .voted-multi-inner { position: relative; width: 100%; height: 100%; }
-        .voted-small-number { position: absolute; z-index: 2; font-size: 10px; font-weight: 700; color: #ffffff; line-height: 1; }
-        .voted-two-top { top: 4px; left: 50%; transform: translateX(-50%); }
-        .voted-two-bottom { bottom: 4px; left: 50%; transform: translateX(-50%); }
-        .voted-three-top { top: 3px; left: 50%; transform: translateX(-50%); }
-        .voted-three-bottom-left { bottom: 3px; left: 4px; }
-        .voted-three-bottom-right { bottom: 3px; right: 4px; }
-        .voted-four-top-left { top: 3px; left: 4px; }
-        .voted-four-top-right { top: 3px; right: 4px; }
-        .voted-four-bottom-left { bottom: 3px; left: 4px; }
-        .voted-four-bottom-right { bottom: 3px; right: 4px; }
-
-        /* ===== RIGHT INFO ===== */
-        .info-block-right {
-            position: absolute; top: 10px; right: 20px;
-            background: transparent; padding: 16px; text-align: center; z-index: 1;
-        }
-        .series-info { margin-bottom: 4px; }
-        .series-name { font-size: 36px; font-weight: 600; color: var(--text-primary); opacity: 0.7; text-transform: uppercase; }
-        .game-info { font-size: 30px; font-weight: 600; text-align: right; opacity: 0.7; margin-top: -2px; color: var(--text-primary); }
-        .game-current { color: var(--text-primary); font-size: 30px; font-weight: 600; }
-
-        /* ===== BOTTOM PANEL ===== */
-        .bottom-panel {
-            position: absolute; bottom: 0; left: 0; right: 0;
-            display: flex; justify-content: space-between; align-items: flex-end;
-            padding: 20px; gap: 8px; z-index: 1;
-        }
-
-        /* ===== PLAYER CARDS ===== */
-        .player-card {
-            width: calc((100% - 9 * 8px) / 10); position: relative;
-            border-radius: 12px; overflow: visible; background: transparent;
-            transition: all 0.6s cubic-bezier(0.4,0,0.2,1); opacity: 1;
-        }
-        .player-card-inner { position: relative; width: 100%; }
-        .player-card.eliminated { transform: translateY(20px); opacity: 0.5; }
-        .player-card.just-eliminated { animation: eliminate 0.5s ease-out forwards; }
-
-        .role-badge {
-            position: absolute; top: -12px; right: 0px;
-            background: rgba(0,0,0,0.8); color: white;
-            font-size: 23px; font-weight: 700; width: 35px; height: 44px;
-            border-radius: 8px; display: flex; align-items: center; justify-content: center;
-            z-index: 3; border: 2px solid rgba(255,255,255,0.3);
-            line-height: 1; padding-bottom: 3px;
-        }
-        .role-badge-sheriff { background: var(--yellow-team-solid); border-color: var(--yellow-team-solid); color: #111827; }
-
-        .elimination-icon {
-            position: absolute; top: -12px; left: 0px;
-            background: none; border: none; width: auto; height: auto; padding: 0;
-            display: flex; align-items: center; justify-content: center; z-index: 3;
-        }
-
-        .player-media {
-            width: 100%; aspect-ratio: 3 / 3.2;
-            border-radius: 12px 12px 0 0; overflow: hidden;
-            background: transparent; position: relative;
-        }
-        .player-portrait {
-            width: 100%; height: 125%; object-fit: cover; object-position: center top;
-            background-color: transparent; position: relative; z-index: 2;
-        }
-        .player-placeholder {
-            width: 100%; height: 125%;
-            background: linear-gradient(135deg, #374151 0%, #1F2937 100%);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 48px; color: #6B7280; position: relative; z-index: 2;
-        }
-
-        .player-role-strip { width: 100%; height: 32px; position: relative; overflow: hidden; }
-        .player-role-strip-inner { width: 100%; height: 100%; }
-        .player-role-strip-inner.red { background: var(--red-team-solid); }
-        .player-role-strip-inner.black { background: var(--black-team-solid); }
-        .player-role-strip-inner.sheriff-strip { background: var(--yellow-team-solid); }
-
-        .player-role-gradient { position: absolute; left: 0; right: 0; bottom: 0; height: 72px; pointer-events: none; mix-blend-mode: multiply; z-index: 1; }
-        .player-role-gradient.red { background: linear-gradient(to top, rgba(239,68,68,0.95) 0%, rgba(239,68,68,0.0) 100%); }
-        .player-role-gradient.black { background: linear-gradient(to top, rgba(17,24,39,0.95) 0%, rgba(17,24,39,0.0) 100%); }
-        .player-role-gradient.sheriff-strip { background: linear-gradient(to top, rgba(250,204,21,0.7) 0%, rgba(250,204,21,0.0) 100%); }
-
-        .player-info { position: absolute; bottom: 0; left: 0; right: 0; height: 32px; pointer-events: none; }
-        .player-info-gradient { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 100%); }
-        .player-info-content { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 10px; transform: translateY(-2px); }
-        .player-number { font-size: 19px; font-weight: 700; width: 30px; flex-shrink: 0; text-align: left; }
-        .player-nickname { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; justify-content: space-between; width: 100%; }
-        .player-nickname-text { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-        .player-card-badge {
-            position: absolute; right: 6px; bottom: 2px;
-            width: 26px; height: 36px; border-radius: 3px;
-            box-shadow: 0 0 8px rgba(0,0,0,0.7); z-index: 4;
-        }
-        .player-card-badge.yellow-card { background: #FACC15; }
-        .player-card-badge.red-card { background: #EF4444; }
-        .foul-dots {
             position: absolute;
-            left: 6px;
-            bottom: 4px;
+            top: 10px;
+            left: 18px;
+            z-index: 3;
+            background: transparent;
+        }
+
+        .top-info-row {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            margin-bottom: 6px;
+            min-height: 32px;
+        }
+
+        .best-move {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 132px;
+            flex-shrink: 0;
+        }
+
+        .nominees {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .best-move-title,
+        .nominees-title {
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #FFFFFF;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+        }
+
+        .best-move-players,
+        .nominees-list {
             display: flex;
             gap: 5px;
             align-items: center;
+        }
+
+        .num-badge {
+            position: relative;
+            width: 27px;
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--rad-chip);
+            overflow: hidden;
+            border: none;
+            box-shadow: 0 4px 11px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .num-badge.team-red { background: linear-gradient(180deg, var(--red-main) 0%, var(--red-dark) 100%); }
+        .num-badge.team-black { background: linear-gradient(180deg, #2A2A31 0%, #0D0D10 100%); }
+        .num-badge.team-sheriff {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            box-shadow: 0 4px 11px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+        .num-badge-val {
+            position: relative;
+            z-index: 2;
+            font-size: var(--chip-num-size);
+            font-weight: 700;
+            color: #FFFFFF;
+            line-height: 1;
+            transform: translateY(-0.5px);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+        }
+        .num-badge.team-sheriff .num-badge-val {
+            color: #111114;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .num-badge.entry-anim::after,
+        .round-cell-changed .num-badge::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0;
+            left: -110%;
+            width: 85%;
+            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.65) 50%, transparent 100%);
+            animation: chipGlint 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.08s forwards;
+            pointer-events: none;
+        }
+        @keyframes chipGlint { from { left: -100%; } to { left: 140%; } }
+
+        .rounds-grid {
+            display: grid;
+            grid-template-columns: 33px repeat(var(--rounds-count, 6), 33px);
+            grid-auto-rows: 34px;
+            column-gap: 3px;
+            row-gap: 2px;
+            align-items: center;
+        }
+
+        .rounds-grid .rg-head-empty { height: 18px; }
+        .rounds-grid .rg-head {
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.84);
+            text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
+        }
+
+        .rounds-grid .rg-action {
+            width: 33px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-right: 4px;
+            color: #FFFFFF;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92));
+        }
+
+        .rounds-grid .rg-cell {
+            width: 33px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        body[data-grid="lines"] .rounds-grid .rg-cell { border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
+        body[data-grid="cells"] .rounds-grid .rg-cell {
+            background: rgba(14, 14, 18, 0.38);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+            border-radius: var(--rad-chip);
+        }
+
+        .miss-holder {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 19px;
+            height: 19px;
+            color: rgba(255, 255, 255, 0.84);
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+        }
+
+        .voted-multi-container {
+            position: relative;
+            width: 27px;
+            height: 32px;
+            border-radius: var(--rad-chip);
+            overflow: hidden;
+            background: linear-gradient(180deg, #2A2A31 0%, #0D0D10 100%);
+            box-shadow: 0 4px 11px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+        }
+        .voted-multi-inner { position: relative; width: 100%; height: 100%; }
+        .voted-small-number { position: absolute; z-index: 2; font-size: 12px; font-weight: 700; color: #FFFFFF; line-height: 1; }
+        .voted-two-top { top: 2.5px; left: 50%; transform: translateX(-50%); }
+        .voted-two-bottom { bottom: 2.5px; left: 50%; transform: translateX(-50%); }
+        .voted-three-top { top: 2px; left: 50%; transform: translateX(-50%); }
+        .voted-three-bottom-left { bottom: 2px; left: 3px; }
+        .voted-three-bottom-right { bottom: 2px; right: 3px; }
+        .voted-four-top-left { top: 2px; left: 3px; }
+        .voted-four-top-right { top: 2px; right: 3px; }
+        .voted-four-bottom-left { bottom: 2px; left: 3px; }
+        .voted-four-bottom-right { bottom: 2px; right: 3px; }
+
+        /* ===== ПРАВЫЙ ВЕРХНИЙ БЛОК ===== */
+        .info-block-right {
+            position: absolute;
+            top: 14px;
+            right: 22px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            z-index: 3;
+        }
+
+        body[data-header="accent_bar"] .series-text-col {
+            padding-right: 16px;
+            border-right: 3.5px solid var(--sheriff-main);
+        }
+        body[data-header="capsule"] .info-block-right {
+            background: linear-gradient(135deg, rgba(16, 16, 22, 0.72) 0%, rgba(10, 10, 14, 0.82) 100%);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            padding: 10px 20px;
+            border-radius: 14px;
+        }
+
+        .series-text-col { text-align: right; }
+
+        .tournament-logo {
+            max-height: 68px;
+            max-width: 170px;
+            object-fit: contain;
+            display: none;
+            filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.08));
+        }
+
+        .series-name {
+            font-size: var(--series-size);
+            font-weight: 700;
+            color: #FFFFFF;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            line-height: 1.04;
+            text-shadow: 0 3px 14px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.95);
+        }
+
+        .game-info-row {
+            margin-top: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 9px;
+        }
+        .game-live-bar {
+            width: 18px;
+            height: 3px;
+            border-radius: 2px;
+            background: var(--sheriff-main);
+            box-shadow: 0 0 10px rgba(var(--sheriff-rgb), 0.7);
+        }
+        .game-info {
+            font-size: var(--game-size);
+            font-weight: 600;
+            letter-spacing: 0.055em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.90);
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+        }
+
+        /* ===== НИЖНЯЯ ПАНЕЛЬ 10 ИГРОКОВ ===== */
+        .bottom-panel {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 16px 20px 18px;
+            gap: 8px;
+            z-index: 2;
+        }
+
+        .player-card {
+            width: calc((100% - 9 * 8px) / 10);
+            position: relative;
+            background: transparent;
+            overflow: visible;
+            will-change: transform, opacity, filter;
+            transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.72s ease, filter 0.72s ease;
+        }
+        .player-card.wave-in { animation: cardWaveIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        @keyframes cardWaveIn {
+            from { opacity: 0; transform: translateY(34px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .player-card.eliminated {
+            transform: translateY(10px);
+            opacity: 0.45;
+            filter: grayscale(0.84) contrast(0.95);
+        }
+
+        @keyframes cinematicKill {
+            0%   { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1.65) drop-shadow(0 0 18px rgba(var(--red-rgb), 0.85)); }
+            18%  { transform: translateY(-3px) scale(1.015); opacity: 1; filter: brightness(1.35) drop-shadow(0 0 22px rgba(var(--red-rgb), 0.65)); }
+            52%  { transform: translateY(6px) scale(0.992); opacity: 0.68; filter: grayscale(0.6) brightness(0.9); }
+            100% { transform: translateY(10px) scale(1); opacity: 0.45; filter: grayscale(0.84) contrast(0.95); }
+        }
+        @keyframes cinematicVote {
+            0%   { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1.45) drop-shadow(0 0 16px rgba(255,255,255,0.65)); }
+            22%  { transform: translateY(-2px) scale(1.01); opacity: 0.95; }
+            100% { transform: translateY(10px) scale(1); opacity: 0.45; filter: grayscale(0.84) contrast(0.95); }
+        }
+        .player-card.just-eliminated-kill { animation: cinematicKill 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .player-card.just-eliminated-vote { animation: cinematicVote 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+        @keyframes nominatedPulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.65), 0 6px 16px rgba(0, 0, 0, 0.7); }
+            100% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0), 0 6px 16px rgba(0, 0, 0, 0.7); }
+        }
+        .player-card.just-nominated .player-role-strip { animation: nominatedPulse 0.75s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        .role-badge {
+            position: absolute;
+            top: -12px;
+            right: 0px;
+            width: 35px;
+            height: 44px;
+            border-radius: var(--rad-role);
+            background: linear-gradient(180deg, #24242C 0%, #0C0C10 100%);
+            color: #FFFFFF;
+            font-family: 'Oswald', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 2px;
+            z-index: 6;
+            border: none;
+            box-shadow: 0 7px 18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            line-height: 1;
+        }
+        .role-badge.is-svg-role { padding-bottom: 0; }
+        .role-badge svg { width: 24px; height: 24px; display: block; }
+        .role-badge.role-don { background: linear-gradient(180deg, var(--don-main) 0%, var(--don-dark) 100%); color: #FFFFFF; }
+        body[data-don="platinum"] .role-badge.role-don { box-shadow: 0 7px 18px rgba(0, 0, 0, 0.8), inset 0 1.5px 0 rgba(255, 255, 255, 0.48); }
+        .role-badge.role-sheriff {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            color: #111114;
+            box-shadow: 0 7px 18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .elimination-icon {
+            position: absolute;
+            top: -12px;
+            left: 0px;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 6;
+            color: rgba(255, 255, 255, 0.94);
+            filter: drop-shadow(0 3px 9px rgba(0, 0, 0, 0.95));
+        }
+        .elimination-icon.just-appeared { animation: elimBadgeStamp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both; }
+        @keyframes elimBadgeStamp {
+            0%   { opacity: 0; transform: translateY(-12px) scale(1.45); filter: brightness(2) drop-shadow(0 0 14px rgba(255,255,255,0.9)); }
+            65%  { opacity: 1; transform: translateY(1px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); filter: drop-shadow(0 3px 9px rgba(0, 0, 0, 0.95)); }
+        }
+        .elimination-icon svg, .elimination-icon .ov-ic { width: 29px; height: 29px; }
+
+        .player-media {
+            width: 100%;
+            aspect-ratio: 3 / 3.2;
+            position: relative;
+            background: transparent;
+            border: none;
+            overflow: visible;
+            clip-path: inset(-60px 0px 0px 0px);
+        }
+        .player-pedestal { display: none; }
+        body.has-portrait-frame .player-pedestal {
+            display: block;
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 92%;
+            border-radius: var(--rad-pedestal);
+            background: linear-gradient(
+                180deg,
+                rgba(18, 18, 24, calc(var(--portrait-bg-alpha) * 0.18)) 0%,
+                rgba(14, 14, 19, calc(var(--portrait-bg-alpha) * 0.82)) 48%,
+                rgba(10, 10, 14, var(--portrait-bg-alpha)) 100%
+            );
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .player-portrait {
+            width: 100%;
+            height: 125%;
+            object-fit: cover;
+            object-position: center top;
+            background: transparent;
+            position: relative;
+            z-index: 2;
+            display: block;
+        }
+
+        .player-placeholder {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.18);
+            position: relative;
+            z-index: 2;
+        }
+        .player-placeholder svg { width: 62%; height: 62%; margin-bottom: 6px; }
+
+        /* ===== ДВУХСЛОЙНЫЙ 3D-ГРАДИЕНТ РОЛИ (ПОЗАДИ ФОТОГРАФИИ + ЛЁГКАЯ ДЫМКА СПЕРЕДИ) ===== */
+        .player-role-gradient {
+            position: absolute;
+            left: -4px; right: -4px; bottom: 0;
+            height: 165px;
+            pointer-events: none;
+            z-index: 1;
+            transition: background 0.45s ease;
+        }
+        .player-role-gradient.strip-red {
+            background:
+                radial-gradient(ellipse 88% 78% at 50% 100%, rgba(var(--red-rgb), 0.82) 0%, rgba(var(--red-rgb), 0.36) 54%, rgba(var(--red-rgb), 0) 100%),
+                linear-gradient(to top, rgba(var(--red-rgb), 0.88) 0%, rgba(var(--red-rgb), 0.40) 40%, rgba(var(--red-rgb), 0) 92%);
+        }
+        .player-role-gradient.strip-black,
+        .player-role-gradient.strip-don {
+            background:
+                radial-gradient(ellipse 88% 78% at 50% 100%, rgba(8, 8, 12, 0.96) 0%, rgba(14, 14, 22, 0.52) 55%, rgba(8, 8, 12, 0) 100%),
+                linear-gradient(to top, rgba(8, 8, 12, 0.96) 0%, rgba(14, 14, 22, 0.50) 42%, rgba(8, 8, 12, 0) 92%);
+        }
+        .player-role-gradient.strip-sheriff {
+            background:
+                radial-gradient(ellipse 88% 78% at 50% 100%, rgba(var(--sheriff-rgb), 0.82) 0%, rgba(var(--sheriff-rgb), 0.36) 54%, rgba(var(--sheriff-rgb), 0) 100%),
+                linear-gradient(to top, rgba(var(--sheriff-rgb), 0.88) 0%, rgba(var(--sheriff-rgb), 0.38) 40%, rgba(var(--sheriff-rgb), 0) 92%);
+        }
+
+        .player-front-tint {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 32px;
+            pointer-events: none;
+            z-index: 3;
+        }
+        .player-front-tint.strip-red { background: linear-gradient(to top, rgba(var(--red-rgb), 0.34) 0%, rgba(var(--red-rgb), 0) 100%); }
+        .player-front-tint.strip-black,
+        .player-front-tint.strip-don { background: linear-gradient(to top, rgba(7, 7, 10, 0.52) 0%, rgba(7, 7, 10, 0) 100%); }
+        .player-front-tint.strip-sheriff { background: linear-gradient(to top, rgba(var(--sheriff-rgb), 0.30) 0%, rgba(var(--sheriff-rgb), 0) 100%); }
+
+        .player-role-strip {
+            width: 100%;
+            height: 35px;
+            position: relative;
+            overflow: hidden;
+            border-radius: var(--rad-strip);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        }
+        body[data-card="pill"] .player-role-strip { margin-top: 3px; }
+
+        .player-role-strip-inner { width: 100%; height: 100%; position: relative; }
+        .player-role-strip-inner.strip-red { background: linear-gradient(90deg, var(--red-main) 0%, var(--red-dark) 100%); }
+        .player-role-strip-inner.strip-black { background: linear-gradient(90deg, var(--black-main) 0%, var(--black-dark) 100%); }
+        .player-role-strip-inner.strip-don { background: linear-gradient(90deg, var(--don-main) 0%, var(--don-dark) 100%); }
+        body[data-don="platinum"] .player-role-strip.is-don-strip {
+            box-shadow: inset 0 1.5px 0 rgba(240, 240, 250, 0.62), 0 8px 20px rgba(0, 0, 0, 0.72);
+        }
+        .player-role-strip-inner.strip-sheriff { background: linear-gradient(90deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%); }
+
+        .player-role-strip::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0;
+            left: -120%;
+            width: 75%;
+            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.52) 50%, transparent 100%);
+            pointer-events: none;
             z-index: 4;
         }
+        .player-card.role-changed .player-role-strip::after,
+        .player-card.card-dealt .player-role-strip::after {
+            animation: metalSheen 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes metalSheen { from { left: -90%; } to { left: 145%; } }
+        @keyframes badgeShutter {
+            from { clip-path: inset(100% 0 0 0); transform: translateY(8px); }
+            to { clip-path: inset(0 0 0 0); transform: translateY(0); }
+        }
+        .role-badge.badge-changed { animation: badgeShutter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+        .player-info { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+        .player-info-gradient {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.50) 0%, rgba(0, 0, 0, 0.08) 100%);
+        }
+        .player-info-content {
+            position: absolute; inset: 0;
+            display: flex; align-items: center;
+            padding: 0 8px 0 0;
+        }
+        .player-number {
+            width: 29px;
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            font-weight: 700;
+            color: #FFFFFF;
+            background: rgba(0, 0, 0, 0.30);
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+        }
+        .player-nickname-text {
+            flex: 1;
+            padding: 0 6px;
+            text-align: center;
+            font-size: var(--nick-size);
+            font-weight: 600;
+            letter-spacing: var(--nick-track);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #FFFFFF;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+        }
+
+        .player-card-badge {
+            position: absolute; right: 6px; bottom: 6px;
+            width: 21px; height: 30px; border-radius: 3.5px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255,255,255,0.45);
+            z-index: 5;
+            transform-origin: bottom center;
+        }
+        .player-card-badge.yellow-card { background: linear-gradient(160deg, #FDE047 0%, #EAB308 100%); }
+        .player-card-badge.red-card { background: linear-gradient(160deg, #F87171 0%, #DC2626 100%); }
+        .player-card-badge.just-dealt { animation: cardDeal3D 0.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        @keyframes cardDeal3D {
+            0%   { opacity: 0; transform: translateY(-28px) rotate(-18deg) scale(1.45); filter: brightness(1.6); }
+            60%  { opacity: 1; transform: translateY(2px) rotate(3deg) scale(0.96); }
+            100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); filter: brightness(1); }
+        }
+
+        .foul-dots {
+            position: absolute; left: 6px; bottom: 6px;
+            display: flex; gap: 4px; align-items: center;
+            z-index: 5;
+        }
         .foul-dot {
-            width: 9px;
-            height: 9px;
+            position: relative;
+            width: 8.5px; height: 8.5px; border-radius: 50%;
+            background: var(--red-main);
+            border: 1.5px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+        }
+        .foul-dot.foul-new { animation: foulPop 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .foul-dot.foul-new::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
             border-radius: 50%;
-            background: #EF4444;
-            box-shadow: 0 0 4px rgba(0,0,0,0.7);
+            border: 1.5px solid #FF6369;
+            animation: foulRipple 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-        /* ===== ICONS ===== */
-        .icon { display: inline-block; width: 34px; height: 34px; background-repeat: no-repeat; background-position: center; background-size: contain; }
-        .rounds-grid .icon { width: 26px; height: 26px; }
-        .rounds-grid .icon-none { width: 16px; height: 16px; }
-        .icon-kill { background-image: url('./icons/kill.svg'); }
-        .icon-don-check { background-image: url('./icons/don-check.svg'); }
-        .icon-sheriff-check { background-image: url('./icons/sheriff-check.svg'); }
-        .icon-voted { background-image: url('./icons/voted.svg'); }
-        .icon-none { background-image: url('./icons/none.svg'); }
-        .icon-removed { background-image: url('./icons/removed.svg'); }
-
-        /* ===== ANIMATIONS ===== */
-        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes eliminate { from { transform: translateY(0); opacity: 1; } to { transform: translateY(20px); opacity: 0.5; } }
-        @keyframes entryFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .entry-anim { animation: entryFade 0.25s ease-out; }
-        .animate-in { animation: fadeInUp 0.6s ease-out; }
-
-        @keyframes role-change-flash {
-            0% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(250,204,21,0.0); }
-            30% { transform: translateY(-6px) scale(1.04); box-shadow: 0 0 18px 4px rgba(250,204,21,0.45); }
-            70% { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 10px 2px rgba(250,204,21,0.2); }
-            100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(250,204,21,0.0); }
+        @keyframes foulPop {
+            0%   { opacity: 0; transform: scale(0.2); }
+            55%  { opacity: 1; transform: scale(1.45); background: #FF8A8E; }
+            100% { opacity: 1; transform: scale(1); }
         }
-        .player-card.role-changed { animation: role-change-flash 0.5s ease-out; }
-        /* Анимация смены полоски роли */
-@keyframes strip-change {
-    0% { opacity: 1; transform: scaleX(1); }
-    30% { opacity: 0.3; transform: scaleX(0.7); }
-    60% { opacity: 0.8; transform: scaleX(1.05); }
-    100% { opacity: 1; transform: scaleX(1); }
-}
+        @keyframes foulRipple {
+            0%   { opacity: 0.95; transform: scale(0.8); }
+            100% { opacity: 0; transform: scale(2.6); }
+        }
 
-.player-role-strip-inner.strip-changed {
-    animation: strip-change 0.5s ease-out;
-}
+        .ov-ic {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 27px;
+            height: 27px;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+        }
+        .ov-ic svg { width: 100%; height: 100%; display: block; }
+        .ov-ic-classic.ic-voted { background-image: url('./icons/voted.svg'); }
+        .ov-ic-classic.ic-kill { background-image: url('./icons/kill.svg'); }
+        .ov-ic-classic.ic-don { background-image: url('./icons/don-check.svg'); }
+        .ov-ic-classic.ic-sheriff { background-image: url('./icons/sheriff-check.svg'); }
+        .ov-ic-classic.ic-none { background-image: url('./icons/none.svg'); width: 17px; height: 17px; }
+        .ov-ic-classic.ic-removed { background-image: url('./icons/removed.svg'); }
 
-/* Анимация смены бейджа роли */
-@keyframes badge-pop {
-    0% { transform: scale(0); opacity: 0; }
-    50% { transform: scale(1.3); opacity: 1; }
-    100% { transform: scale(1); opacity: 1; }
-}
+        @keyframes broadcastChipReveal {
+            0%   { opacity: 0; transform: translateY(-7px) scale(0.82); filter: brightness(1.5); }
+            62%  { opacity: 1; transform: translateY(1px) scale(1.04); }
+            100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+        }
+        .entry-anim,
+        .round-cell-changed .num-badge,
+        .round-cell-changed .voted-multi-container,
+        .round-cell-changed .miss-holder {
+            animation: broadcastChipReveal 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
 
-.role-badge.badge-changed {
-    animation: badge-pop 0.4s ease-out;
-}
-
-/* Анимация появления/смены значения в таблице раундов */
-@keyframes cell-flash {
-    0% { opacity: 0; transform: scale(0.5); }
-    50% { opacity: 1; transform: scale(1.15); }
-    100% { opacity: 1; transform: scale(1); }
-}
-
-.round-cell-changed .round-number-wrapper,
-.round-cell-changed .voted-multi-container {
-    animation: cell-flash 0.4s ease-out;
-}
-
-
-        /* ================================================= */
-        /* ========== РЕЗУЛЬТАТЫ / STANDINGS OVERLAY ======== */
-        /* ================================================= */
-
+        /* ===================================================================== */
+        /* ЭКРАНЫ РЕЗУЛЬТАТОВ: 1) ИТОГИ ИГРЫ 2) ПРОМЕЖУТОЧНЫЙ РЕЙТИНГ 3) ФИНАЛ   */
+        /* ===================================================================== */
         .results-overlay {
             position: absolute;
             inset: 0;
@@ -345,305 +758,685 @@
             height: 1080px;
             z-index: 50;
             display: none;
-            background: rgba(0, 0, 0, 0.95);
+            overflow: hidden;
+        }
+        body[data-res-bg="glass_arena"] .results-overlay {
+            background:
+                radial-gradient(ellipse 42% 72% at 20% 54%, rgba(var(--hero-glow, 196, 30, 58), 0.28) 0%, transparent 72%),
+                linear-gradient(115deg, rgba(6, 6, 9, 0.90) 0%, rgba(10, 10, 14, 0.95) 100%);
+            backdrop-filter: blur(24px) saturate(130%);
+            -webkit-backdrop-filter: blur(24px) saturate(130%);
+        }
+        body[data-res-bg="blackout"] .results-overlay {
+            background:
+                radial-gradient(ellipse 42% 72% at 20% 54%, rgba(var(--hero-glow, 196, 30, 58), 0.26) 0%, transparent 70%),
+                #060609;
+        }
+        /* Чемпионское усиление прожектора в финале турнира */
+        .results-overlay.is-grand-finale {
+            background:
+                radial-gradient(ellipse 46% 78% at 20% 52%, rgba(var(--sheriff-rgb), 0.36) 0%, rgba(var(--sheriff-rgb), 0.08) 45%, transparent 74%),
+                radial-gradient(ellipse 50% 45% at 75% 15%, rgba(var(--sheriff-rgb), 0.11) 0%, transparent 65%),
+                linear-gradient(115deg, rgba(7, 6, 8, 0.92) 0%, rgba(9, 9, 13, 0.96) 100%) !important;
         }
 
-        .results-overlay.active {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
+        .results-overlay.active { display: flex; align-items: center; justify-content: center; }
+        .results-overlay.fade-in { animation: resIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .results-overlay.fade-out { animation: resOut 0.38s ease-in forwards; }
+        @keyframes resIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes resOut { from { opacity: 1; } to { opacity: 0; } }
 
-        .results-overlay.fade-in { animation: resultsFadeIn 0.6s ease-out; }
-        .results-overlay.fade-out { animation: resultsFadeOut 0.4s ease-in forwards; }
-        @keyframes resultsFadeIn { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes resultsFadeOut { from { opacity: 1; } to { opacity: 0; } }
-
-        .results-content {
-            display: flex;
-            align-items: stretch;
-            gap: 36px;
-            width: 1440px;
-            height: 820px;
-            padding: 0;
-        }
-
-        /* Фото лидера — левая часть */
-        .results-leader-photo {
-            flex-shrink: 0;
-            width: 500px;
-            height: 100%;
-            overflow: visible;
-            position: relative;
-            background: transparent;
+        /* Диагональный фоновый бренд турнира (не спорит с головой героя и не дублирует ИГРА 10!) */
+        .results-watermark {
+            position: absolute;
+            left: -20px;
+            bottom: -30px;
+            font-size: 185px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.017);
+            line-height: 0.88;
+            white-space: nowrap;
+            pointer-events: none;
+            user-select: none;
             z-index: 1;
         }
+        body.no-watermark .results-watermark { display: none; }
 
-        .results-leader-photo img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            object-position: center center;
-            display: block;
-        }
-
-        .results-leader-photo .leader-placeholder {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, #374151, #1F2937);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 120px;
-            color: #6B7280;
-            border-radius: 16px;
-        }
-
-        .results-leader-name-strip {
+        /* Чемпионская золотая пыль боке для Финала Турнира */
+        .finale-sparks {
             position: absolute;
-            bottom: 0; left: 0; right: 0;
-            padding: 24px 20px;
-            background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.0) 100%);
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            overflow: hidden;
+            display: none;
+        }
+        .results-overlay.is-grand-finale .finale-sparks { display: block; }
+        .f-spark {
+            position: absolute;
+            bottom: -20px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #FFF7D6 0%, var(--sheriff-main) 55%, transparent 100%);
+            opacity: 0;
+            animation: sparkFloat linear infinite;
+        }
+        @keyframes sparkFloat {
+            0%   { transform: translateY(0) translateX(0) scale(0.6); opacity: 0; }
+            20%  { opacity: 0.65; }
+            80%  { opacity: 0.45; }
+            100% { transform: translateY(-1040px) translateX(45px) scale(1.15); opacity: 0; }
         }
 
-        .results-leader-name {
-            font-size: 42px;
+        .results-content {
+            position: relative;
+            z-index: 3;
+            display: flex;
+            align-items: stretch;
+            gap: 54px;
+            width: 1700px;
+            height: 940px;
+        }
+
+        /* ЛЕВАЯ КОЛОНКА ГЕРОЯ: КРУПНЫЙ ПОРТРЕТ ДО ВЕРХНЕЙ ТРЕТИ КАДРА + СВЕТОВОЙ ПИЛОН ЗА ПЛЕЧАМИ */
+        .results-hero {
+            flex-shrink: 0;
+            width: 545px;
+            height: 100%;
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            background: transparent;
+            animation: heroRise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .results-hero::before {
+            content: '';
+            position: absolute;
+            width: 310px;
+            height: 76%;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(180deg, rgba(var(--hero-glow, 196, 30, 58), 0.0) 0%, rgba(var(--hero-glow, 196, 30, 58), 0.20) 50%, rgba(var(--hero-glow, 196, 30, 58), 0.0) 100%);
+            filter: blur(28px);
+            z-index: 1;
+            pointer-events: none;
+        }
+        @keyframes heroRise {
+            from { opacity: 0; transform: translateY(44px) scale(0.975); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .results-hero img {
+            width: 104%;
+            height: 98%;
+            object-fit: contain;
+            object-position: center bottom;
+            position: relative;
+            z-index: 2;
+            transform: translateY(-10px);
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.18) 93%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.18) 93%, transparent 100%);
+        }
+
+        .results-hero .leader-placeholder {
+            width: 68%;
+            height: 76%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.12);
+            position: relative;
+            z-index: 2;
+        }
+        .results-hero .leader-placeholder svg { width: 100%; height: 100%; }
+
+        /* Бесшовный титр героя — мягко растворяется вправо без жёсткого прямоугольного обрыва */
+        .results-hero-caption {
+            position: absolute;
+            left: 10px;
+            right: 0px;
+            bottom: 30px;
+            z-index: 4;
+            padding: 16px 24px 16px 22px;
+            border-left: 4px solid var(--sheriff-main);
+            background: linear-gradient(90deg, rgba(6, 6, 9, 0.88) 0%, rgba(6, 6, 9, 0.58) 52%, rgba(6, 6, 9, 0.0) 100%);
+        }
+        .results-hero-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
             font-weight: 700;
-            color: #fff;
-            text-align: center;
-            text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--sheriff-main);
+            margin-bottom: 3px;
+        }
+        .results-hero-kicker svg { width: 18px; height: 18px; flex-shrink: 0; }
+        .results-hero-name {
+            font-size: 56px;
+            font-weight: 700;
+            color: #FFFFFF;
+            letter-spacing: 0.02em;
+            line-height: 1.03;
+            text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95);
+        }
+        .results-hero-pts {
+            margin-top: 6px;
+            display: flex;
+            align-items: baseline;
+            gap: 9px;
+            font-size: 21px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.84);
+            letter-spacing: 0.08em;
+        }
+        .results-hero-pts .pts-num {
+            color: var(--sheriff-main);
+            font-size: 36px;
+            font-weight: 700;
+            line-height: 1;
         }
 
-        /* Правая часть — заголовок + таблица */
+        /* ПРАВАЯ КОЛОНКА ТАБЛИЦЫ */
         .results-table-wrapper {
             flex: 1;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            overflow: hidden;
-            position: relative;
-            z-index: 5;
-            animation: resultTableSlideIn 1s ease-out 0.3s both;
         }
 
-        @keyframes resultTableSlideIn {
-            from { opacity: 0; transform: translateX(40px); }
-            to { opacity: 1; transform: translateX(0); }
+        .results-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+            padding-right: 4px;
         }
 
         .results-title {
             text-align: left;
-            padding-left: 14px;
-            border-left: 4px solid #F59E0B;
-            margin-bottom: 22px;
-            flex-shrink: 0;
+            padding-left: 20px;
+            border-left: 4px solid var(--title-bar-color, var(--sheriff-main));
+            animation: titleShutter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
-
+        @keyframes titleShutter {
+            from { opacity: 0; clip-path: inset(0 100% 0 0); }
+            to { opacity: 1; clip-path: inset(0 0 0 0); }
+        }
         .results-title h2 {
             font-size: 48px;
             font-weight: 700;
-            color: #fff;
             text-transform: uppercase;
-            letter-spacing: 3px;
+            letter-spacing: 0.04em;
+            line-height: 1.02;
+            color: #FFFFFF;
         }
-
         .results-title .subtitle {
+            margin-top: 5px;
+            font-size: 19px;
+            font-weight: 600;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.68);
+        }
+        .results-title .subtitle.win-red { color: #FF5A6E; }
+        .results-title .subtitle.win-black { color: #E4E4E7; }
+        .results-title .subtitle.win-gold { color: var(--sheriff-main); }
+
+        .results-brand-logo {
+            max-height: 70px;
+            max-width: 165px;
+            object-fit: contain;
+            opacity: 0.96;
+            filter: drop-shadow(0 4px 14px rgba(0,0,0,0.8)) drop-shadow(0 0 16px rgba(255,255,255,0.09));
+        }
+
+        .bcast-head,
+        .bcast-row {
+            display: grid;
+            align-items: center;
+            column-gap: 10px;
+            padding: 0 20px 0 12px;
+        }
+        .bcast-grid-scores {
+            grid-template-columns: 44px 54px 6px 1fr 82px 78px 78px 68px 68px 108px;
+        }
+        .bcast-grid-standings {
+            grid-template-columns: 44px 54px 1fr 88px 88px 94px 122px;
+        }
+
+        .bcast-head {
+            height: 28px;
+            margin-bottom: 6px;
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.48);
+        }
+        .bcast-head > div { text-align: center; }
+        .bcast-head > div.no-upper { text-transform: none; letter-spacing: 0.03em; font-size: 15px; }
+        .bcast-head > div.al-left { text-align: left; padding-left: 6px; }
+        .bcast-head > div.al-right { text-align: right; padding-right: 6px; }
+
+        .bcast-rows { display: flex; flex-direction: column; gap: 6px; }
+
+        @keyframes stripSlideIn {
+            from { opacity: 0; transform: translateX(28px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .bcast-row {
+            height: 58px;
+            position: relative;
+            border-radius: var(--rad-row);
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.016) 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            border-left: 3px solid rgba(255, 255, 255, 0.14);
+            animation: stripSlideIn 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+            overflow: hidden;
+        }
+
+        /* Высший балл в Итогах Игры (MVP) ИЛИ 1 место в Турнирном Рейтинге */
+        .bcast-row.is-mvp-row,
+        .bcast-row.is-top-1 {
+            background: linear-gradient(90deg, rgba(var(--sheriff-rgb), 0.25) 0%, rgba(var(--sheriff-rgb), 0.05) 65%, rgba(255, 255, 255, 0.016) 100%);
+            box-shadow: inset 0 1px 0 rgba(var(--sheriff-rgb), 0.34);
+            border-left: 4px solid var(--sheriff-main);
+        }
+
+        /* 2 и 3 место — ТОЛЬКО В ТУРНИРНОМ РЕЙТИНГЕ И ФИНАЛЕ! */
+        .bcast-row.is-top-2 {
+            background: linear-gradient(90deg, rgba(186, 206, 235, 0.22) 0%, rgba(148, 168, 200, 0.05) 65%, rgba(255, 255, 255, 0.016) 100%);
+            box-shadow: inset 0 1px 0 rgba(203, 219, 245, 0.32);
+            border-left: 4px solid #CBD5E1;
+        }
+        .bcast-row.is-top-3 {
+            background: linear-gradient(90deg, rgba(205, 127, 50, 0.22) 0%, rgba(180, 100, 35, 0.05) 65%, rgba(255, 255, 255, 0.016) 100%);
+            box-shadow: inset 0 1px 0 rgba(217, 140, 70, 0.28);
+            border-left: 4px solid #CD7F32;
+        }
+
+        .bcast-rank {
+            font-size: 20px;
+            font-weight: 700;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.52);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Номер кресла за столом в итогах игры */
+        .seat-num-pill {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.78);
+        }
+        .is-mvp-row .seat-num-pill {
+            background: rgba(var(--sheriff-rgb), 0.22);
+            color: var(--sheriff-main);
+            box-shadow: inset 0 0 0 1px rgba(var(--sheriff-rgb), 0.45);
+        }
+
+        /* Медали 1 / 2 / 3 в Турнирном Рейтинге */
+        .rank-medal {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .is-top-1 .rank-medal {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            color: #0B0B0E;
+            box-shadow: 0 3px 10px rgba(var(--sheriff-rgb), 0.4);
+        }
+        .is-top-2 .rank-medal {
+            background: linear-gradient(180deg, #E2E8F0 0%, #94A3B8 100%);
+            color: #0F172A;
+            box-shadow: 0 3px 10px rgba(203, 213, 225, 0.3);
+        }
+        .is-top-3 .rank-medal {
+            background: linear-gradient(180deg, #E09F5A 0%, #9A5B20 100%);
+            color: #120B05;
+            box-shadow: 0 3px 10px rgba(205, 127, 50, 0.3);
+        }
+
+        .bcast-avatar-wrap {
+            width: 54px;
+            height: 58px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: hidden;
+            background: transparent;
+        }
+        .bcast-avatar {
+            width: 52px;
+            height: 56px;
+            object-fit: contain;
+            object-position: center bottom;
+            background: transparent;
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 84%, transparent 100%);
+        }
+        .bcast-avatar-empty {
+            width: 32px;
+            height: 32px;
+            margin-bottom: 10px;
+            color: rgba(255, 255, 255, 0.16);
+        }
+
+        .bcast-role-bar { width: 6px; height: 34px; border-radius: 3px; }
+        .bcast-role-bar.r-red {
+            background: linear-gradient(180deg, var(--red-main) 0%, var(--red-dark) 100%);
+            box-shadow: 0 0 10px rgba(var(--red-rgb), 0.35);
+        }
+        .bcast-role-bar.r-black {
+            background: #09090B;
+            border: 1px solid rgba(255, 255, 255, 0.42);
+        }
+        .bcast-role-bar.r-sheriff {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            box-shadow: 0 0 10px rgba(var(--sheriff-rgb), 0.35);
+        }
+
+        .bcast-nick-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-left: 6px;
+            overflow: hidden;
+        }
+        .bcast-nick {
+            font-size: 24px;
+            font-weight: 600;
+            color: #FFFFFF;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Бейдж роли в строке итогов (поддерживает и буквы, и SVG Пистолет/Шляпа/Звезда!) */
+        .bcast-role-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 23px;
+            min-width: 23px;
+            padding: 0 6px;
+            border-radius: 5px;
+            font-family: 'Oswald', sans-serif;
+            font-size: 13.5px;
+            font-weight: 700;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .bcast-role-pill svg {
+            width: 15px;
+            height: 15px;
+            display: block;
+        }
+        .bcast-role-pill.rp-black {
+            background: #111115;
+            color: rgba(255, 255, 255, 0.90);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        .bcast-role-pill.rp-sheriff {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            color: #0B0B0E;
+        }
+
+        .bcast-val { text-align: center; font-size: 22px; font-weight: 500; color: rgba(255, 255, 255, 0.84); }
+        .bcast-val.is-neg { color: #FF5A6E; font-weight: 600; }
+        .bcast-dot { color: rgba(255, 255, 255, 0.16); font-size: 18px; user-select: none; }
+
+        .bcast-total {
+            text-align: right;
+            padding-right: 6px;
             font-size: 28px;
-            color: var(--text-muted);
-            margin-top: 4px;
-            font-weight: 500;
+            font-weight: 700;
+            color: #FFFFFF;
         }
-
-        /* ===== SCORES TABLE (итоги игры) ===== */
-        .scores-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 22px;
-        }
-
-        .scores-table thead th {
-            padding: 10px 8px;
-            text-align: center;
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            border-bottom: 2px solid rgba(255,255,255,0.15);
-        }
-
-        .scores-table thead th.col-nick { text-align: left; }
-
-        .scores-table tbody tr {
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-        }
-
-        .scores-table tbody tr:nth-child(1) { background: rgba(250,204,21,0.1); }
-        .scores-table tbody tr:nth-child(2) { background: rgba(192,192,192,0.07); }
-        .scores-table tbody tr:nth-child(3) { background: rgba(205,127,50,0.07); }
-
-        .scores-table tbody td {
-            padding: 8px 8px;
-            text-align: center;
-            vertical-align: middle;
-            font-weight: 500;
-        }
-
-        .scores-table tbody td.col-nick { text-align: left; font-size: 24px; }
-
-        .scores-table .col-pos { width: 50px; font-weight: 700; font-size: 24px; }
-        .scores-table .col-avatar { width: 52px; }
-        .scores-table .col-role { width: 44px; }
-        .scores-table .col-nick { min-width: 160px; font-size: 22px; }
-        .scores-table .col-num { width: 80px; font-size: 22px; }
-        .scores-table .col-total { width: 90px; font-weight: 700; font-size: 26px; color: var(--yellow-team-solid); }
-
-        .scores-table .mini-avatar {
-            width: 42px; height: 42px; border-radius: 4px;
-            object-fit: cover; object-position: center top; display: block; margin: 0 auto;
-        }
-
-        .scores-table .mini-avatar-placeholder {
-            width: 42px; height: 42px; border-radius: 4px;
-            background: #374151; display: flex; align-items: center; justify-content: center;
-            font-size: 18px; color: #6B7280; margin: 0 auto;
-        }
-
-        .role-chip {
-            display: inline-block;
-            width: 10px; height: 36px;
-            border-radius: 1px;
-            border: 2px solid rgba(255,255,255,0.3);
-            vertical-align: middle;
-        }
-
-        .role-chip.chip-red { background: var(--red-team-solid); border-color: var(--red-team-solid); }
-        .role-chip.chip-black { background: var(--black-team-solid); border-color: #4B5563; }
-        .role-chip.chip-sheriff { background: var(--yellow-team-solid); border-color: var(--yellow-team-solid); }
-
-        /* ===== STANDINGS TABLE (промежуточный итог) ===== */
-        .standings-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 22px;
-        }
-
-        .standings-table thead th {
-            padding: 10px 8px;
-            text-align: center;
-            font-size: 16px;
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            border-bottom: 2px solid rgba(255,255,255,0.15);
-        }
-
-        .standings-table thead th.col-nick { text-align: left; font-size: 22px; }
-
-        .standings-table tbody tr {
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-        }
-
-        .standings-table tbody tr:nth-child(1) { background: rgba(250,204,21,0.1); }
-        .standings-table tbody tr:nth-child(2) { background: rgba(192,192,192,0.07); }
-        .standings-table tbody tr:nth-child(3) { background: rgba(205,127,50,0.07); }
-
-        .standings-table tbody td {
-            padding: 8px 8px;
-            text-align: center;
-            vertical-align: middle;
-            font-weight: 500;
-        }
-
-        .standings-table tbody td.col-nick { text-align: left; font-size: 22px; }
-
-        .standings-table .col-pos { width: 50px; font-weight: 700; font-size: 24px; }
-        .standings-table .col-avatar { width: 52px; }
-        .standings-table .col-nick { min-width: 180px; }
-        .standings-table .col-num { width: 90px; font-size: 22px; }
-        .standings-table .col-total { width: 100px; font-weight: 700; font-size: 26px; color: var(--yellow-team-solid); }
-        .standings-table .mini-avatar {
-            width: 42px; height: 42px; border-radius: 4px;
-            object-fit: cover; object-position: center top; display: block; margin: 0 auto;
-        }
-
-        .standings-table .mini-avatar-placeholder {
-            width: 42px; height: 42px; border-radius: 4px;
-            background: #374151; display: flex; align-items: center; justify-content: center;
-            font-size: 18px; color: #6B7280; margin: 0 auto;
-        }
+        .bcast-row.is-mvp-row .bcast-total,
+        .bcast-row.is-top-1 .bcast-total { color: var(--sheriff-main); font-size: 31px; }
+        .bcast-row.is-top-2 .bcast-total { color: #E2E8F0; font-size: 29px; }
+        .bcast-row.is-top-3 .bcast-total { color: #F2B279; font-size: 29px; }
     </style>
 </head>
-<body>
-    <div class="overlay-container visible">
-        <div class="overlay-background-gradient"></div>
-        <div class="overlay-vignette"></div>
+<body data-font="oswald" data-don="same" data-card="classic" data-grid="clean" data-header="clean" data-res-bg="glass_arena">
+<div class="overlay-container visible">
+    <div class="overlay-vignette"></div>
+    <div class="overlay-background-gradient"></div>
 
-        <div class="info-block-left animate-in">
-            <div class="top-info-row">
-                <div class="best-move">
-                    <div class="best-move-title">ЛХ:</div>
-                    <div class="best-move-players"></div>
-                </div>
-                <div class="nominees">
-                    <div class="nominees-title">Выставлены:</div>
-                    <div class="nominees-list"></div>
-                </div>
-                        </div>
-            <div class="rounds-grid" id="roundsGrid"></div>
+    <!-- ВЕРХНИЙ ЛЕВЫЙ БЛОК -->
+    <div class="info-block-left">
+        <div class="top-info-row">
+            <div class="best-move">
+                <div class="best-move-title">ЛХ:</div>
+                <div class="best-move-players"></div>
+            </div>
+            <div class="nominees" style="display: none;">
+                <div class="nominees-title">ВЫСТАВЛЕНЫ:</div>
+                <div class="nominees-list"></div>
+            </div>
         </div>
-
-        <div class="info-block-right animate-in">
-            <div class="series-info"><div class="series-name">СЕРИЯ</div></div>
-            <div class="game-info">ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
-        </div>
-
-        <div class="bottom-panel"></div>
-
-        <!-- Результаты игры / промежуточный итог -->
-        <div class="results-overlay" id="resultsOverlay">
-            <div class="results-content" id="resultsContent"></div>
-        </div>
+        <div class="rounds-grid" id="roundsGrid"></div>
     </div>
+
+    <!-- ВЕРХНИЙ ПРАВЫЙ БЛОК -->
+    <div class="info-block-right">
+        <div class="series-text-col">
+            <div class="series-info"><div class="series-name">СЕРИЯ</div></div>
+            <div class="game-info-row">
+                <span class="game-live-bar"></span>
+                <div class="game-info">ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
+            </div>
+        </div>
+        <img id="tournamentLogo" class="tournament-logo" alt="">
+    </div>
+
+    <!-- НИЖНЯЯ ПАНЕЛЬ 10 ИГРОКОВ -->
+    <div class="bottom-panel"></div>
+
+    <!-- ПОЛНОЭКРАННЫЙ ЭКРАН РЕЗУЛЬТАТОВ -->
+    <div class="results-overlay" id="resultsOverlay">
+        <div class="results-watermark" id="resultsWatermark">MAFIA</div>
+        <div class="finale-sparks" id="finaleSparks"></div>
+        <div class="results-content" id="resultsContent"></div>
+    </div>
+</div>
 
 <script src="/config.js"></script>
 <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
 <script>
+    const AVATAR_SILHOUETTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>';
+    const CROWN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L16.9 9.5 13.18 4.2c-.57-.81-1.79-.81-2.36 0L7.1 9.5 3.77 8.58c-.8-.22-1.63.26-1.84 1.06-.07.27-.06.56.04.82L4.5 17h15l2.53-6.54c.1-.26.11-.55.04-.82z"/></svg>';
+
+    // Мафия = Пистолет, Дон = Шляпа федора, Шериф = Шерифская звезда
+    const ROLE_SVGS = {
+        mafia: '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M4 9.5C4 8.67 4.67 8 5.5 8H27.2C28.2 8 29 8.8 29 9.8V12.5C29 13.33 28.33 14 27.5 14H19.8L18.6 17.8C18.35 18.55 17.65 19 16.85 19H13.6L11.6 25.6C11.35 26.43 10.58 27 9.72 27H6.2C5.25 27 4.56 26.1 4.82 25.18L7.4 15.8H5.5C4.67 15.8 4 15.13 4 14.3V9.5ZM7.5 10.5V12H21V10.5H7.5ZM14.3 14L13.7 16.8H16.4C16.75 16.8 17.05 16.58 17.16 16.25L17.9 14H14.3Z"/></svg>',
+        don: '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M10.4 8.6C11.1 7.1 12.6 6.6 14.3 7.3L16 8L17.7 7.3C19.4 6.6 20.9 7.1 21.6 8.6L24.1 15.2H7.9L10.4 8.6Z"/><path d="M7.3 16.7H24.7L25.2 18.2H6.8L7.3 16.7Z" opacity="0.55"/><path d="M2.5 19.6C6.8 18.5 11.4 18.1 16 18.1C20.6 18.1 25.2 18.5 29.5 19.6C30.4 19.85 30.6 21.05 29.8 21.55C25.9 23.95 21.1 25.2 16 25.2C10.9 25.2 6.1 23.95 2.2 21.55C1.4 21.05 1.6 19.85 2.5 19.6Z"/></svg>',
+        sheriff: '<svg viewBox="0 0 32 32" fill="currentColor"><circle cx="16" cy="3.2" r="2.1"/><circle cx="27.1" cy="9.6" r="2.1"/><circle cx="27.1" cy="22.4" r="2.1"/><circle cx="16" cy="28.8" r="2.1"/><circle cx="4.9" cy="22.4" r="2.1"/><circle cx="4.9" cy="9.6" r="2.1"/><path d="M16 5.2L19.4 11.1L26.2 11.1L22.8 16L26.2 20.9L19.4 20.9L16 26.8L12.6 20.9L5.8 20.9L9.2 16L5.8 11.1L12.6 11.1L16 5.2ZM16 12.4A3.6 3.6 0 1 0 16 19.6A3.6 3.6 0 1 0 16 12.4Z"/></svg>'
+    };
+
+    const ICON_PACKS = {
+        sharp: {
+            voted: '<svg viewBox="0 0 28 28" fill="none"><path d="M10.5 13V23.5H19.4C20.7 23.5 21.8 22.6 22.1 21.3L23.7 14.3C24.1 12.6 22.8 11 21 11H16.2L17.1 6.8C17.4 5.4 16.3 4.1 14.9 4.1C14.1 4.1 13.4 4.5 13 5.2L9.8 11.4C9.5 11.9 9.5 12.5 9.5 13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><rect x="4.2" y="12" width="3.6" height="11.5" rx="1.2" fill="currentColor"/></svg>',
+            kill: '<svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="8.2" stroke="currentColor" stroke-width="2"/><path d="M14 2.5V7.2M14 20.8V25.5M2.5 14H7.2M20.8 14H25.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><circle cx="14" cy="14" r="2.2" fill="currentColor"/></svg>',
+            don: ROLE_SVGS.don,
+            sheriff: ROLE_SVGS.sheriff,
+            none: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" opacity="0.75"/><path d="M8.2 12H15.8" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+            removed: '<svg viewBox="0 0 28 28" fill="none"><rect x="6" y="3.5" width="16" height="21" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M11 11L17 17M17 11L11 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+        },
+        solid: {
+            voted: '<svg viewBox="0 0 28 28" fill="none"><path d="M6.5 18.5L15.5 9.5M12.5 6.5L21.5 15.5M10.2 8.8L19.2 17.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M4.5 22.5H15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="13.5" y="5.2" width="9" height="4.4" rx="1.4" transform="rotate(45 13.5 5.2)" fill="currentColor"/></svg>',
+            kill: '<svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="9.5" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 2.5"/><circle cx="14" cy="14" r="5.2" stroke="currentColor" stroke-width="1.9"/><circle cx="14" cy="14" r="1.9" fill="currentColor"/></svg>',
+            don: '<svg viewBox="0 0 32 32" fill="none"><path d="M8.2 16.8L10.8 9.2C11.4 7.6 13.1 7.1 14.6 7.9L16 8.6L17.4 7.9C18.9 7.1 20.6 7.6 21.2 9.2L23.8 16.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 19.2C7.3 17.8 11.6 17.2 16 17.2C20.4 17.2 24.7 17.8 29 19.2C25.2 22.1 20.7 23.5 16 23.5C11.3 23.5 6.8 22.1 3 19.2Z" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>',
+            sheriff: '<svg viewBox="0 0 32 32" fill="none"><path d="M16 4.5L19.4 10.9L26.5 11.2L22.6 16L26.5 20.8L19.4 21.1L16 27.5L12.6 21.1L5.5 20.8L9.4 16L5.5 11.2L12.6 10.9L16 4.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="16" r="2.8" fill="currentColor"/><circle cx="16" cy="3.1" r="1.5" fill="currentColor"/><circle cx="27.4" cy="10.4" r="1.5" fill="currentColor"/><circle cx="27.4" cy="21.6" r="1.5" fill="currentColor"/><circle cx="16" cy="28.9" r="1.5" fill="currentColor"/><circle cx="4.6" cy="21.6" r="1.5" fill="currentColor"/><circle cx="4.6" cy="10.4" r="1.5" fill="currentColor"/></svg>',
+            none: '<svg viewBox="0 0 24 24" fill="none"><path d="M6.5 12H17.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+            removed: '<svg viewBox="0 0 28 28" fill="currentColor"><path d="M7.5 3.5H20.5C21.6 3.5 22.5 4.4 22.5 5.5V22.5C22.5 23.6 21.6 24.5 20.5 24.5H7.5C6.4 24.5 5.5 23.6 5.5 22.5V5.5C5.5 4.4 6.4 3.5 7.5 3.5ZM11.2 10.1L9.8 11.5L12.6 14.3L9.8 17.1L11.2 18.5L14 15.7L16.8 18.5L18.2 17.1L15.4 14.3L18.2 11.5L16.8 10.1L14 12.9L11.2 10.1Z"/></svg>'
+        }
+    };
+
     const urlParams = new URLSearchParams(window.location.search);
     const tournamentId = urlParams.get('tournament');
     const gameNumber = parseInt(urlParams.get('game'), 10);
 
     if (!tournamentId || !gameNumber) {
-        document.body.innerHTML = '<div style="color: white; text-align: center; padding: 50px; font-size: 24px;">❌ tournament или game не указаны в URL</div>';
+        document.body.innerHTML = '<div style="color:#fff;font-family:sans-serif;text-align:center;padding:60px;font-size:22px;">Не указаны параметры tournament и game в URL</div>';
     }
 
     const API_BASE_URL = window.OVERLAY_CONFIG?.API_URL || (window.location.origin + '/api');
     const SOCKET_URL = window.OVERLAY_CONFIG?.SOCKET_URL || window.location.origin;
 
-
     let gameData = null;
-    let currentGameNumber = gameNumber; // изменяемый номер игры
+    let currentGameNumber = gameNumber;
     let socket = null;
     let socketConnected = false;
-    let previousEliminated = new Set();
+
+    let prevSeatState = {};
     let prevBestMoveIds = [];
     let prevNomineeIds = [];
     let prevRoundsData = {};
-    let prevRoles = {}; // { position: { role, team } }
+    let currentSettings = {};
+
+    // Инициализация частиц золотого боке для Финала Турнира
+    (function initFinaleSparks() {
+        const box = document.getElementById('finaleSparks');
+        if (!box) return;
+        let html = '';
+        for (let i = 0; i < 24; i++) {
+            const left = (4 + (i * 4.1) % 92).toFixed(1);
+            const size = (3 + (i % 5) * 1.6).toFixed(1);
+            const dur = (7 + (i % 6) * 1.8).toFixed(1);
+            const delay = ((i * 0.43) % 7).toFixed(2);
+            html += '<span class="f-spark" style="left:' + left + '%;width:' + size + 'px;height:' + size + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's;"></span>';
+        }
+        box.innerHTML = html;
+    })();
+
+    function hexToRgbObj(hex, fallback) {
+        const clean = String(hex || '').replace('#', '');
+        if (!/^[0-9A-Fa-f]{6}$/.test(clean)) return fallback;
+        return {
+            r: parseInt(clean.slice(0, 2), 16),
+            g: parseInt(clean.slice(2, 4), 16),
+            b: parseInt(clean.slice(4, 6), 16)
+        };
+    }
+
+    function darkenHex(hex, factor) {
+        const { r, g, b } = hexToRgbObj(hex, { r: 196, g: 30, b: 58 });
+        return 'rgb(' + Math.max(0, Math.round(r * factor)) + ', ' + Math.max(0, Math.round(g * factor)) + ', ' + Math.max(0, Math.round(b * factor)) + ')';
+    }
+
+    function renderIcon(type) {
+        const pack = currentSettings.icon_pack || 'classic';
+        if (pack === 'sharp' || pack === 'solid') {
+            const svg = ICON_PACKS[pack]?.[type] || '';
+            const extra = type === 'none' ? ' style="width:18px;height:18px;"' : '';
+            return '<span class="ov-ic"' + extra + '>' + svg + '</span>';
+        }
+        return '<span class="ov-ic ov-ic-classic ic-' + type + '"></span>';
+    }
+
+    function pluralizePoints(val) {
+        const num = Math.abs(Number(val) || 0);
+        if (!Number.isInteger(num)) return 'БАЛЛА';
+        const mod100 = num % 100;
+        if (mod100 >= 11 && mod100 <= 19) return 'БАЛЛОВ';
+        const mod10 = num % 10;
+        if (mod10 === 1) return 'БАЛЛ';
+        if (mod10 >= 2 && mod10 <= 4) return 'БАЛЛА';
+        return 'БАЛЛОВ';
+    }
+
+    function pluralizeGames(val) {
+        const num = Math.abs(parseInt(val, 10) || 0);
+        const mod100 = num % 100;
+        if (mod100 >= 11 && mod100 <= 19) return 'ИГР';
+        const mod10 = num % 10;
+        if (mod10 === 1) return 'ИГРА';
+        if (mod10 >= 2 && mod10 <= 4) return 'ИГРЫ';
+        return 'ИГР';
+    }
+
+    function getSeatBadgeTeamClass(seat) {
+        if (!seat) return 'team-red';
+        if (seat.role === 'sheriff') return 'team-sheriff';
+        return seat.team === 'red' ? 'team-red' : 'team-black';
+    }
+
+    function applyCustomization(settings) {
+        const st = (settings && typeof settings === 'object') ? settings : {};
+        currentSettings = st;
+
+        const root = document.documentElement;
+        const redHex = /^#[0-9A-Fa-f]{6}$/.test(st.red_color || '') ? st.red_color : '#C41E3A';
+        const redRgb = hexToRgbObj(redHex, { r: 196, g: 30, b: 58 });
+        root.style.setProperty('--red-main', redHex);
+        root.style.setProperty('--red-rgb', redRgb.r + ', ' + redRgb.g + ', ' + redRgb.b);
+        root.style.setProperty('--red-dark', darkenHex(redHex, 0.52));
+
+        const shHex = /^#[0-9A-Fa-f]{6}$/.test(st.sheriff_color || '') ? st.sheriff_color : '#E5A93C';
+        const shRgb = hexToRgbObj(shHex, { r: 229, g: 169, b: 60 });
+        root.style.setProperty('--sheriff-main', shHex);
+        root.style.setProperty('--sheriff-rgb', shRgb.r + ', ' + shRgb.g + ', ' + shRgb.b);
+        root.style.setProperty('--sheriff-dark', darkenHex(shHex, 0.62));
+
+        const fontMap = { oswald: 'oswald', bebas: 'bebas', fira: 'fira', alumni: 'alumni', tektur: 'tektur', montserrat: 'fira', russo: 'alumni' };
+        document.body.setAttribute('data-font', fontMap[st.font_family] || 'oswald');
+        document.body.setAttribute('data-don', ['same', 'platinum', 'onyx'].includes(st.don_variant) ? st.don_variant : 'same');
+        document.body.setAttribute('data-card', ['classic', 'angled', 'pill'].includes(st.card_style) ? st.card_style : 'classic');
+        document.body.setAttribute('data-grid', ['clean', 'lines', 'cells'].includes(st.rounds_grid_style) ? st.rounds_grid_style : 'clean');
+        document.body.setAttribute('data-header', ['clean', 'accent_bar', 'capsule'].includes(st.header_style) ? st.header_style : 'clean');
+        document.body.setAttribute('data-res-bg', st.results_backdrop === 'blackout' ? 'blackout' : 'glass_arena');
+
+        const hasFrame = Boolean(st.portrait_frame);
+        document.body.classList.toggle('has-portrait-frame', hasFrame);
+        const alpha = hasFrame ? Math.max(0.10, Math.min(0.85, (Number(st.portrait_bg_opacity) || 35) / 100)) : 0;
+        root.style.setProperty('--portrait-bg-alpha', String(alpha));
+
+        document.body.classList.toggle('no-vignette', Boolean(st.hide_vignette));
+        document.body.classList.toggle('no-watermark', st.results_watermark === false);
+
+        const logoEl = document.getElementById('tournamentLogo');
+        if (logoEl) {
+            if (st.logo_url && String(st.logo_url).trim()) {
+                logoEl.src = String(st.logo_url).trim();
+                logoEl.style.display = 'block';
+                logoEl.onerror = () => { logoEl.style.display = 'none'; };
+            } else {
+                logoEl.removeAttribute('src');
+                logoEl.style.display = 'none';
+            }
+        }
+    }
 
     function scaleOverlay() {
         const container = document.querySelector('.overlay-container');
         if (!container) return;
-        const baseWidth = 1920, baseHeight = 1080;
-        const scaleX = window.innerWidth / baseWidth;
-        const scaleY = window.innerHeight / baseHeight;
-        const scale = Math.min(scaleX, scaleY);
-        const scaledWidth = baseWidth * scale;
-        const scaledHeight = baseHeight * scale;
-        container.style.left = `${(window.innerWidth - scaledWidth) / 2}px`;
-        container.style.top = `${(window.innerHeight - scaledHeight) / 2}px`;
-        container.style.transform = `scale(${scale})`;
+        const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+        container.style.left = ((window.innerWidth - 1920 * scale) / 2) + 'px';
+        container.style.top = ((window.innerHeight - 1080 * scale) / 2) + 'px';
+        container.style.transform = 'scale(' + scale + ')';
     }
 
     function applyOverlayVisibility() {
@@ -660,14 +1453,21 @@
 
     async function loadGameData() {
         try {
-            const response = await fetch(`${API_BASE_URL}/games/by-number/${tournamentId}/${currentGameNumber}`);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const response = await fetch(API_BASE_URL + '/games/by-number/' + tournamentId + '/' + currentGameNumber);
+            if (!response.ok) throw new Error('HTTP ' + response.status);
             const newData = await response.json();
             const prevGameId = gameData?.id;
+            if (prevGameId && newData?.id !== prevGameId) {
+                prevSeatState = {};
+                prevRoundsData = {};
+                prevBestMoveIds = [];
+                prevNomineeIds = [];
+            }
             gameData = newData;
             if (socketConnected && gameData?.id && gameData.id !== prevGameId) {
                 socket.emit('join_game', gameData.id);
             }
+            applyCustomization(gameData.overlay_settings);
             renderOverlay();
             applyOverlayVisibility();
         } catch (error) {
@@ -677,6 +1477,10 @@
 
     async function loadGameNumber(num) {
         currentGameNumber = num;
+        prevSeatState = {};
+        prevRoundsData = {};
+        prevBestMoveIds = [];
+        prevNomineeIds = [];
         await loadGameData();
     }
 
@@ -700,99 +1504,157 @@
         return { eliminated, reason };
     }
 
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function getRoleBadgeContent(role) {
+        if (!role || role === 'civilian') return '';
+        if (currentSettings.role_display === 'icons') {
+            return ROLE_SVGS[role] || '';
+        }
+        return { mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || '';
+    }
+
     function renderOverlay() {
         if (!gameData || !gameData.seating) return;
 
         document.querySelector('.series-name').textContent = gameData.tournament_name || gameData.series_name || 'СЕРИЯ';
         document.querySelector('.game-current').textContent = gameData.game_number;
         const totalEl = document.querySelector('.game-total');
-        if (totalEl) {
-            totalEl.textContent = gameData.tournament_total_games || gameData.game_number;
-        }
+        if (totalEl) totalEl.textContent = gameData.tournament_total_games || gameData.game_number;
 
         const bottomPanel = document.querySelector('.bottom-panel');
-        const newEliminated = new Set();
+        const isFirstPaint = Object.keys(prevSeatState).length === 0;
+        const isSvgRole = currentSettings.role_display === 'icons';
+        const currentNomineeSet = new Set((gameData.nominees || []).map(n => n.player_id));
+        const prevNomineeSet = new Set(prevNomineeIds);
+        const nextSeatState = {};
 
-        const newRoles = {};
-gameData.seating.forEach(s => {
-    newRoles[s.position] = { role: s.role, team: s.team };
-});
+        bottomPanel.innerHTML = gameData.seating.map((seat, idx) => {
+            const { eliminated, reason } = getEliminationInfo(seat.player_id);
+            const foulsCount = Math.min(4, Math.max(0, Number(seat.fouls) || 0));
+            const cardType = (seat.card === 'yellow' || seat.card === 'red') ? seat.card : 'none';
+            const prev = prevSeatState[seat.position];
 
-bottomPanel.innerHTML = gameData.seating.map(seat => {
-    const { eliminated, reason } = getEliminationInfo(seat.player_id);
-    if (eliminated) newEliminated.add(seat.player_id);
-    const justEliminated = eliminated && !previousEliminated.has(seat.player_id);
-    const roleLabel = getRoleLabel(seat.role);
+            const justEliminated = !isFirstPaint && eliminated && prev && !prev.eliminated;
+            const roleChanged = !isFirstPaint && prev && (prev.role !== seat.role || prev.team !== seat.team);
+            const cardJustDealt = !isFirstPaint && cardType !== 'none' && prev && prev.card !== cardType;
+            const prevFouls = (!isFirstPaint && prev) ? prev.fouls : foulsCount;
+            const justNominated = !isFirstPaint && currentNomineeSet.has(seat.player_id) && !prevNomineeSet.has(seat.player_id);
 
-    const prev = prevRoles[seat.position];
-    const roleChanged = prev && (prev.role !== seat.role || prev.team !== seat.team);
+            nextSeatState[seat.position] = {
+                role: seat.role,
+                team: seat.team,
+                eliminated,
+                reason,
+                fouls: foulsCount,
+                card: cardType
+            };
 
-    let eliminationIconClass = null;
-    if (reason === 'voted') eliminationIconClass = 'icon-voted';
-    else if (reason === 'killed') eliminationIconClass = 'icon-kill';
-    else if (reason === 'removed') eliminationIconClass = 'icon-removed';
+            const badgeInner = getRoleBadgeContent(seat.role);
 
-    let stripClass = 'red';
-    if (seat.role === 'mafia' || seat.role === 'don') stripClass = 'black';
-    if (seat.role === 'sheriff') stripClass = 'sheriff-strip';
+            let elimIconHtml = '';
+            if (eliminated && reason) {
+                const icType = reason === 'voted' ? 'voted' : (reason === 'killed' ? 'kill' : 'removed');
+                elimIconHtml = '<div class="elimination-icon ' + (justEliminated ? 'just-appeared' : '') + '">' + renderIcon(icType) + '</div>';
+            }
 
-    let cardBadgeHtml = '';
-    if (seat.card === 'yellow') cardBadgeHtml = `<div class="player-card-badge yellow-card"></div>`;
-    else if (seat.card === 'red') cardBadgeHtml = `<div class="player-card-badge red-card"></div>`;
-    const foulsCount = Number(seat.fouls) || 0;
-    const foulDotsHtml = foulsCount > 0
-        ? `<div class="foul-dots">${'<span class="foul-dot"></span>'.repeat(foulsCount)}</div>`
-        : '';
+            let stripClass = 'strip-red';
+            if (seat.role === 'mafia') stripClass = 'strip-black';
+            else if (seat.role === 'don') stripClass = 'strip-don';
+            else if (seat.role === 'sheriff') stripClass = 'strip-sheriff';
 
+            let badgeRoleCls = isSvgRole ? 'is-svg-role ' : '';
+            if (seat.role === 'don') badgeRoleCls += 'role-don';
+            else if (seat.role === 'sheriff') badgeRoleCls += 'role-sheriff';
 
-    return `
-        <div class="player-card ${eliminated ? 'eliminated' : ''} ${justEliminated ? 'just-eliminated' : ''} ${roleChanged ? 'role-changed' : ''}" data-position="${seat.position}">
-            <div class="player-card-inner">
-                ${eliminated && eliminationIconClass ? `<div class="elimination-icon"><span class="icon ${eliminationIconClass}"></span></div>` : ''}
-                ${roleLabel ? `<div class="role-badge ${seat.role === 'sheriff' ? 'role-badge-sheriff' : ''} ${roleChanged ? 'badge-changed' : ''}">${roleLabel}</div>` : ''}
-                <div class="player-media">
-                    <div class="player-role-gradient ${stripClass}"></div>
-                    ${seat.photo_url
-                        ? `<img src="${seat.photo_url}" alt="${seat.nickname}" class="player-portrait" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="player-placeholder" style="display:none;">👤</div>`
-                        : `<div class="player-placeholder">👤</div>`}
-                    ${cardBadgeHtml}
-                    ${foulDotsHtml}
-                </div>
-                <div class="player-role-strip">
-                    <div class="player-role-strip-inner ${stripClass} ${roleChanged ? 'strip-changed' : ''}"></div>
-                    <div class="player-info">
-                        <div class="player-info-gradient"></div>
-                        <div class="player-info-content">
-                            <div class="player-nickname">
-                                <span class="player-number">${seat.position}</span>
-                                <span class="player-nickname-text">${seat.nickname}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>`;
-}).join('');
+            let cardBadgeHtml = '';
+            if (cardType === 'yellow') {
+                cardBadgeHtml = '<div class="player-card-badge yellow-card ' + (cardJustDealt ? 'just-dealt' : '') + '"></div>';
+            } else if (cardType === 'red') {
+                cardBadgeHtml = '<div class="player-card-badge red-card ' + (cardJustDealt ? 'just-dealt' : '') + '"></div>';
+            }
 
-prevRoles = newRoles;
+            let foulDotsHtml = '';
+            if (foulsCount > 0) {
+                let dots = '';
+                for (let f = 1; f <= foulsCount; f++) {
+                    const isNewFoul = f > prevFouls;
+                    dots += '<span class="foul-dot ' + (isNewFoul ? 'foul-new' : '') + '"></span>';
+                }
+                foulDotsHtml = '<div class="foul-dots">' + dots + '</div>';
+            }
 
-        previousEliminated = newEliminated;
+            let cardClasses = 'player-card';
+            if (isFirstPaint) cardClasses += ' wave-in';
+            if (justEliminated) {
+                cardClasses += (reason === 'killed' ? ' just-eliminated-kill' : ' just-eliminated-vote');
+            } else if (eliminated) {
+                cardClasses += ' eliminated';
+            }
+            if (roleChanged) cardClasses += ' role-changed';
+            if (cardJustDealt) cardClasses += ' card-dealt';
+            if (justNominated) cardClasses += ' just-nominated';
+
+            const safeNick = escapeHtml(seat.nickname);
+            const safePhoto = seat.photo_url ? escapeHtml(seat.photo_url) : '';
+            const waveStyle = isFirstPaint ? (' style="animation-delay:' + (idx * 26) + 'ms"') : '';
+
+            return '<div class="' + cardClasses + '" data-position="' + seat.position + '"' + waveStyle + '>' +
+                '<div class="player-pedestal"></div>' +
+                elimIconHtml +
+                (badgeInner ? '<div class="role-badge ' + badgeRoleCls + ' ' + (roleChanged ? 'badge-changed' : '') + '">' + badgeInner + '</div>' : '') +
+                '<div class="player-media">' +
+                    '<div class="player-role-gradient ' + stripClass + '"></div>' +
+                    '<div class="player-front-tint ' + stripClass + '"></div>' +
+                    (safePhoto
+                        ? '<img src="' + safePhoto + '" alt="' + safeNick + '" class="player-portrait" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="player-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                        : '<div class="player-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                    cardBadgeHtml +
+                    foulDotsHtml +
+                '</div>' +
+                '<div class="player-role-strip ' + (seat.role === 'don' ? 'is-don-strip' : '') + '">' +
+                    '<div class="player-role-strip-inner ' + stripClass + '"></div>' +
+                    '<div class="player-info">' +
+                        '<div class="player-info-gradient"></div>' +
+                        '<div class="player-info-content">' +
+                            '<span class="player-number">' + seat.position + '</span>' +
+                            '<span class="player-nickname-text">' + safeNick + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+
+        prevSeatState = nextSeatState;
         renderBestMove();
         renderNominees();
         renderRounds();
     }
 
+    function renderNumBadge(seat, animate) {
+        const tc = getSeatBadgeTeamClass(seat);
+        return '<div class="num-badge ' + tc + ' ' + (animate ? 'entry-anim' : '') + '"><span class="num-badge-val">' + seat.position + '</span></div>';
+    }
+
     function renderBestMove() {
         const bm = gameData.best_move;
         const div = document.querySelector('.best-move-players');
-        if (!bm) { div.innerHTML = ''; prevBestMoveIds = []; return; }
+        if (!bm) {
+            div.innerHTML = '';
+            prevBestMoveIds = [];
+            return;
+        }
         const suspects = [bm.suspect_1, bm.suspect_2, bm.suspect_3].filter(Boolean);
         div.innerHTML = suspects.map(pid => {
             const seat = gameData.seating.find(s => s.player_id === pid);
             if (!seat) return '';
-            const tc = seat.team === 'red' ? 'team-red' : 'team-black';
-            const isNew = !prevBestMoveIds.includes(pid);
-            return `<div class="best-move-player ${isNew ? 'entry-anim' : ''}"><div class="best-move-number-wrapper"><div class="best-move-bg ${tc}"></div><div class="best-move-gradient"></div><div class="best-move-number">${seat.position}</div></div></div>`;
+            return renderNumBadge(seat, !prevBestMoveIds.includes(pid));
         }).join('');
         prevBestMoveIds = suspects.slice();
     }
@@ -803,16 +1665,15 @@ prevRoles = newRoles;
         if (!gameData.nominees || gameData.nominees.length === 0) {
             if (wrapper) wrapper.style.display = 'none';
             if (list) list.innerHTML = '';
-            prevNomineeIds = []; return;
+            prevNomineeIds = [];
+            return;
         }
         if (wrapper) wrapper.style.display = 'flex';
         const newIds = gameData.nominees.map(n => n.player_id);
         list.innerHTML = gameData.nominees.map(n => {
             const seat = gameData.seating.find(s => s.player_id === n.player_id);
             if (!seat) return '';
-            const tc = seat.team === 'red' ? 'team-red' : 'team-black';
-            const isNew = !prevNomineeIds.includes(n.player_id);
-            return `<div class="nominee-item ${isNew ? 'entry-anim' : ''}"><div class="nominee-number-wrapper"><div class="nominee-bg ${tc}"></div><div class="nominee-gradient"></div><div class="nominee-number">${seat.position}</div></div></div>`;
+            return renderNumBadge(seat, !prevNomineeIds.includes(n.player_id));
         }).join('');
         prevNomineeIds = newIds;
     }
@@ -820,89 +1681,83 @@ prevRoles = newRoles;
     function renderRounds() {
         const grid = document.querySelector('#roundsGrid');
         if (!grid) return;
-
         const rounds = gameData.rounds || [];
-
-        // Число колонок = максимальный номер круга, но не меньше 6
         const maxRoundNumber = rounds.reduce((m, r) => Math.max(m, r.round_number || 0), 0);
         const columns = Math.max(6, maxRoundNumber);
-
         grid.style.setProperty('--rounds-count', columns);
 
         const actions = [
-            { type: 'voted', iconClass: 'icon-voted' },
-            { type: 'kill', iconClass: 'icon-kill' },
-            { type: 'don', iconClass: 'icon-don-check' },
-            { type: 'sheriff', iconClass: 'icon-sheriff-check' }
+            { type: 'voted', icon: 'voted' },
+            { type: 'kill', icon: 'kill' },
+            { type: 'don', icon: 'don' },
+            { type: 'sheriff', icon: 'sheriff' }
         ];
 
-        // Текущее состояние для сравнения (диф анимаций)
         const currentData = {};
         for (let col = 1; col <= columns; col++) {
             const round = rounds.find(r => r.round_number === col);
             if (!round) continue;
-            currentData[`kill_${col}`] = round.mafia_miss ? 'miss' : (round.mafia_kill_player_id || '');
-            currentData[`don_${col}`] = round.don_check_player_id || (round.don_check_none ? 'none' : '');
-            currentData[`sheriff_${col}`] = round.sheriff_check_player_id || (round.sheriff_check_none ? 'none' : '');
+            currentData['kill_' + col] = round.mafia_miss ? 'miss' : (round.mafia_kill_player_id || '');
+            currentData['don_' + col] = round.don_check_player_id || (round.don_check_none ? 'none' : '');
+            currentData['sheriff_' + col] = round.sheriff_check_player_id || (round.sheriff_check_none ? 'none' : '');
             const vo = Array.isArray(round.voted_out_players) ? round.voted_out_players : [];
-            currentData[`voted_${col}`] = vo.length ? JSON.stringify(vo) : (round.nobody_voted_out ? 'nobody' : '');
+            currentData['voted_' + col] = vo.length ? JSON.stringify(vo) : (round.nobody_voted_out ? 'nobody' : '');
         }
 
-        let html = '';
-
-        // Строка заголовков: пустой угол + номера кругов
-        html += `<div class="rg-head-empty"></div>`;
+        let html = '<div class="rg-head-empty"></div>';
         for (let col = 1; col <= columns; col++) {
-            html += `<div class="rg-head">${col}</div>`;
+            html += '<div class="rg-head">' + col + '</div>';
         }
 
-        // Строки действий
         for (const action of actions) {
-            html += `<div class="rg-action"><span class="icon ${action.iconClass}"></span></div>`;
-
+            html += '<div class="rg-action">' + renderIcon(action.icon) + '</div>';
             for (let col = 1; col <= columns; col++) {
                 const round = rounds.find(r => r.round_number === col);
-
                 if (!round) {
-                    html += `<div class="rg-cell"></div>`;
+                    html += '<div class="rg-cell"></div>';
                     continue;
                 }
-
-                const cellKey = `${action.type}_${col}`;
+                const cellKey = action.type + '_' + col;
                 const prevVal = prevRoundsData[cellKey];
                 const currVal = currentData[cellKey];
-                const changed = prevVal !== undefined && prevVal !== currVal;
+                const changed = prevVal !== undefined && prevVal !== currVal && currVal !== '';
                 const isNew = prevVal === undefined && currVal !== undefined && currVal !== '';
-
                 let content = '';
 
-                if (action.type === 'kill') {
-                    if (round.mafia_miss) content = wrapRoundSymbol(null, 'neutral', isNew, true);
-                    else if (round.mafia_kill_player_id) {
+                if (action.type === 'voted') {
+                    const votedIds = Array.isArray(round.voted_out_players) ? round.voted_out_players : [];
+                    if (votedIds.length === 1) {
+                        const seat = gameData.seating.find(s => s.player_id === votedIds[0]);
+                        if (seat) content = renderNumBadge(seat, isNew);
+                    } else if (votedIds.length > 1) {
+                        content = renderMultiVoted(votedIds, isNew);
+                    } else if (round.nobody_voted_out) {
+                        content = '<span class="miss-holder ' + (isNew ? 'entry-anim' : '') + '">' + renderIcon('none') + '</span>';
+                    }
+                } else if (action.type === 'kill') {
+                    if (round.mafia_miss) {
+                        content = '<span class="miss-holder ' + (isNew ? 'entry-anim' : '') + '">' + renderIcon('none') + '</span>';
+                    } else if (round.mafia_kill_player_id) {
                         const seat = gameData.seating.find(s => s.player_id === round.mafia_kill_player_id);
-                        if (seat) content = wrapRoundNumber(seat.position, seat.team === 'red' ? 'team-red' : 'team-black', isNew);
+                        if (seat) content = renderNumBadge(seat, isNew);
                     }
                 } else if (action.type === 'don') {
                     if (round.don_check_player_id) {
                         const seat = gameData.seating.find(s => s.player_id === round.don_check_player_id);
-                        if (seat) content = wrapRoundNumber(seat.position, seat.team === 'red' ? 'team-red' : 'team-black', isNew);
-                    } else if (round.don_check_none) content = wrapRoundSymbol(null, 'neutral', isNew, true);
+                        if (seat) content = renderNumBadge(seat, isNew);
+                    } else if (round.don_check_none) {
+                        content = '<span class="miss-holder ' + (isNew ? 'entry-anim' : '') + '">' + renderIcon('none') + '</span>';
+                    }
                 } else if (action.type === 'sheriff') {
                     if (round.sheriff_check_player_id) {
                         const seat = gameData.seating.find(s => s.player_id === round.sheriff_check_player_id);
-                        if (seat) content = wrapRoundNumber(seat.position, seat.team === 'red' ? 'team-red' : 'team-black', isNew);
-                    } else if (round.sheriff_check_none) content = wrapRoundSymbol(null, 'neutral', isNew, true);
-                } else if (action.type === 'voted') {
-                    const votedIds = Array.isArray(round.voted_out_players) ? round.voted_out_players : [];
-                    if (votedIds.length === 1) {
-                        const seat = gameData.seating.find(s => s.player_id === votedIds[0]);
-                        if (seat) content = wrapRoundNumber(seat.position, seat.team === 'red' ? 'team-red' : 'team-black', isNew);
-                    } else if (votedIds.length > 1) content = renderMultiVoted(votedIds, isNew);
-                    else if (round.nobody_voted_out) content = wrapRoundSymbol(null, 'neutral', isNew, true);
+                        if (seat) content = renderNumBadge(seat, isNew);
+                    } else if (round.sheriff_check_none) {
+                        content = '<span class="miss-holder ' + (isNew ? 'entry-anim' : '') + '">' + renderIcon('none') + '</span>';
+                    }
                 }
 
-                const animClass = changed ? 'round-cell-changed' : '';
-                html += `<div class="rg-cell ${animClass}">${content}</div>`;
+                html += '<div class="rg-cell ' + (changed ? 'round-cell-changed' : '') + '">' + content + '</div>';
             }
         }
 
@@ -910,202 +1765,261 @@ prevRoles = newRoles;
         prevRoundsData = currentData;
     }
 
-   
-    function wrapRoundNumber(value, teamClass, animate) {
-        return `<div class="round-number-wrapper ${animate ? 'entry-anim' : ''}"><div class="round-bg ${teamClass}"></div><div class="round-gradient"></div><div class="round-number">${value}</div></div>`;
-    }
-
-    function wrapRoundSymbol(symbol, bgClass, animate, useIconNone) {
-        const inner = useIconNone ? `<span class="icon icon-none"></span>` : `<span class="round-number ${symbol === '❌' ? 'cross' : ''}">${symbol}</span>`;
-        return `<div class="round-number-wrapper ${animate ? 'entry-anim' : ''}"><div class="round-bg ${bgClass}"></div><div class="round-gradient"></div>${inner}</div>`;
-    }
-
     function renderMultiVoted(votedIds, animate) {
-        const positions = votedIds.map(id => { const s = gameData.seating.find(s => s.player_id === id); return s ? s.position : null; }).filter(v => v !== null).slice(0, 4);
+        const positions = votedIds.map(id => {
+            const s = gameData.seating.find(st => st.player_id === id);
+            return s ? s.position : null;
+        }).filter(v => v !== null).slice(0, 4);
         const len = positions.length;
         let numbersHtml = '';
-        if (len === 2) numbersHtml = `<span class="voted-small-number voted-two-top">${positions[0]}</span><span class="voted-small-number voted-two-bottom">${positions[1]}</span>`;
-        else if (len === 3) numbersHtml = `<span class="voted-small-number voted-three-top">${positions[0]}</span><span class="voted-small-number voted-three-bottom-left">${positions[1]}</span><span class="voted-small-number voted-three-bottom-right">${positions[2]}</span>`;
-        else if (len >= 4) numbersHtml = `<span class="voted-small-number voted-four-top-left">${positions[0]}</span><span class="voted-small-number voted-four-top-right">${positions[1]}</span><span class="voted-small-number voted-four-bottom-left">${positions[2]}</span><span class="voted-small-number voted-four-bottom-right">${positions[3]}</span>`;
-        else numbersHtml = positions.map(p => `<span class="voted-small-number voted-two-top">${p}</span>`).join('');
-        return `<div class="voted-multi-container ${animate ? 'entry-anim' : ''}"><div class="voted-multi-bg neutral"></div><div class="voted-multi-gradient"></div><div class="voted-multi-content"><div class="voted-multi-inner">${numbersHtml}</div></div></div>`;
+        if (len === 2) numbersHtml = '<span class="voted-small-number voted-two-top">' + positions[0] + '</span><span class="voted-small-number voted-two-bottom">' + positions[1] + '</span>';
+        else if (len === 3) numbersHtml = '<span class="voted-small-number voted-three-top">' + positions[0] + '</span><span class="voted-small-number voted-three-bottom-left">' + positions[1] + '</span><span class="voted-small-number voted-three-bottom-right">' + positions[2] + '</span>';
+        else if (len >= 4) numbersHtml = '<span class="voted-small-number voted-four-top-left">' + positions[0] + '</span><span class="voted-small-number voted-four-top-right">' + positions[1] + '</span><span class="voted-small-number voted-four-bottom-left">' + positions[2] + '</span><span class="voted-small-number voted-four-bottom-right">' + positions[3] + '</span>';
+        else numbersHtml = positions.map(p => '<span class="voted-small-number voted-two-top">' + p + '</span>').join('');
+        return '<div class="voted-multi-container ' + (animate ? 'entry-anim' : '') + '"><div class="voted-multi-inner">' + numbersHtml + '</div></div>';
     }
 
-    function getRoleLabel(role) {
-        return { mafia: 'М', don: 'Д', sheriff: 'Ш', civilian: '' }[role] || '';
+    function getRoleBarClass(role) {
+        if (role === 'mafia' || role === 'don') return 'r-black';
+        if (role === 'sheriff') return 'r-sheriff';
+        return 'r-red';
     }
 
-    function getRoleChipClass(role) {
-        if (role === 'mafia' || role === 'don') return 'chip-black';
-        if (role === 'sheriff') return 'chip-sheriff';
-        return 'chip-red';
+    // Бейдж роли в таблице итогов синхронен с выбором Буквы / Символы SVG в кастомайзере!
+    function renderRowRolePill(role) {
+        if (!role || role === 'civilian') return '';
+        const useIcons = currentSettings.role_display === 'icons';
+        const inner = useIcons ? (ROLE_SVGS[role] || '') : ({ mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || '');
+        if (!inner) return '';
+        const cls = role === 'sheriff' ? 'rp-sheriff' : 'rp-black';
+        return '<span class="bcast-role-pill ' + cls + '">' + inner + '</span>';
     }
 
-    function formatScore(val) {
+    function renderRankCell(index) {
+        const rank = index + 1;
+        if (rank <= 3) return '<span class="rank-medal">' + rank + '</span>';
+        return String(rank);
+    }
+
+    // Форматирование с деликатной оптической точкой в пустых ячейках (держит линейку взгляда!)
+    function formatScoreCell(val) {
         const n = Number(val) || 0;
-        if (n === 0) return '';
-        // Показываем до 2 знаков, убираем только конечный ноль если оба нуля
+        if (n === 0) return '<span class="bcast-dot">·</span>';
         const s = n.toFixed(2);
-        // 1.30 → 1.3, но 1.35 → 1.35, 0.50 → 0.5, 0.55 → 0.55
-        if (s.endsWith('0') && !s.endsWith('00')) {
-            return s.slice(0, -1);
-        }
-        if (s.endsWith('00')) {
-            return s.slice(0, -3); // убираем .00
-        }
+        if (s.endsWith('00')) return s.slice(0, -3);
+        if (s.endsWith('0')) return s.slice(0, -1);
         return s;
     }
-
 
     function formatScoreTotal(val) {
         const n = Number(val) || 0;
         const s = n.toFixed(2);
-        if (s.endsWith('0') && !s.endsWith('00')) {
-            return s.slice(0, -1);
-        }
-        if (s.endsWith('00')) {
-            return s.slice(0, -3);
-        }
+        if (s.endsWith('00')) return s.slice(0, -3);
+        if (s.endsWith('0')) return s.slice(0, -1);
         return s;
     }
 
+    function animateScoreCounters() {
+        const els = document.querySelectorAll('[data-count-to]');
+        const duration = 520;
+        const start = performance.now();
+        function tick(now) {
+            const p = Math.min(1, (now - start) / duration);
+            const ease = 1 - Math.pow(1 - p, 3);
+            els.forEach(el => {
+                const target = parseFloat(el.getAttribute('data-count-to')) || 0;
+                el.textContent = formatScoreTotal(target * ease);
+            });
+            if (p < 1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+    }
 
-    // === ПОКАЗАТЬ РЕЗУЛЬТАТЫ ИГРЫ ===
+    function getBrandLogoHtml() {
+        const url = currentSettings?.logo_url ? String(currentSettings.logo_url).trim() : '';
+        if (!url) return '';
+        return '<img src="' + escapeHtml(url) + '" class="results-brand-logo" alt="" onerror="this.style.display=\'none\'">';
+    }
+
+    // =====================================================================
+    // 1. ЭКРАН ИТОГОВ ОТДЕЛЬНОЙ ИГРЫ (БЕЗ ФАЛЬШИВЫХ СЕРЕБРА/БРОНЗЫ ЗА СТУЛ!)
+    // =====================================================================
     async function showGameScores(gameId) {
         try {
-            const resp = await fetch(`${API_BASE_URL}/games/${gameId}/scores`);
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const resp = await fetch(API_BASE_URL + '/games/' + gameId + '/scores');
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
             const scores = data.scores || [];
             if (scores.length === 0) return;
 
             const leader = scores[0];
+            const maxScore = Number(leader.total_score) || 0;
             const overlay = document.getElementById('resultsOverlay');
             const content = document.getElementById('resultsContent');
+            const wm = document.getElementById('resultsWatermark');
 
-            content.innerHTML = `
-                <div class="results-leader-photo">
-                    ${leader.photo_url
-                        ? `<img src="${leader.photo_url}" alt="${leader.nickname}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="leader-placeholder" style="display:none;">👤</div>`
-                        : `<div class="leader-placeholder">👤</div>`}
-                    <div class="results-leader-name-strip">
-                        <div class="results-leader-name">${leader.nickname}</div>
-                    </div>
-                </div>
-                <div class="results-table-wrapper">
-                    <div class="results-title">
-                        <h2>РЕЗУЛЬТАТ ИГРЫ №${gameData.game_number}</h2>
-                        <div class="subtitle">${data.result.winner_team === 'red' ? 'ПОБЕДА МИРНЫХ' : (data.result.winner_team === 'black' ? 'ПОБЕДА МАФИИ' : 'НИЧЬЯ')}</div>
-                    </div>
-                    <table class="scores-table">
-                        <thead>
-                            <tr>
-                                <th class="col-pos">№</th>
-                                <th class="col-avatar"></th>
-                                <th class="col-role"></th>
-                                <th class="col-nick">Игрок</th>
-                                <th class="col-num">Победа</th>
-                                <th class="col-num">Судья</th>
-                                <th class="col-num">Штраф</th>
-                                <th class="col-num">ЛХ</th>
-                                <th class="col-num">Ci</th>
-                                <th class="col-total">Итог</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${scores.map((s, i) => `
-                                <tr>
-                                    <td class="col-pos">${i + 1}</td>
-                                    <td class="col-avatar">
-                                        ${s.photo_url
-                                            ? `<img src="${s.photo_url}" class="mini-avatar" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="mini-avatar-placeholder" style="display:none;">👤</div>`
-                                            : `<div class="mini-avatar-placeholder">👤</div>`}
-                                    </td>
-                                    <td class="col-role"><div class="role-chip ${getRoleChipClass(s.role)}"></div></td>
-                                    <td class="col-nick">${s.nickname}</td>
-                                    <td class="col-num">${formatScore(s.win_score)}</td>
-                                    <td class="col-num">${formatScore(s.judge_bonus)}</td>
-                                    <td class="col-num">${formatScore((Number(s.penalty_score) || 0) + (Number(s.card_penalty) || 0))}</td>
-                                    <td class="col-num">${formatScore(s.lh_score)}</td>
-                                    <td class="col-num">${formatScore(s.ci_score)}</td>
-                                    <td class="col-total">${formatScoreTotal(s.total_score)}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            `;
+            overlay.classList.remove('is-grand-finale');
 
-            // Скрываем панели, показываем результаты
+            const winTeam = data.result?.winner_team;
+            const winText = winTeam === 'red' ? 'ПОБЕДА МИРНЫХ ЖИТЕЛЕЙ' : (winTeam === 'black' ? 'ПОБЕДА МАФИИ' : 'НИЧЬЯ');
+            const winClass = winTeam === 'red' ? 'win-red' : (winTeam === 'black' ? 'win-black' : '');
+
+            const root = document.documentElement;
+            if (winTeam === 'red') {
+                root.style.setProperty('--hero-glow', root.style.getPropertyValue('--red-rgb') || '196, 30, 58');
+                root.style.setProperty('--title-bar-color', 'var(--red-main)');
+            } else {
+                root.style.setProperty('--hero-glow', '150, 155, 175');
+                root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+            }
+            if (wm) wm.textContent = gameData?.tournament_name || 'MAFIA';
+
+            content.innerHTML =
+                '<div class="results-hero">' +
+                    (leader.photo_url
+                        ? '<img src="' + escapeHtml(leader.photo_url) + '" alt="' + escapeHtml(leader.nickname) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                        : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                    '<div class="results-hero-caption">' +
+                        '<div class="results-hero-kicker">ЛУЧШИЙ В ИГРЕ</div>' +
+                        '<div class="results-hero-name">' + escapeHtml(leader.nickname) + '</div>' +
+                        '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + maxScore + '">' + formatScoreTotal(maxScore) + '</span><span>' + pluralizePoints(maxScore) + '</span></div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="results-table-wrapper">' +
+                    '<div class="results-title-row">' +
+                        '<div class="results-title">' +
+                            '<h2>ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number + '</h2>' +
+                            '<div class="subtitle ' + winClass + '">' + winText + '</div>' +
+                        '</div>' +
+                        getBrandLogoHtml() +
+                    '</div>' +
+                    '<div class="bcast-head bcast-grid-scores">' +
+                        '<div>СЛОТ</div><div></div><div></div><div class="al-left">ИГРОК</div>' +
+                        '<div>ПОБЕДА</div><div>СУДЬЯ</div><div>ШТРАФ</div><div>ЛХ</div><div class="no-upper">Ci</div><div class="al-right">ИТОГ</div>' +
+                    '</div>' +
+                    '<div class="bcast-rows">' +
+                        scores.map((s, i) => {
+                            const penSum = (Number(s.penalty_score) || 0) + (Number(s.card_penalty) || 0);
+                            const rowTotal = Number(s.total_score) || 0;
+                            const isMvp = maxScore > 0 && Math.abs(rowTotal - maxScore) < 0.001;
+                            return '<div class="bcast-row bcast-grid-scores ' + (isMvp ? 'is-mvp-row' : '') + '" style="animation-delay:' + (70 + i * 32) + 'ms">' +
+                                '<div class="bcast-rank"><span class="seat-num-pill">' + s.position + '</span></div>' +
+                                '<div class="bcast-avatar-wrap">' +
+                                    (s.photo_url
+                                        ? '<img src="' + escapeHtml(s.photo_url) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                                        : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
+                                '</div>' +
+                                '<div class="bcast-role-bar ' + getRoleBarClass(s.role) + '"></div>' +
+                                '<div class="bcast-nick-cell"><span class="bcast-nick">' + escapeHtml(s.nickname) + '</span>' + renderRowRolePill(s.role) + '</div>' +
+                                '<div class="bcast-val">' + formatScoreCell(s.win_score) + '</div>' +
+                                '<div class="bcast-val">' + formatScoreCell(s.judge_bonus) + '</div>' +
+                                '<div class="bcast-val ' + (penSum < 0 ? 'is-neg' : '') + '">' + formatScoreCell(penSum) + '</div>' +
+                                '<div class="bcast-val">' + formatScoreCell(s.lh_score) + '</div>' +
+                                '<div class="bcast-val">' + formatScoreCell(s.ci_score) + '</div>' +
+                                '<div class="bcast-total" data-count-to="' + rowTotal + '">' + formatScoreTotal(rowTotal) + '</div>' +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
+
             const container = document.querySelector('.overlay-container');
             container.classList.add('hidden');
             container.classList.remove('visible');
 
             overlay.classList.add('active', 'fade-in');
             overlay.classList.remove('fade-out');
-            setTimeout(() => overlay.classList.remove('fade-in'), 700);
+            animateScoreCounters();
+            setTimeout(() => overlay.classList.remove('fade-in'), 650);
         } catch (error) {
             console.error('Error showing game scores:', error);
         }
     }
 
-    // === ПОКАЗАТЬ ПРОМЕЖУТОЧНЫЙ ИТОГ ===
+    // =====================================================================
+    // 2. ПРОМЕЖУТОЧНЫЙ РЕЙТИНГ И 3. ФИНАЛЬНАЯ ТАБЛИЦА ЧЕМПИОНА ТУРНИРА
+    // =====================================================================
     async function showTournamentStandings(tId) {
         try {
-            const resp = await fetch(`${API_BASE_URL}/tournaments/${tId}/standings`);
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/standings');
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
-            const standings = data.standings || [];
+            const standings = (data.standings || []).slice(0, 11);
             if (standings.length === 0) return;
 
             const leader = standings[0];
             const overlay = document.getElementById('resultsOverlay');
             const content = document.getElementById('resultsContent');
+            const wm = document.getElementById('resultsWatermark');
 
-            content.innerHTML = `
-                <div class="results-leader-photo">
-                    ${leader.photo_url
-                        ? `<img src="${leader.photo_url}" alt="${leader.nickname}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="leader-placeholder" style="display:none;">👤</div>`
-                        : `<div class="leader-placeholder">👤</div>`}
-                    <div class="results-leader-name-strip">
-                        <div class="results-leader-name">${leader.nickname}</div>
-                    </div>
-                </div>
-                <div class="results-table-wrapper">
-                    <div class="results-title">
-                        <h2>Промежуточный итог</h2>
-                        <div class="subtitle">ПОСЛЕ ИГРЫ № ${gameData.game_number}</div>
-                    </div>
-                    <table class="standings-table">
-                        <thead>
-                            <tr>
-                                <th class="col-pos">№</th>
-                                <th class="col-avatar"></th>
-                                <th class="col-nick">Игрок</th>
-                                <th class="col-num">Игры</th>
-                                <th class="col-num">Победы</th>
-                                <th class="col-total">Баллы</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${standings.map((s, i) => `
-                                <tr>
-                                    <td class="col-pos">${i + 1}</td>
-                                    <td class="col-avatar">
-                                        ${s.photo_url
-                                            ? `<img src="${s.photo_url}" class="mini-avatar" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="mini-avatar-placeholder" style="display:none;">👤</div>`
-                                            : `<div class="mini-avatar-placeholder">👤</div>`}
-                                    </td>
-                                    <td class="col-nick">${s.nickname}</td>
-                                    <td class="col-num">${s.games_played || 0}</td>
-                                    <td class="col-num">${s.wins}</td>
-                                    <td class="col-total">${formatScoreTotal(s.total_score)}</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
-                </div>
-            `;
+            const totalGames = Number(gameData?.tournament_total_games) || 0;
+            const currGame = Number(gameData?.game_number) || 0;
+            const isFinalStandings = totalGames > 0 && currGame >= totalGames;
+
+            overlay.classList.toggle('is-grand-finale', isFinalStandings);
+
+            const root = document.documentElement;
+            root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
+            root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+            if (wm) wm.textContent = isFinalStandings ? 'CHAMPION' : (gameData?.tournament_name || 'РЕЙТИНГ');
+
+            const leaderScoreNum = Number(leader.total_score) || 0;
+            const tName = escapeHtml(gameData?.tournament_name || '');
+
+            const heroKickerHtml = isFinalStandings
+                ? (CROWN_SVG + '<span>ЧЕМПИОН ТУРНИРА</span>')
+                : '<span>ЛИДЕР ТУРНИРА</span>';
+
+            const mainTitle = isFinalStandings
+                ? 'ИТОГОВАЯ ТАБЛИЦА ТУРНИРА'
+                : 'ТУРНИРНЫЙ РЕЙТИНГ';
+
+            const subTitleHtml = isFinalStandings
+                ? '<div class="subtitle win-gold">' + (tName ? tName + ' · ' : '') + 'ФИНАЛ · ' + totalGames + ' ' + pluralizeGames(totalGames) + '</div>'
+                : '<div class="subtitle">' + (tName ? tName + ' · ' : '') + 'ПОСЛЕ ИГРЫ <span class="numero-sign">№</span>' + currGame + (totalGames ? ' ИЗ ' + totalGames : '') + '</div>';
+
+            content.innerHTML =
+                '<div class="results-hero">' +
+                    (leader.photo_url
+                        ? '<img src="' + escapeHtml(leader.photo_url) + '" alt="' + escapeHtml(leader.nickname) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                        : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                    '<div class="results-hero-caption">' +
+                        '<div class="results-hero-kicker">' + heroKickerHtml + '</div>' +
+                        '<div class="results-hero-name">' + escapeHtml(leader.nickname) + '</div>' +
+                        '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + leaderScoreNum + '">' + formatScoreTotal(leaderScoreNum) + '</span><span>' + pluralizePoints(leaderScoreNum) + '</span></div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="results-table-wrapper">' +
+                    '<div class="results-title-row">' +
+                        '<div class="results-title">' +
+                            '<h2>' + mainTitle + '</h2>' +
+                            subTitleHtml +
+                        '</div>' +
+                        getBrandLogoHtml() +
+                    '</div>' +
+                    '<div class="bcast-head bcast-grid-standings">' +
+                        '<div>МЕСТО</div><div></div><div class="al-left">ИГРОК</div>' +
+                        '<div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div class="al-right">БАЛЛЫ</div>' +
+                    '</div>' +
+                    '<div class="bcast-rows">' +
+                        standings.map((s, i) => {
+                            const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
+                            const extraNum = Number(s.total_extra) || 0;
+                            return '<div class="bcast-row bcast-grid-standings ' + topCls + '" style="animation-delay:' + (70 + i * 32) + 'ms">' +
+                                '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
+                                '<div class="bcast-avatar-wrap">' +
+                                    (s.photo_url
+                                        ? '<img src="' + escapeHtml(s.photo_url) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                                        : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
+                                '</div>' +
+                                '<div class="bcast-nick-cell"><span class="bcast-nick">' + escapeHtml(s.nickname) + '</span></div>' +
+                                '<div class="bcast-val">' + (s.games_played || 0) + '</div>' +
+                                '<div class="bcast-val">' + s.wins + '</div>' +
+                                '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + formatScoreCell(extraNum) + '</div>' +
+                                '<div class="bcast-total" data-count-to="' + (Number(s.total_score) || 0) + '">' + formatScoreTotal(s.total_score) + '</div>' +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
 
             const container = document.querySelector('.overlay-container');
             container.classList.add('hidden');
@@ -1113,7 +2027,8 @@ prevRoles = newRoles;
 
             overlay.classList.add('active', 'fade-in');
             overlay.classList.remove('fade-out');
-            setTimeout(() => overlay.classList.remove('fade-in'), 700);
+            animateScoreCounters();
+            setTimeout(() => overlay.classList.remove('fade-in'), 650);
         } catch (error) {
             console.error('Error showing tournament standings:', error);
         }
@@ -1125,23 +2040,23 @@ prevRoles = newRoles;
         overlay.classList.add('fade-out');
         overlay.classList.remove('fade-in');
         setTimeout(() => {
-            overlay.classList.remove('active', 'fade-out');
+            overlay.classList.remove('active', 'fade-out', 'is-grand-finale');
             const container = document.querySelector('.overlay-container');
             container.classList.remove('hidden');
             container.classList.add('visible');
-        }, 450);
+        }, 400);
     }
 
     function animateRoleChange(positions) {
         if (!Array.isArray(positions) || positions.length === 0) return;
         requestAnimationFrame(() => {
             positions.forEach(pos => {
-                const card = document.querySelector(`.player-card[data-position="${pos}"]`);
+                const card = document.querySelector('.player-card[data-position="' + pos + '"]');
                 if (!card) return;
                 card.classList.remove('role-changed');
                 void card.offsetWidth;
                 card.classList.add('role-changed');
-                setTimeout(() => card.classList.remove('role-changed'), 600);
+                setTimeout(() => card.classList.remove('role-changed'), 850);
             });
         });
     }
@@ -1160,6 +2075,17 @@ prevRoles = newRoles;
             loadGameData();
         });
 
+        socket.on('overlay_theme_updated', payload => {
+            if (!payload || String(payload.tournamentId) !== String(tournamentId)) return;
+            if (gameData) {
+                if (payload.tournament_name) gameData.tournament_name = payload.tournament_name;
+                if (payload.tournament_total_games) gameData.tournament_total_games = payload.tournament_total_games;
+                gameData.overlay_settings = payload.overlay_settings;
+            }
+            applyCustomization(payload.overlay_settings);
+            renderOverlay();
+        });
+
         socket.on('roles_changed', payload => {
             if (!payload || !gameData || payload.gameId !== gameData.id) return;
             animateRoleChange(payload.positions || []);
@@ -1167,9 +2093,7 @@ prevRoles = newRoles;
 
         socket.on('game_scores_confirmed', (data) => {
             if (!data || !gameData || data.gameId !== gameData.id) return;
-            loadGameData().then(() => {
-                showGameScores(data.gameId);
-            });
+            loadGameData().then(() => showGameScores(data.gameId));
         });
 
         socket.on('show_tournament_standings', (data) => {
@@ -1179,28 +2103,18 @@ prevRoles = newRoles;
 
         socket.on('switch_overlay_game', (data) => {
             if (!data || !gameData) return;
-            // Реагируем только если событие относится к игре, которую сейчас показываем
             if (data.currentGameId && data.currentGameId !== gameData.id) return;
-
             const nextNumber = parseInt(data.nextGameNumber, 10);
             if (!nextNumber) return;
-
-            // Обновляем внутренний номер игры и URL (для корректной ручной перезагрузки)
             currentGameNumber = nextNumber;
             const url = new URL(window.location.href);
             url.searchParams.set('game', nextNumber);
             history.replaceState(null, '', url.toString());
-
-            // Скрываем таблицу результатов, если открыта
             hideResultsOverlay();
-
-            // Перезагружаем данные для новой игры
             loadGameNumber(nextNumber);
         });
 
-        socket.on('hide_results_overlay', () => {
-            hideResultsOverlay();
-        });
+        socket.on('hide_results_overlay', () => hideResultsOverlay());
     }
 
     window.addEventListener('load', () => {

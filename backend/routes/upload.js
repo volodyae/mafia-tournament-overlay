@@ -97,4 +97,58 @@ router.post('/player-photo', requireAuth, requireActiveSubscription, upload.sing
     }
 });
 
+
+const logoFilter = (req, file, cb) => {
+    const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+    if (allowed.includes(file.mimetype)) {
+        cb(null, true);
+    } else {
+        cb(new Error('Допустимы изображения PNG, SVG, WebP, JPEG, GIF'), false);
+    }
+};
+
+const uploadLogo = multer({
+    storage,
+    fileFilter: logoFilter,
+    limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE) || 5242880 }
+});
+
+router.post('/tournament-logo', requireAuth, requireActiveSubscription, uploadLogo.single('logo'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'Файл не загружен' });
+        }
+
+        if (useCloudinary) {
+            const result = await new Promise((resolve, reject) => {
+                const stream = cloudinary.uploader.upload_stream(
+                    {
+                        folder: 'mafia-overlay-logos',
+                        resource_type: 'image',
+                        transformation: [
+                            { width: 600, height: 300, crop: 'limit' }
+                        ]
+                    },
+                    (error, result) => {
+                        if (error) reject(error);
+                        else resolve(result);
+                    }
+                );
+                stream.end(req.file.buffer);
+            });
+
+            return res.json({
+                logo_url: result.secure_url,
+                public_id: result.public_id
+            });
+        } else {
+            const logo_url = `/uploads/${req.file.filename}`;
+            return res.json({ logo_url });
+        }
+    } catch (error) {
+        console.error('Logo upload error:', error);
+        res.status(500).json({ error: 'Ошибка загрузки логотипа' });
+    }
+});
+
 module.exports = router;

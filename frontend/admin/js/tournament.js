@@ -341,3 +341,298 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+
+
+// ===== TOURNAMENT SETTINGS & OVERLAY CUSTOMIZER =====
+(function initTournamentSettingsAndCustomizer() {
+  const editBtn = document.getElementById('editTournamentBtn');
+  const editModal = document.getElementById('editTournamentModal');
+  const closeEditBtn = document.getElementById('closeEditTournamentModal');
+  const cancelEditBtn = document.getElementById('cancelEditTournamentBtn');
+  const editForm = document.getElementById('editTournamentForm');
+  const nameInput = document.getElementById('editTournamentName');
+  const sysSelect = document.getElementById('editScoringSystem');
+  const lockHint = document.getElementById('editScoringLockHint');
+  const gamesInput = document.getElementById('editTotalGames');
+  const tablesInput = document.getElementById('editTotalTables');
+
+  if (editBtn && editModal) {
+    const closeEdit = () => editModal.classList.remove('active');
+    closeEditBtn?.addEventListener('click', closeEdit);
+    cancelEditBtn?.addEventListener('click', closeEdit);
+    editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEdit(); });
+
+    editBtn.addEventListener('click', async () => {
+      try {
+        const fresh = await API.getTournament(tournamentId);
+        tournament = fresh;
+      } catch (_) {}
+      if (!tournament) return;
+      nameInput.value = tournament.name || '';
+      sysSelect.value = tournament.scoring_system === 'msl' ? 'msl' : 'bmf';
+      const locked = Boolean(tournament.has_results);
+      sysSelect.disabled = locked;
+      if (lockHint) lockHint.style.display = locked ? 'block' : 'none';
+      gamesInput.value = tournament.total_games || 10;
+      tablesInput.value = tournament.total_tables || 1;
+      editModal.classList.add('active');
+    });
+
+    editForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveEditTournamentBtn');
+      try {
+        if (saveBtn) saveBtn.disabled = true;
+        const payload = {
+          name: nameInput.value.trim(),
+          total_games: parseInt(gamesInput.value, 10),
+          total_tables: parseInt(tablesInput.value, 10)
+        };
+        if (!sysSelect.disabled) {
+          payload.scoring_system = sysSelect.value;
+        }
+        const updated = await API.updateTournament(tournamentId, payload);
+        tournament = updated;
+        games = await API.getTournamentGames(tournamentId);
+        renderTournamentHeader();
+        renderGames();
+        UI.showToast('Настройки турнира сохранены');
+        closeEdit();
+      } catch (err) {
+        UI.showToast(err.message || 'Ошибка сохранения', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+  }
+
+  const openBtn = document.getElementById('openOverlayThemeBtn');
+  const modal = document.getElementById('overlayThemeModal');
+  if (!openBtn || !modal) return;
+
+  const closeBtn = document.getElementById('closeOverlayThemeModal');
+  const cancelBtn = document.getElementById('cancelOverlayThemeBtn');
+  const resetBtn = document.getElementById('resetOverlayThemeBtn');
+  const saveBtn = document.getElementById('saveOverlayThemeBtn');
+
+  const redRow = document.getElementById('redPaletteRow');
+  const redInput = document.getElementById('ovRedColor');
+  const sheriffRow = document.getElementById('sheriffPaletteRow');
+  const sheriffInput = document.getElementById('ovSheriffColor');
+
+  const frameCheck = document.getElementById('ovPortraitFrame');
+  const opacityRow = document.getElementById('ovPortraitOpacityRow');
+  const opacityInput = document.getElementById('ovPortraitOpacity');
+  const opacityVal = document.getElementById('ovPortraitOpacityVal');
+
+  const logoPreview = document.getElementById('ovLogoPreview');
+  const logoFileInput = document.getElementById('ovLogoFileInput');
+  const uploadLogoBtn = document.getElementById('ovUploadLogoBtn');
+  const clearLogoBtn = document.getElementById('ovClearLogoBtn');
+  const logoUrlInput = document.getElementById('ovLogoUrl');
+
+  const watermarkCheck = document.getElementById('ovResultsWatermark');
+  const hideVigCheck = document.getElementById('ovHideVignette');
+
+  const DEFAULTS = {
+    red_color: '#C41E3A',
+    sheriff_color: '#E5A93C',
+    don_variant: 'same',
+    role_display: 'letters',
+    font_family: 'oswald',
+    icon_pack: 'classic',
+    card_style: 'classic',
+    portrait_frame: false,
+    portrait_bg_opacity: 35,
+    rounds_grid_style: 'clean',
+    header_style: 'clean',
+    results_backdrop: 'glass_arena',
+    results_watermark: true,
+    hide_vignette: false,
+    logo_url: ''
+  };
+
+  let state = { ...DEFAULTS };
+
+  function syncSwatches(row, hex) {
+    const up = (hex || '').toUpperCase();
+    row.querySelectorAll('.cust-swatch').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.color || '').toUpperCase() === up);
+    });
+  }
+
+  function renderLogoPreview(url) {
+    if (!logoPreview) return;
+    const clean = (url || '').trim();
+    if (!clean) {
+      logoPreview.innerHTML = '<span style="font-size:11px; color:var(--tx-3);">Нет лого</span>';
+      return;
+    }
+    const img = document.createElement('img');
+    img.src = clean;
+    img.alt = 'Logo';
+    img.onerror = () => {
+      logoPreview.innerHTML = '<span style="font-size:11px; color:#E5484D;">Ошибка URL</span>';
+    };
+    logoPreview.innerHTML = '';
+    logoPreview.appendChild(img);
+  }
+
+  function applyStateToUI() {
+    redInput.value = state.red_color;
+    syncSwatches(redRow, state.red_color);
+
+    sheriffInput.value = state.sheriff_color;
+    syncSwatches(sheriffRow, state.sheriff_color);
+
+    modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
+      const key = seg.dataset.setting;
+      seg.querySelectorAll('.cust-seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.val === state[key]);
+      });
+    });
+
+    frameCheck.checked = Boolean(state.portrait_frame);
+    opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
+    opacityInput.value = state.portrait_bg_opacity;
+    opacityVal.textContent = state.portrait_bg_opacity + '%';
+
+    logoUrlInput.value = state.logo_url || '';
+    renderLogoPreview(state.logo_url);
+
+    watermarkCheck.checked = state.results_watermark !== false;
+    hideVigCheck.checked = Boolean(state.hide_vignette);
+  }
+
+  function loadStateFromTournament() {
+    const raw = (tournament && tournament.overlay_settings && typeof tournament.overlay_settings === 'object')
+      ? tournament.overlay_settings
+      : {};
+    state = { ...DEFAULTS, ...raw };
+    if (!/^#[0-9A-Fa-f]{6}$/.test(state.red_color || '')) state.red_color = DEFAULTS.red_color;
+    if (!/^#[0-9A-Fa-f]{6}$/.test(state.sheriff_color || '')) state.sheriff_color = DEFAULTS.sheriff_color;
+    applyStateToUI();
+  }
+
+  openBtn.addEventListener('click', () => {
+    loadStateFromTournament();
+    modal.classList.add('active');
+  });
+
+  const closeModal = () => modal.classList.remove('active');
+  closeBtn?.addEventListener('click', closeModal);
+  cancelBtn?.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  redRow.addEventListener('click', (e) => {
+    const sw = e.target.closest('.cust-swatch');
+    if (!sw) return;
+    state.red_color = sw.dataset.color;
+    redInput.value = state.red_color;
+    syncSwatches(redRow, state.red_color);
+  });
+  redInput.addEventListener('input', () => {
+    state.red_color = redInput.value;
+    syncSwatches(redRow, state.red_color);
+  });
+
+  sheriffRow.addEventListener('click', (e) => {
+    const sw = e.target.closest('.cust-swatch');
+    if (!sw) return;
+    state.sheriff_color = sw.dataset.color;
+    sheriffInput.value = state.sheriff_color;
+    syncSwatches(sheriffRow, state.sheriff_color);
+  });
+  sheriffInput.addEventListener('input', () => {
+    state.sheriff_color = sheriffInput.value;
+    syncSwatches(sheriffRow, state.sheriff_color);
+  });
+
+  modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
+    seg.addEventListener('click', (e) => {
+      const btn = e.target.closest('.cust-seg-btn');
+      if (!btn) return;
+      const key = seg.dataset.setting;
+      state[key] = btn.dataset.val;
+      seg.querySelectorAll('.cust-seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  frameCheck.addEventListener('change', () => {
+    state.portrait_frame = frameCheck.checked;
+    opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
+  });
+
+  opacityInput.addEventListener('input', () => {
+    state.portrait_bg_opacity = Number(opacityInput.value) || 35;
+    opacityVal.textContent = state.portrait_bg_opacity + '%';
+  });
+
+  uploadLogoBtn?.addEventListener('click', () => logoFileInput?.click());
+  logoFileInput?.addEventListener('change', async () => {
+    const file = logoFileInput.files?.[0];
+    if (!file) return;
+    try {
+      uploadLogoBtn.disabled = true;
+      uploadLogoBtn.textContent = 'Загрузка...';
+      const res = await API.uploadTournamentLogo(file);
+      state.logo_url = res.logo_url || '';
+      logoUrlInput.value = state.logo_url;
+      renderLogoPreview(state.logo_url);
+      UI.showToast('Логотип загружен');
+    } catch (err) {
+      UI.showToast(err.message || 'Ошибка загрузки логотипа', 'error');
+    } finally {
+      uploadLogoBtn.disabled = false;
+      uploadLogoBtn.textContent = 'Загрузить с устройства';
+      logoFileInput.value = '';
+    }
+  });
+
+  clearLogoBtn?.addEventListener('click', () => {
+    state.logo_url = '';
+    logoUrlInput.value = '';
+    renderLogoPreview('');
+  });
+
+  logoUrlInput?.addEventListener('input', () => {
+    state.logo_url = logoUrlInput.value.trim();
+    renderLogoPreview(state.logo_url);
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    state = { ...DEFAULTS };
+    applyStateToUI();
+  });
+
+  saveBtn?.addEventListener('click', async () => {
+    try {
+      saveBtn.disabled = true;
+      state.logo_url = logoUrlInput.value.trim();
+      state.results_watermark = watermarkCheck.checked;
+      state.hide_vignette = hideVigCheck.checked;
+
+      const updated = await API.updateTournament(tournamentId, {
+        overlay_theme: 'obsidian',
+        overlay_settings: state
+      });
+      if (tournament) {
+        tournament.overlay_theme = updated.overlay_theme;
+        tournament.overlay_settings = updated.overlay_settings;
+      }
+      saveBtn.textContent = '✓ В эфире!';
+      saveBtn.classList.add('btn-applied-ok');
+      if (saveBtn._feedbackTimer) clearTimeout(saveBtn._feedbackTimer);
+      saveBtn._feedbackTimer = setTimeout(() => {
+        saveBtn.textContent = 'Применить в эфир';
+        saveBtn.classList.remove('btn-applied-ok');
+      }, 1700);
+      UI.showToast('Применено в эфир');
+    } catch (err) {
+      UI.showToast('Ошибка сохранения: ' + err.message, 'error');
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+})();

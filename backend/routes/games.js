@@ -940,10 +940,20 @@ router.post('/:id/result-init', ...requireGameWrite, async (req, res) => {
 
     await client.query('DELETE FROM game_player_scores WHERE game_id = $1', [gameId]);
 
+    const sysRes = await client.query(
+      `SELECT t.scoring_system
+       FROM games g
+       INNER JOIN tournaments t ON t.id = g.tournament_id
+       WHERE g.id = $1`,
+      [gameId]
+    );
+    const defaultJudgeBonus = sysRes.rows[0]?.scoring_system === 'msl' ? 2.5 : 0;
+
     for (const seat of seatingRes.rows) {
       await client.query(
-        `INSERT INTO game_player_scores (id, game_id, player_id, position) VALUES ($1, $2, $3, $4)`,
-        [uuidv4(), gameId, seat.player_id, seat.position]
+        `INSERT INTO game_player_scores (id, game_id, player_id, position, judge_bonus)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [uuidv4(), gameId, seat.player_id, seat.position, defaultJudgeBonus]
       );
     }
 
@@ -1093,7 +1103,10 @@ router.get('/:id/scores', async (req, res) => {
        INNER JOIN players p ON gps.player_id = p.id
        INNER JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
        WHERE gps.game_id = $1
-       ORDER BY gps.total_score DESC, gps.position ASC`,
+       ORDER BY gps.total_score DESC,
+                (CASE WHEN gs.role IN ('sheriff', 'don') THEN 0 ELSE 1 END) ASC,
+                gps.judge_bonus DESC,
+                gps.position ASC`,
       [gameId]
     );
 

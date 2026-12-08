@@ -79,8 +79,13 @@ const API = {
 
       if (!response.ok) {
         const text = await response.text();
+        let errMsg = `HTTP ${response.status}: ${response.statusText}`;
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && parsed.error) errMsg = parsed.error;
+        } catch (_) {}
         console.error('API Error Response:', text);
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        throw new Error(errMsg);
       }
 
       if (response.status === 204) return null;
@@ -146,6 +151,19 @@ const API = {
   },
   async deleteTournament(id) {
     return this.request(`/tournaments/${id}`, { method: 'DELETE' });
+  },
+  async uploadTournamentLogo(file) {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append('logo', file);
+    const resp = await fetch(`${API_BASE_URL}/upload/tournament-logo`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || 'Ошибка загрузки логотипа');
+    return data;
   },
 
   // ===== Игроки =====
