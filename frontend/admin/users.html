@@ -189,7 +189,7 @@
                     <div class="ur-top">
                         <div>
                             <div class="tc-title-row">
-                                <h3>${user.username}</h3>
+                                <h3>${UI.escapeHtml(user.username)}</h3>
                                 ${statusHtml}
                             </div>
                             <div class="tc-subline" style="margin-top: 2px;">
@@ -202,7 +202,7 @@
                             <button class="btn ${isActive ? 'btn-secondary' : 'btn-success'} toggle-user" data-id="${user.id}" data-active="${isActive}">
                                 ${isActive ? 'Блок' : 'Актив.'}
                             </button>
-                            <button class="btn btn-ghost-danger delete-user" data-id="${user.id}" data-username="${user.username}" title="Удалить">
+                            <button class="btn btn-ghost-danger delete-user" data-id="${user.id}" data-username="${UI.escapeHtml(user.username)}" title="Удалить">
                                 <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                             </button>
                         </div>` : ''}

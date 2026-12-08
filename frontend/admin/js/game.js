@@ -116,10 +116,7 @@ function connectWebSocket() {
       loadGameData();
     });
 
-    socket.on('roles_changed', payload => {
-      if (!payload || !gameData || payload.gameId !== gameData.id) return;
-      animateRoleChange(payload.positions || []);
-    });
+
   } catch (error) {
     console.error('WebSocket connection error:', error);
   }
@@ -206,16 +203,25 @@ function syncStandingsButtonLabel() {
 
 function updateNextGameButton() {
   syncStandingsButtonLabel();
+  const prevBtn = document.getElementById('prevGameBtn');
+  if (prevBtn) {
+    if (gameNumber <= 1) {
+      prevBtn.disabled = true;
+      prevBtn.title = 'Это первая игра турнира';
+    } else {
+      prevBtn.disabled = false;
+      prevBtn.title = `Предыдущая игра (${gameNumber - 1})`;
+    }
+  }
   const btn = document.getElementById('nextGameBtn');
   if (!btn || !gameData) return;
   const total = Number(gameData.tournament_total_games || gameData.total_games) || null;
-  // Кнопка видна всегда, но блокируется на последней игре
-    if (total && gameNumber >= total) {
+  if (total && gameNumber >= total) {
     btn.disabled = true;
     btn.title = 'Это последняя игра турнира';
   } else {
     btn.disabled = false;
-    btn.title = '';
+    btn.title = `Следующая игра (${gameNumber + 1})`;
   }
 }
 
@@ -286,7 +292,7 @@ function renderResultEditTable(scoresData) {
     return `
       <tr data-player-id="${s.player_id}" data-team="${s.team}">
         <td>${s.position}</td>
-        <td style="max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${s.nickname}</td>
+        <td style="max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${UI.escapeHtml(s.nickname)}</td>
         <td style="text-align:center;" class="cell-win">${win > 0 ? win : '—'}</td>
         <td style="text-align:center;">
           <input type="number" inputmode="decimal" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="${scoreStep}" min="0" ${bonusMaxAttr}>
@@ -381,7 +387,7 @@ function renderRoles() {
           <div class="pl-name-wrap">
             <select class="form-select seating-player-select" data-position="${position}" onchange="updateAvailablePlayers()">
               <option value="">Выберите игрока</option>
-              ${tournamentPlayers.map(p => `<option value="${p.id}">${p.nickname}</option>`).join('')}
+              ${tournamentPlayers.map(p => `<option value="${p.id}">${UI.escapeHtml(p.nickname)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -418,15 +424,15 @@ function renderRoles() {
           : '';
 
     return `
-    <div class="pl-row ${out ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}" data-role="${seat.role || 'civilian'}">
+    <div class="pl-row ${outNow ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}" data-role="${seat.role || 'civilian'}">
         <div class="pl-num">${seat.position}</div>
 
         <div class="pl-name-wrap">
-            <span class="pl-nick-text">${seat.nickname}${outBadge}</span>
+            <span class="pl-nick-text">${UI.escapeHtml(seat.nickname)}${outBadge}</span>
             <select class="form-select seating-player-select" data-position="${seat.position}" onchange="updateAvailablePlayers()">
                 <option value="">Выберите игрока</option>
                 ${tournamentPlayers.map(p => `
-                    <option value="${p.id}" ${p.id === seat.player_id ? 'selected' : ''}>${p.nickname}</option>
+                    <option value="${p.id}" ${p.id === seat.player_id ? 'selected' : ''}>${UI.escapeHtml(p.nickname)}</option>
                 `).join('')}
             </select>
         </div>
@@ -757,7 +763,7 @@ async function openScoresModal() {
       return `
       <tr>
         <td style="padding:4px 8px;">${seat.position}</td>
-        <td style="padding:4px 8px;">${seat.nickname}</td>
+        <td style="padding:4px 8px;">${UI.escapeHtml(seat.nickname)}</td>
         <td style="padding:4px 8px;">
           <input
             type="number"
@@ -855,6 +861,23 @@ function setupEventListeners() {
     });
   }
   
+  const prevGameBtn = document.getElementById('prevGameBtn');
+  if (prevGameBtn) {
+    prevGameBtn.addEventListener('click', () => {
+      if (gameNumber <= 1) return;
+      const prevNumber = gameNumber - 1;
+      socket.emit('switch_overlay_game', {
+        tournamentId,
+        currentGameId: gameIdFromData(),
+        nextGameNumber: prevNumber
+      });
+      UI.showToast(`Переключение на игру ${prevNumber}...`);
+      setTimeout(() => {
+        window.location.href = `game.html?tournament=${tournamentId}&game=${prevNumber}`;
+      }, 250);
+    });
+  }
+
   const nextGameBtn = document.getElementById('nextGameBtn');
   if (nextGameBtn) {
     nextGameBtn.addEventListener('click', () => {
@@ -958,8 +981,7 @@ if (rolesToggle) {
           showStandingsBtn.disabled = false;
         }
 
-        socket.emit('game_scores_confirmed', { gameId: gameIdFromData(), tournamentId });
-        // показать редактируемую таблицу сразу, без перезагрузки
+        // Сервер сам отправляет game_scores_confirmed в комнату игры при POST /result-confirm
         await updateResultButtons();
       } catch (error) {
         UI.showToast('Ошибка сохранения результатов', 'error');
@@ -1046,24 +1068,7 @@ if (saveResultBtn) {
 
 // Утилиты
 
-function animateRoleChange(positions) {
-  if (!Array.isArray(positions) || positions.length === 0) return;
 
-  requestAnimationFrame(() => {
-    positions.forEach(pos => {
-      const card = document.querySelector(`.player-card[data-position="${pos}"]`);
-      if (!card) return;
-
-      card.classList.remove('role-changed');
-      void card.offsetWidth;
-      card.classList.add('role-changed');
-
-      setTimeout(() => {
-        card.classList.remove('role-changed');
-      }, 600);
-    });
-  });
-}
 // ================== ПАНЕЛЬ КРУГА (этап 2) ==================
 let phaseState = { gameId: null, round: 1, step: null }; // step: null = автоматически
 let phaseBusy = false;
@@ -1555,7 +1560,7 @@ function vcRender(n) {
     const dis = (!isSet || isLast) ? 'disabled' : '';
     const nick = vcNickById(id);
     const valLabel = isSet ? cnt : (isLast ? 'авто' : '?');
-    return `<button type="button" class="vc-cand ${isActive ? 'active' : ''} ${isSet ? 'set' : ''} ${isLast ? 'is-auto' : ''}" data-act="vc-edit" data-i="${i}" ${dis} title="${nick}">
+    return `<button type="button" class="vc-cand ${isActive ? 'active' : ''} ${isSet ? 'set' : ''} ${isLast ? 'is-auto' : ''}" data-act="vc-edit" data-i="${i}" ${dis} title="${UI.escapeHtml(nick)}">
       <span class="vc-c-num">№${ppNum(id)}</span>
       <span class="vc-c-arrow">→</span>
       <span class="vc-c-cnt">${valLabel}</span>
@@ -1566,7 +1571,7 @@ function vcRender(n) {
   if (active > -1) {
     const actId = st.candidates[active];
     const actNick = vcNickById(actId);
-    statusHtml = `${st.stage === 'revote' ? '<span class="vc-tag">ПЕРЕГОЛОСОВАНИЕ</span> ' : ''}Голосов за <b>№${ppNum(actId)}${actNick ? ' (' + actNick + ')' : ''}</b> <span class="vc-rem-pill">доступно: ${leftVotes}</span>`;
+    statusHtml = `${st.stage === 'revote' ? '<span class="vc-tag">ПЕРЕГОЛОСОВАНИЕ</span> ' : ''}Голосов за <b>№${ppNum(actId)}${actNick ? ' (' + UI.escapeHtml(actNick) + ')' : ''}</b> <span class="vc-rem-pill">доступно: ${leftVotes}</span>`;
   } else {
     statusHtml = `${st.stage === 'revote' ? '<span class="vc-tag">ПЕРЕГОЛОСОВАНИЕ</span> ' : ''}Все голоса распределены (${alive} из ${alive})`;
   }

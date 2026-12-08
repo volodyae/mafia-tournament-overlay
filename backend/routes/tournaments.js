@@ -420,31 +420,56 @@ router.get('/:id/games', requireAuth, requireTournamentOwner, async (req, res) =
   }
 });
 
-// Промежуточный итог турнира
+// Промежуточный и финальный итог турнира (включает всех участников группы, даже отдыхавших в первых играх)
 router.get('/:id/standings', async (req, res) => {
   try {
     const tournamentId = req.params.id;
     const result = await pool.query(
-      `SELECT
-         p.id AS player_id, p.nickname, p.photo_url,
-         COUNT(DISTINCT gps.game_id) AS games_played,
-         COALESCE(SUM(gps.total_score), 0) AS total_score,
-         COALESCE(SUM(gps.total_score - gps.win_score), 0) AS total_extra,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score > 0) AS wins,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score > 0 AND gs.role IN ('don', 'sheriff')) AS wins_as_don_sheriff,
-         COUNT(DISTINCT gps.game_id) FILTER (
-           WHERE gr1.mafia_kill_player_id = gps.player_id
-             AND gr1.mafia_miss = FALSE
-             AND gs.team = 'red'
-         ) AS first_night_deaths,
-         COUNT(DISTINCT gps.game_id) FILTER (WHERE gps.win_score = 0 AND gres.winner_team != 'draw' AND gs.role IN ('don', 'sheriff')) AS losses_as_don_sheriff
-       FROM game_player_scores gps
-       INNER JOIN games g ON g.id = gps.game_id
-       INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
-       INNER JOIN players p ON p.id = gps.player_id
-       LEFT JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
-       LEFT JOIN game_rounds gr1 ON gr1.game_id = gps.game_id AND gr1.round_number = 1
-       WHERE g.tournament_id = $1
+      `WITH participant_ids AS (
+         SELECT tp.player_id FROM tournament_players tp WHERE tp.tournament_id = $1
+         UNION
+         SELECT DISTINCT gps2.player_id
+         FROM game_player_scores gps2
+         INNER JOIN games g2 ON g2.id = gps2.game_id
+         INNER JOIN game_results gres2 ON gres2.game_id = g2.id AND gres2.confirmed = TRUE
+         WHERE g2.tournament_id = $1
+       ),
+       confirmed_scores AS (
+         SELECT
+           gps.player_id,
+           gps.game_id,
+           gps.total_score,
+           gps.win_score,
+           gres.winner_team,
+           gs.role,
+           gs.team,
+           gr1.mafia_kill_player_id,
+           gr1.mafia_miss
+         FROM game_player_scores gps
+         INNER JOIN games g ON g.id = gps.game_id
+         INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
+         LEFT JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
+         LEFT JOIN game_rounds gr1 ON gr1.game_id = gps.game_id AND gr1.round_number = 1
+         WHERE g.tournament_id = $1
+       )
+       SELECT
+         p.id AS player_id,
+         p.nickname,
+         p.photo_url,
+         COUNT(DISTINCT cs.game_id)::int AS games_played,
+         COALESCE(SUM(cs.total_score), 0) AS total_score,
+         COALESCE(SUM(cs.total_score - cs.win_score), 0) AS total_extra,
+         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0)::int AS wins,
+         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0 AND cs.role IN ('don', 'sheriff'))::int AS wins_as_don_sheriff,
+         COUNT(DISTINCT cs.game_id) FILTER (
+           WHERE cs.mafia_kill_player_id = p.id
+             AND cs.mafia_miss = FALSE
+             AND cs.team = 'red'
+         )::int AS first_night_deaths,
+         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score = 0 AND cs.winner_team != 'draw' AND cs.role IN ('don', 'sheriff'))::int AS losses_as_don_sheriff
+       FROM participant_ids pids
+       INNER JOIN players p ON p.id = pids.player_id
+       LEFT JOIN confirmed_scores cs ON cs.player_id = p.id
        GROUP BY p.id, p.nickname, p.photo_url
        ORDER BY total_score DESC,
                 total_extra DESC,

@@ -1025,6 +1025,26 @@
 
         .bcast-rows { display: flex; flex-direction: column; gap: 6px; }
 
+/* Автоматическая калибровка высоты строк Турнирного Рейтинга для групп на 11-12 и 13-16 игроков */
+.bcast-rows.is-compact-12 { gap: 5px; }
+.bcast-rows.is-compact-12 .bcast-row { height: 50px; }
+.bcast-rows.is-compact-12 .bcast-avatar,
+.bcast-rows.is-compact-12 .bcast-avatar-empty { width: 38px; height: 38px; }
+.bcast-rows.is-compact-12 .bcast-nick { font-size: 19px; }
+.bcast-rows.is-compact-12 .bcast-val { font-size: 19px; }
+.bcast-rows.is-compact-12 .bcast-total { font-size: 23px; }
+.bcast-rows.is-compact-12 .rank-medal { width: 29px; height: 29px; font-size: 16px; }
+
+.bcast-rows.is-compact-15 { gap: 4px; }
+.bcast-rows.is-compact-15 .bcast-row { height: 42px; }
+.bcast-rows.is-compact-15 .bcast-avatar,
+.bcast-rows.is-compact-15 .bcast-avatar-empty { width: 32px; height: 32px; }
+.bcast-rows.is-compact-15 .bcast-nick { font-size: 17.5px; }
+.bcast-rows.is-compact-15 .bcast-val { font-size: 17.5px; }
+.bcast-rows.is-compact-15 .bcast-total { font-size: 20.5px; }
+.bcast-rows.is-compact-15 .rank-medal { width: 25px; height: 25px; font-size: 14.5px; }
+
+
         @keyframes stripSlideIn {
             from { opacity: 0; transform: translateX(28px); }
             to { opacity: 1; transform: translateX(0); }
@@ -1943,7 +1963,7 @@
             const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/standings');
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
-            const standings = (data.standings || []).slice(0, 11);
+            const standings = (data.standings || []).slice(0, 16);
             if (standings.length === 0) return;
 
             const leader = standings[0];
@@ -2000,7 +2020,7 @@
                         '<div>МЕСТО</div><div></div><div class="al-left">ИГРОК</div>' +
                         '<div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div class="al-right">БАЛЛЫ</div>' +
                     '</div>' +
-                    '<div class="bcast-rows">' +
+                    '<div class="bcast-rows ' + (standings.length >= 13 ? 'is-compact-15' : (standings.length >= 11 ? 'is-compact-12' : '')) + '">' +
                         standings.map((s, i) => {
                             const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
                             const extraNum = Number(s.total_extra) || 0;

@@ -38,7 +38,7 @@ function renderTournaments() {
             <div class="tc-main">
                 <div class="tc-title-row">
                     <span class="status-dot ${isActive ? 'ok' : 'muted'}" title="${isActive ? 'Активен' : 'Завершён'}"></span>
-                    <h3>${tournament.name}</h3>
+                    <h3>${UI.escapeHtml(tournament.name)}</h3>
                 </div>
                 <div class="tc-subline">
                     <span class="tc-sys">${sysLabel}</span>

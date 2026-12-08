@@ -65,10 +65,15 @@ router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) =
   try {
     const player = await Player.delete(req.params.id);
     if (!player) {
-      return res.status(404).json({ error: 'Player not found' });
+      return res.status(404).json({ error: 'Игрок не найден' });
     }
     res.json({ message: 'Player deleted', player });
   } catch (error) {
+    if (error && error.code === '23503') {
+      return res.status(400).json({
+        error: 'Нельзя удалить игрока из базы: он уже участвует в рассадке или результатах игр'
+      });
+    }
     res.status(500).json({ error: error.message });
   }
 });

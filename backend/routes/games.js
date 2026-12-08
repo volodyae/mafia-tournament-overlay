@@ -256,12 +256,14 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
     }
   }
 
-  // 2. Вычисляем базовый Ci (ciBase) для каждого игрока, у которого i > 0
+  // 2. Вычисляем личную дистанцию игрока (важно при ротации 12+ игроков) и базовый Ci для BMF
   const ciBaseByPlayer = new Map();
+  const distanceByPlayer = new Map();
   for (const [playerId, i] of firstKillCounts.entries()) {
     const playerDistance = await getPlayerDistanceGames(
       dbClient, tournamentId, playerId, totalGames, totalPlayersCount
     );
+    distanceByPlayer.set(playerId, playerDistance);
     const B = Math.max(4, Math.round(playerDistance * 0.4));
     const ciBase = i <= B ? (i * 0.4) / B : 0.4;
     ciBaseByPlayer.set(playerId, ciBase);
@@ -319,7 +321,7 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
           if (blackCountInLH >= 3) lhScore = isMsl ? 1.0 : 0.5;
           else if (blackCountInLH >= 2) lhScore = isMsl ? 0.5 : 0.3;
         }
-        ciScore = isMsl ? calcMslCi(totalGames, curMslKill) : (Math.round((ciBaseByPlayer.get(playerId) || 0) * ciMultiplier * 100) / 100);
+        ciScore = isMsl ? calcMslCi(distanceByPlayer.get(playerId) || totalGames, curMslKill) : (Math.round((ciBaseByPlayer.get(playerId) || 0) * ciMultiplier * 100) / 100);
       }
       if (isMsl) {
         const maxB = Math.max(0, 7.5 - winScore);
@@ -447,6 +449,11 @@ router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
         [uuidv4(), gameId, seat.player_id, seat.position, prev.role, prev.team, prev.is_eliminated, prev.elimination_reason, prev.card, prev.is_critical, prev.fouls]
       );
     }
+
+    await client.query(
+      "UPDATE games SET status = 'in_progress' WHERE id = $1 AND status = 'not_started'",
+      [gameId]
+    );
 
     if (await isGameConfirmed(client, gameId)) {
       const tournamentId = await getTournamentIdByGame(client, gameId);
@@ -1020,15 +1027,23 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
       const seat = seatingByPlayer.get(js.player_id);
       if (!seat) continue;
 
-      const rawBonus = Number(js.bonus) || 0;
-      const rawPenalty = Number(js.penalty) || 0;
+      const parsedB = (js.bonus === '' || js.bonus === null || js.bonus === undefined) ? 0 : Number(js.bonus);
+      const parsedP = (js.penalty === '' || js.penalty === null || js.penalty === undefined) ? 0 : Number(js.penalty);
+      if (!Number.isFinite(parsedB) || !Number.isFinite(parsedP)) {
+        throw new Error('Некорректное числовое значение балла или штрафа');
+      }
+      const rawBonus = parsedB;
+      const rawPenalty = parsedP;
+
+      if (rawBonus < 0) throw new Error('Доп. балл не может быть отрицательным');
+      if (rawPenalty > 0) throw new Error('Штраф должен быть 0 или отрицательным');
 
       if (isMsl) {
         const isQuarter = (v) => Math.abs(Math.round(v * 4) - v * 4) < 1e-6;
-        if (!isQuarter(rawBonus) || rawBonus < 0 || rawBonus > 5) {
+        if (!isQuarter(rawBonus) || rawBonus > 5) {
           throw new Error(`В системе МСЛ доп. балл должен быть от 0 до 5 с шагом 0.25 (получено: ${rawBonus})`);
         }
-        if (!isQuarter(rawPenalty) || rawPenalty > 0) {
+        if (!isQuarter(rawPenalty)) {
           throw new Error(`В системе МСЛ штраф должен быть кратен 0.25 (получено: ${rawPenalty})`);
         }
       }
@@ -1063,6 +1078,10 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
       `UPDATE game_results SET confirmed = TRUE WHERE game_id = $1`,
       [gameId]
     );
+    await client.query(
+      `UPDATE games SET status = 'finished' WHERE id = $1`,
+      [gameId]
+    );
 
     // 3. Каскадно пересчитываем win_score, lh_score, ci_score и total_score по всем подтверждённым играм турнира
     await recalcTournamentCiAndLh(client, tournamentId);
@@ -1078,7 +1097,8 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error confirm game result:', error);
-    res.status(500).json({ error: error.message });
+    const isValidation = /МСЛ|балл|Штраф|Некорректное|initialized/i.test(error.message || '');
+    res.status(isValidation ? 400 : 500).json({ error: error.message });
   } finally {
     client.release();
   }

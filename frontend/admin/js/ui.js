@@ -57,3 +57,12 @@ UI.hideLoading = UI.hideLoading || function (container) {};
 UI.confirm = UI.confirm || function (message) {
   return window.confirm(message);
 };
+
+UI.escapeHtml = function (str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};

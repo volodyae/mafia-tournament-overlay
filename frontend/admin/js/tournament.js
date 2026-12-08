@@ -90,12 +90,12 @@ function renderPlayers() {
     tournamentPlayers.innerHTML = players.map(player => `
         <div class="player-card" style="padding: 12px;">
             ${player.photo_url 
-                ? `<img src="${player.photo_url}" alt="${player.nickname}" class="player-photo" style="width: 40px; height: 40px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                ? `<img src="${UI.escapeHtml(player.photo_url)}" alt="${UI.escapeHtml(player.nickname)}" class="player-photo" style="width: 40px; height: 40px;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                    <div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px; display: none;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
                 : `<div class="player-placeholder" style="width: 40px; height: 40px; font-size: 16px;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
             }
             <div class="player-info">
-                <h4 style="font-size: 14px;">${player.nickname}</h4>
+                <h4 style="font-size: 14px;">${UI.escapeHtml(player.nickname)}</h4>
             </div>
         </div>
     `).join('');
@@ -183,7 +183,7 @@ async function populateAvailablePlayersBySearch(query) {
 playerSearchResults.innerHTML = availablePlayers.map(p => `
     <div class="player-search-item" onclick="addPlayerToTournament('${p.id}')">
         <div>
-            <span class="player-search-name">${p.nickname}</span>
+            <span class="player-search-name">${UI.escapeHtml(p.nickname)}</span>
         </div>
     </div>
 `).join('');
@@ -200,13 +200,13 @@ function renderModalPlayersList() {
     }
     
     modalPlayersList.innerHTML = players.map(player => `
-        <div class="player-card" style="display: flex; align-items: center; padding: 12px; margin-bottom: 8px; background: var(--card-bg); border-radius: 8px;">
+        <div class="player-card" style="display: flex; align-items: center; padding: 12px; margin-bottom: 8px; background: var(--bg-2); border-radius: 8px;">
             ${player.photo_url 
                 ? `<img src="${player.photo_url}" alt="${player.nickname}" style="width: 40px; height: 40px; border-radius: 50%; margin-right: 12px; object-fit: cover;" onerror="this.style.display='none';">`
-                : `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 20px;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
+                : `<div style="width: 40px; height: 40px; border-radius: 50%; background: var(--acc); display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 20px;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
             }
             <div style="flex: 1;">
-                <strong>${player.nickname}</strong>
+                <strong>${UI.escapeHtml(player.nickname)}</strong>
             </div>
             <button class="btn btn-danger" onclick="removePlayerFromTournament('${player.id}')" style="padding: 6px 12px; font-size: 14px;">
                 Удалить
@@ -299,7 +299,7 @@ function renderAccessUsers(users) {
 
     accessUsersList.innerHTML = users.map(u => `
         <label class="player-search-item" style="cursor: pointer;">
-            <span class="player-search-name">${u.username}</span>
+            <span class="player-search-name">${UI.escapeHtml(u.username)}</span>
             <input type="checkbox" class="access-checkbox" data-user-id="${u.id}" ${u.has_access ? 'checked' : ''}>
         </label>
     `).join('');
