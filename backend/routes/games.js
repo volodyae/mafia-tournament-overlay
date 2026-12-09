@@ -1144,10 +1144,10 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
         throw new Error('Некорректное числовое значение балла или штрафа');
       }
       const rawBonus = parsedB;
-      const rawPenalty = parsedP;
+      const rawPenalty = parsedP === 0 ? 0 : -Math.abs(parsedP);
 
       if (rawBonus < 0) throw new Error('Доп. балл не может быть отрицательным');
-      if (rawPenalty > 0) throw new Error('Штраф должен быть 0 или отрицательным');
+      // Штраф уже приведён к отрицательному значению (-Math.abs)
 
       if (isMsl) {
         const isQuarter = (v) => Math.abs(Math.round(v * 4) - v * 4) < 1e-6;
@@ -1166,7 +1166,8 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
 
       let cardPenalty;
       if (js.card_penalty !== undefined && js.card_penalty !== null) {
-        cardPenalty = Number(js.card_penalty) || 0;
+        const _cpVal = Number(js.card_penalty) || 0;
+        cardPenalty = _cpVal === 0 ? 0 : -Math.abs(_cpVal);
       } else {
         cardPenalty = await calcCardPenaltyForPlayer(
           client, tournamentId, gameNumber, seat, scoringSystem

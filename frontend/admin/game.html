@@ -215,22 +215,28 @@
 <div class="control-panel" id="controlPanel">
 
     <!-- Музыка -->
-<div class="cp-music">
-    <button class="music-btn" id="musicPrevBtn" title="Предыдущий">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3V2zm3.5 6 8.5 6V2l-8.5 6z"/></svg>
-    </button>
-    <button class="music-btn" id="musicPlayBtn" title="Играть">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" id="playIcon"><path d="M4 2l10 6-10 6V2z"/></svg>
-    </button>
-    <button class="music-btn" id="musicNextBtn" title="Следующий">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2V2zM2.5 2l8.5 6-8.5 6V2z"/></svg>
-    </button>
-    <div class="music-track-name" id="musicTrackName">Загрузка...</div>
-    <input type="range" class="music-progress" id="musicProgress" min="0" max="100" value="0" title="Перемотка">
-    <input type="range" class="music-volume" id="musicVolume" min="0" max="100" value="70" title="Громкость">
-    <button type="button" class="music-collapse-btn" id="musicCollapseBtn" title="Свернуть/развернуть плеер" onclick="const cp=document.getElementById('controlPanel');cp.classList.toggle('minimized');localStorage.setItem('music_min',cp.classList.contains('minimized')?'1':'0');">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-    </button>
+<div class="cp-music-wrap">
+    <div class="cp-music">
+        <button class="music-btn" id="musicPrevBtn" type="button" title="Предыдущий">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3V2zm3.5 6 8.5 6V2l-8.5 6z"/></svg>
+        </button>
+        <button class="music-btn" id="musicPlayBtn" type="button" title="Играть / Пауза">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" id="playIcon"><path d="M4 2l10 6-10 6V2z"/></svg>
+        </button>
+        <button class="music-btn" id="musicNextBtn" type="button" title="Следующий">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2V2zM2.5 2l8.5 6-8.5 6V2z"/></svg>
+        </button>
+        <div class="music-track-name" id="musicTrackName">Загрузка...</div>
+        <input type="range" class="music-volume" id="musicVolume" min="0" max="100" value="70" title="Громкость">
+        <button type="button" class="music-collapse-btn" id="musicCollapseBtn" title="Скрыть плеер">
+            <svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px;"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <div class="cp-seek-row">
+        <span class="music-time" id="musicTimeCur">0:00</span>
+        <input type="range" class="music-progress" id="musicProgress" min="0" max="1000" step="1" value="0" title="Перемотка трека">
+        <span class="music-time" id="musicTimeDur">0:00</span>
+    </div>
 </div>
 <script>
       (function(){
@@ -495,25 +501,62 @@ const MusicPlayer = (() => {
     const trackName = document.getElementById('musicTrackName');
     const volumeSlider = document.getElementById('musicVolume');
     const progressSlider = document.getElementById('musicProgress');
+    if (progressSlider) { progressSlider.min = '0'; progressSlider.max = '1000'; progressSlider.step = '1'; }
 
     const playSVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2l10 6-10 6V2z"/></svg>';
     const pauseSVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h4v12H3V2zm6 0h4v12H9V2z"/></svg>';
 
     audio.volume = volumeSlider.value / 100;
 
-    // Обновление прогресс-бара
+    // Обновление прогресс-бара и плавная перемотка
+    const timeCurEl = document.getElementById('musicTimeCur');
+    const timeDurEl = document.getElementById('musicTimeDur');
+    let isSeeking = false;
+
+    function fmtAudioTime(sec) {
+        if (!sec || !isFinite(sec) || sec < 0) return '0:00';
+        const s = Math.floor(sec);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m + ':' + (r < 10 ? '0' : '') + r;
+    }
+
+    audio.addEventListener('loadedmetadata', () => {
+        if (timeDurEl) timeDurEl.textContent = fmtAudioTime(audio.duration);
+    });
+
     audio.addEventListener('timeupdate', () => {
         if (audio.duration && !isNaN(audio.duration)) {
-            progressSlider.value = (audio.currentTime / audio.duration) * 100;
+            if (!isSeeking) {
+                progressSlider.value = Math.round((audio.currentTime / audio.duration) * 1000);
+                if (timeCurEl) timeCurEl.textContent = fmtAudioTime(audio.currentTime);
+            }
+            if (timeDurEl) timeDurEl.textContent = fmtAudioTime(audio.duration);
         }
     });
 
-    // Перемотка
-    progressSlider.addEventListener('input', () => {
+    function startSeek() { isSeeking = true; }
+    function applySeek() {
         if (audio.duration && !isNaN(audio.duration)) {
-            audio.currentTime = (progressSlider.value / 100) * audio.duration;
+            const targetTime = (Number(progressSlider.value) / 1000) * audio.duration;
+            audio.currentTime = targetTime;
+            if (timeCurEl) timeCurEl.textContent = fmtAudioTime(targetTime);
+        }
+        isSeeking = false;
+    }
+
+    progressSlider.addEventListener('pointerdown', startSeek);
+    progressSlider.addEventListener('touchstart', startSeek, { passive: true });
+    progressSlider.addEventListener('mousedown', startSeek);
+    progressSlider.addEventListener('input', () => {
+        isSeeking = true;
+        if (audio.duration && !isNaN(audio.duration) && timeCurEl) {
+            timeCurEl.textContent = fmtAudioTime((Number(progressSlider.value) / 1000) * audio.duration);
         }
     });
+    progressSlider.addEventListener('change', applySeek);
+    progressSlider.addEventListener('pointerup', applySeek);
+    progressSlider.addEventListener('touchend', applySeek);
 
     function shuffleTracks(arr, avoidFirstUrl) {
         for (let i = arr.length - 1; i > 0; i--) {
@@ -890,6 +933,23 @@ const OBSManager = (() => {
 
     return { doSwitchScene };
 })();
+</script>
+
+<script>
+  (function syncFixedTopbarSpacer() {
+    const tb = document.getElementById('gameTopbar');
+    const content = document.querySelector('body.game-page .content');
+    if (!tb || !content) return;
+    function updatePad() {
+      const h = tb.getBoundingClientRect().height;
+      if (h > 0) content.style.paddingTop = (Math.ceil(h) + 12) + 'px';
+    }
+    updatePad();
+    window.addEventListener('resize', updatePad);
+    if (window.ResizeObserver) {
+      new ResizeObserver(updatePad).observe(tb);
+    }
+  })();
 </script>
 </body>
 </html>

@@ -29,6 +29,12 @@ const confirmScoresBtn = document.getElementById('confirmScoresBtn');
 
 let selectedWinnerTeam = null;
 
+function parsePenaltyValue(raw) {
+  const n = parseScoreValue(raw);
+  if (Number.isNaN(n)) return NaN;
+  return n === 0 ? 0 : -Math.abs(n);
+}
+
 function parseScoreValue(raw) {
   if (raw === undefined || raw === null || String(raw).trim() === '') return 0;
   const n = Number(String(raw).trim().replace(',', '.'));
@@ -49,9 +55,9 @@ function validateJudgeScoresClient(items) {
       item.bonusEl?.focus();
       return false;
     }
-    if (Number.isNaN(item.penalty) || item.penalty > 0) {
+    if (Number.isNaN(item.penalty)) {
       item.penaltyEl?.classList.add('input-invalid');
-      UI.showToast('Штраф должен быть 0 или отрицательным (например -0.5)', 'error');
+      UI.showToast('Введите корректное число в поле штрафа (например 0.5 или -0.5)', 'error');
       item.penaltyEl?.focus();
       return false;
     }
@@ -331,7 +337,7 @@ function renderResultEditTable(scoresData) {
           <input type="number" inputmode="decimal" class="form-input res-bonus" value="${Number(s.judge_bonus) || 0}" step="${scoreStep}" min="0" ${bonusMaxAttr}>
         </td>
         <td style="text-align:center;">
-          <input type="number" inputmode="decimal" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="${scoreStep}" max="0">
+          <input type="number" inputmode="decimal" class="form-input res-penalty" value="${Number(s.penalty_score) || 0}" step="${scoreStep}" >
         </td>
         <td style="text-align:center;">
           <input type="number" inputmode="decimal" class="form-input res-card" value="${Number(s.card_penalty) || 0}" step="0.05">
@@ -816,7 +822,7 @@ async function openScoresModal() {
             data-player-id="${seat.player_id}"
             value="0"
             step="${scoreStep}"
-            max="0"
+            
             >
         </td>
         <td style="padding:4px 8px;">
