@@ -41,14 +41,18 @@ class Game {
 
       // Подтягиваем название и общее количество игр турнира
       const tournamentResult = await pool.query(
-        'SELECT name, total_games, scoring_system, overlay_theme, overlay_settings FROM tournaments WHERE id = $1',
+        'SELECT name, total_games, total_tables, scoring_system, overlay_theme, overlay_settings, cutoff_after_game, final_multiplier, reset_scores_on_cutoff FROM tournaments WHERE id = $1',
         [game.tournament_id]
       );
       const tournamentName = tournamentResult.rows[0]?.name || null;
       const tournamentTotalGames = tournamentResult.rows[0]?.total_games || null;
+      const tournamentTotalTables = parseInt(tournamentResult.rows[0]?.total_tables, 10) || 1;
       const scoringSystem = tournamentResult.rows[0]?.scoring_system || 'bmf';
       const overlayTheme = tournamentResult.rows[0]?.overlay_theme || 'obsidian';
       const overlaySettings = tournamentResult.rows[0]?.overlay_settings || {};
+      const cutoffAfterGame = parseInt(tournamentResult.rows[0]?.cutoff_after_game, 10) || 0;
+      const finalMultiplier = Number(tournamentResult.rows[0]?.final_multiplier) || 1;
+      const resetScoresOnCutoff = Boolean(tournamentResult.rows[0]?.reset_scores_on_cutoff);
 
       // Рассадка с информацией об игроках
       const seating = await pool.query(
@@ -106,9 +110,13 @@ class Game {
         ...game,
         tournament_name: tournamentName,
         tournament_total_games: tournamentTotalGames,
+        tournament_total_tables: tournamentTotalTables,
         scoring_system: scoringSystem,
         overlay_theme: overlayTheme,
         overlay_settings: overlaySettings,
+        cutoff_after_game: cutoffAfterGame,
+        final_multiplier: finalMultiplier,
+        reset_scores_on_cutoff: resetScoresOnCutoff,
         seating: seating.rows,
         rounds: processedRounds,
         best_move: bestMove.rows[0] || null,

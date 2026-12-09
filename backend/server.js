@@ -63,6 +63,27 @@ app.get('/api/health', (req, res) => {
 const pool = require('./config/database');
 
 // Auto-create superadmin from env vars (for hosting without shell access)
+
+async function ensureLatestSchema() {
+  try {
+    await pool.query(`
+      ALTER TABLE tournaments
+        ADD COLUMN IF NOT EXISTS scoring_system VARCHAR(10) NOT NULL DEFAULT 'bmf',
+        ADD COLUMN IF NOT EXISTS overlay_theme VARCHAR(24) NOT NULL DEFAULT 'obsidian',
+        ADD COLUMN IF NOT EXISTS overlay_settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+        ADD COLUMN IF NOT EXISTS cutoff_after_game INTEGER NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS final_multiplier NUMERIC(5,2) NOT NULL DEFAULT 1.00,
+        ADD COLUMN IF NOT EXISTS reset_scores_on_cutoff BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE tournament_players
+        ADD COLUMN IF NOT EXISTS is_eliminated_after_cutoff BOOLEAN NOT NULL DEFAULT FALSE;
+      CREATE INDEX IF NOT EXISTS idx_games_tourn_table_num ON games(tournament_id, table_number, game_number);
+    `);
+    console.log('✅ Database schema verified (010-012 columns ready)');
+  } catch (e) {
+    console.warn('⚠️ Schema auto-check warning:', e.message);
+  }
+}
+
 async function autoCreateSuperadmin() {
     const username = process.env.SUPERADMIN_USERNAME;
     const password = process.env.SUPERADMIN_PASSWORD;
@@ -94,6 +115,7 @@ async function startServer() {
     await pool.query('SELECT NOW()');
     console.log('✅ Database connection verified');
 
+    await ensureLatestSchema();
     await autoCreateSuperadmin();
 
     const PORT = process.env.PORT || 3000;

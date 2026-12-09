@@ -188,6 +188,18 @@ const API = {
       method: 'POST', body: JSON.stringify({ player_ids: playerIds })
     });
   },
+  async setPlayerCutoffStatus(tournamentId, playerId, isEliminated) {
+    return this.request(`/tournaments/${tournamentId}/players/${playerId}/cutoff`, {
+      method: 'PUT',
+      body: JSON.stringify({ is_eliminated_after_cutoff: Boolean(isEliminated) })
+    });
+  },
+  async applyAutoCutoff(tournamentId, keepTop = 10) {
+    return this.request(`/tournaments/${tournamentId}/apply-cutoff`, {
+      method: 'POST',
+      body: JSON.stringify({ keep_top: keepTop })
+    });
+  },
   async removePlayerFromTournament(tournamentId, playerId) {
     return this.request(`/tournaments/${tournamentId}/players/${playerId}`, { method: 'DELETE' });
   },
@@ -196,6 +208,15 @@ const API = {
   async getGame(gameId) { return this.request(`/games/${gameId}`); },
   async createGame(data) {
     return this.request('/games', { method: 'POST', body: JSON.stringify(data) });
+  },
+  async getTournamentSeatingStats(tournamentId) {
+    return this.request(`/tournaments/${tournamentId}/seating-stats`);
+  },
+  async generateTournamentSeating(tournamentId, options = {}) {
+    return this.request(`/tournaments/${tournamentId}/generate-seating`, {
+      method: 'POST',
+      body: JSON.stringify(options)
+    });
   },
   async getTournamentGames(tournamentId) {
     return this.request(`/tournaments/${tournamentId}/games`);

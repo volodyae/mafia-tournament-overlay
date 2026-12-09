@@ -8,6 +8,7 @@ window.UI = window.UI || {
 // Глобальные переменные
 let tournamentId = null;
 let gameNumber = null;
+let tableNumber = 1;
 let gameData = null;
 let tournamentPlayers = [];
 let socket = null; // локальная переменная для удобства
@@ -78,6 +79,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const urlParams = new URLSearchParams(window.location.search);
   tournamentId = urlParams.get('tournament');
   gameNumber = parseInt(urlParams.get('game'), 10);
+  tableNumber = Math.max(1, parseInt(urlParams.get('table'), 10) || 1);
 
   const backLink = document.getElementById('gtBackLink');
   if (backLink && tournamentId) {
@@ -168,7 +170,7 @@ function isPlayerOut(playerId) {
 // Загрузка данных игры
 async function loadGameData() {
   try {
-    gameData = await API.request(`/games/by-number/${tournamentId}/${gameNumber}`);
+    gameData = await API.request(`/games/by-number/${tournamentId}/${gameNumber}?table=${tableNumber}`);
     tournamentPlayers = await API.getTournamentPlayers(gameData.tournament_id);
 
     renderGameHeader();
@@ -188,6 +190,36 @@ async function loadGameData() {
   }
 }
 
+
+function syncInGameCutoffBanner() {
+  const banner = document.getElementById('inGameCutoffBanner');
+  const txt = document.getElementById('inGameCutoffText');
+  const btn = document.getElementById('inGameApplyCutoffBtn');
+  if (!banner || !txt || !btn || !gameData) return;
+
+  const cutoff = parseInt(gameData.cutoff_after_game, 10) || 0;
+  if (cutoff <= 0 || tournamentPlayers.length <= 10 || gameNumber < cutoff) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  const cutCnt = tournamentPlayers.filter(pl => pl.is_eliminated_after_cutoff).length;
+  const finCnt = tournamentPlayers.length - cutCnt;
+
+  if (gameNumber === cutoff || cutCnt === 0) {
+    banner.style.display = 'flex';
+    if (cutCnt > 0) {
+      txt.innerHTML = `<b>Финальная десятка сформирована:</b> в финале <b>${finCnt}</b> игр., отсеяно: <b>${cutCnt}</b>.`;
+      btn.textContent = 'Пересчитать Топ-10';
+    } else {
+      txt.innerHTML = `<b>Рубеж отбора (после игры №${cutoff}):</b> нажмите кнопку, чтобы автоматически оставить Топ-10 на финал.`;
+      btn.textContent = 'Авто-отсев (оставить Топ-10)';
+    }
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
 function syncStandingsButtonLabel() {
   if (!showStandingsBtn || !gameData) return;
   const total = Number(gameData.tournament_total_games || gameData.total_games) || 0;
@@ -203,6 +235,7 @@ function syncStandingsButtonLabel() {
 
 function updateNextGameButton() {
   syncStandingsButtonLabel();
+  syncInGameCutoffBanner();
   const prevBtn = document.getElementById('prevGameBtn');
   if (prevBtn) {
     if (gameNumber <= 1) {
@@ -336,7 +369,9 @@ function collectResultRows(originalScores) {
 function renderGameHeader() {
   const numEl = document.getElementById('gtGameNum');
   const subEl = document.getElementById('gtGameSub');
-  if (numEl) numEl.textContent = `Игра ${gameData.game_number}`;
+  const totalTbls = parseInt(gameData.tournament_total_tables, 10) || 1;
+  const curTbl = parseInt(gameData.table_number, 10) || tableNumber || 1;
+  if (numEl) numEl.textContent = totalTbls > 1 ? `Стол ${curTbl} · Игра ${gameData.game_number}` : `Игра ${gameData.game_number}`;
   if (subEl) subEl.textContent = gameData.series_name || '';
 }
 
@@ -344,7 +379,10 @@ function renderGameHeader() {
 let overlayLinkUrl = '';
 function renderOverlayLink() {
   const base = window.OVERLAY_CONFIG?.BASE_URL || window.location.origin;
-  overlayLinkUrl = `${base}/overlay/index.html?tournament=${tournamentId}&game=${gameNumber}`;
+  const totalTbls = parseInt(gameData?.tournament_total_tables, 10) || 1;
+  const curTbl = parseInt(gameData?.table_number, 10) || tableNumber || 1;
+  const tblQuery = (totalTbls > 1 || curTbl > 1) ? `&table=${curTbl}` : '';
+  overlayLinkUrl = `${base}/overlay/index.html?tournament=${tournamentId}${tblQuery}&game=${gameNumber}`;
   const btn = document.getElementById('copyOverlayBtn');
   if (btn) btn.title = 'Скопировать ссылку на оверлей\n' + overlayLinkUrl;
 }
@@ -373,25 +411,33 @@ async function copyText(text) {
 
 // === Рассадка + роли ===
 
+function getEligiblePlayersForCurrentGame(keepPlayerId = null) {
+  const cutoff = parseInt(gameData?.cutoff_after_game, 10) || 0;
+  const curNum = parseInt(gameData?.game_number || gameNumber, 10) || 0;
+  const isFinalStage = cutoff > 0 && curNum > cutoff;
+  if (!isFinalStage) return tournamentPlayers;
+  return tournamentPlayers.filter(p => !p.is_eliminated_after_cutoff);
+}
+
 function renderRoles() {
   const hasSeating = gameData.seating && gameData.seating.length > 0;
+  const eligiblePlayers = getEligiblePlayersForCurrentGame();
 
   const tBtnEl = document.getElementById('toggleSeatingEditBtn');
   if (!hasSeating) {
     if (tBtnEl) tBtnEl.style.display = 'none';
+    const emptyOptions = '<option value="">Выберите игрока</option>' +
+      eligiblePlayers.map(p => '<option value="' + p.id + '">' + UI.escapeHtml(p.nickname) + '</option>').join('');
     rolesGrid.innerHTML = Array.from({ length: 10 }, (_, i) => {
       const position = i + 1;
-      return `
-        <div class="pl-row empty-seat">
-          <div class="pl-num">${position}</div>
-          <div class="pl-name-wrap">
-            <select class="form-select seating-player-select" data-position="${position}" onchange="updateAvailablePlayers()">
-              <option value="">Выберите игрока</option>
-              ${tournamentPlayers.map(p => `<option value="${p.id}">${UI.escapeHtml(p.nickname)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      `;
+      return '<div class="pl-row empty-seat">' +
+        '<div class="pl-num">' + position + '</div>' +
+        '<div class="pl-name-wrap">' +
+          '<select class="form-select seating-player-select" data-position="' + position + '" onchange="updateAvailablePlayers()">' +
+            emptyOptions +
+          '</select>' +
+        '</div>' +
+      '</div>';
     }).join('');
 
     saveSeatingBtn.style.display = 'inline-block';
@@ -403,7 +449,7 @@ function renderRoles() {
     const fouls = seat.fouls || 0;
     const out = seat.is_eliminated;
     const bars = Array.from({ length: 4 }, (_, i) =>
-      `<div class="foul-bar ${i < fouls ? 'filled' : ''}"></div>`
+      '<div class="foul-bar ' + (i < fouls ? 'filled' : '') + '"></div>'
     ).join('');
 
     const flags = [
@@ -423,57 +469,43 @@ function renderRoles() {
           ? '<span class="pl-out-tag" title="Удалён">УД</span>'
           : '';
 
-    return `
-    <div class="pl-row ${outNow ? 'is-out' : ''} ${expanded ? 'expanded' : ''}" data-position="${seat.position}" data-role="${seat.role || 'civilian'}">
-        <div class="pl-num">${seat.position}</div>
+    const seatOptions = eligiblePlayers.map(p =>
+      '<option value="' + p.id + '" ' + (p.id === seat.player_id ? 'selected' : '') + '>' + UI.escapeHtml(p.nickname) + '</option>'
+    ).join('');
 
-        <div class="pl-name-wrap">
-            <span class="pl-nick-text">${UI.escapeHtml(seat.nickname)}${outBadge}</span>
-            <select class="form-select seating-player-select" data-position="${seat.position}" onchange="updateAvailablePlayers()">
-                <option value="">Выберите игрока</option>
-                ${tournamentPlayers.map(p => `
-                    <option value="${p.id}" ${p.id === seat.player_id ? 'selected' : ''}>${UI.escapeHtml(p.nickname)}</option>
-                `).join('')}
-            </select>
-        </div>
-
-        <div class="pl-flags">${flags}</div>
-        <button class="pl-nom ${nominated ? 'active' : ''} ${outNow ? 'is-hidden' : ''}" type="button"
-            data-player-id="${seat.player_id}" title="Выставить / снять">Выст.</button>
-
-        <div class="pl-fouls" title="Фолы (0-4). Клик по полоскам +1, «−» убирает">
-            <div class="foul-bars foul-plus" data-player-id="${seat.player_id}">${bars}</div>
-            <button class="foul-minus-btn foul-minus" type="button" data-player-id="${seat.player_id}">−</button>
-        </div>
-
-        <button class="pl-more" type="button" data-position="${seat.position}" aria-label="Карточки и статус">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-        </button>
-
-        <div class="pl-controls">
-            <div class="pl-roles">
-                <button class="pl-btn role-civ ${!seat.role || seat.role === 'civilian' ? 'active' : ''}"
-                    data-position="${seat.position}" data-role="civilian" data-team="red">Мир</button>
-                <button class="pl-btn role-maf ${seat.role === 'mafia' ? 'active' : ''}"
-                    data-position="${seat.position}" data-role="mafia" data-team="black">Маф</button>
-                <button class="pl-btn role-don ${seat.role === 'don' ? 'active' : ''}"
-                    data-position="${seat.position}" data-role="don" data-team="black">Дон</button>
-                <button class="pl-btn role-sher ${seat.role === 'sheriff' ? 'active' : ''}"
-                    data-position="${seat.position}" data-role="sheriff" data-team="red">Шер</button>
-            </div>
-            <div class="pl-extra">
-                <button class="pl-btn card-yellow ${seat.card === 'yellow' ? 'active' : ''}"
-                    type="button" data-player-id="${seat.player_id}" title="Жёлтая карточка">ЖК</button>
-                <button class="pl-btn card-red ${seat.card === 'red' ? 'active' : ''}"
-                    type="button" data-player-id="${seat.player_id}" title="Красная карточка">КК</button>
-                <button class="pl-btn critical-toggle ${seat.is_critical ? 'active' : ''}"
-                    type="button" data-player-id="${seat.player_id}" title="Критический круг">Крит</button>
-                <button class="pl-btn eliminated-toggle ${out && seat.elimination_reason === 'removed' ? 'active' : ''}"
-                    type="button" data-player-id="${seat.player_id}" title="Удалён">Удал</button>
-            </div>
-        </div>
-    </div>
-    `;
+    return '<div class="pl-row ' + (outNow ? 'is-out' : '') + ' ' + (expanded ? 'expanded' : '') + '" data-position="' + seat.position + '" data-role="' + (seat.role || 'civilian') + '">' +
+      '<div class="pl-num">' + seat.position + '</div>' +
+      '<div class="pl-name-wrap">' +
+        '<span class="pl-nick-text">' + UI.escapeHtml(seat.nickname) + outBadge + '</span>' +
+        '<select class="form-select seating-player-select" data-position="' + seat.position + '" onchange="updateAvailablePlayers()">' +
+          '<option value="">Выберите игрока</option>' +
+          seatOptions +
+        '</select>' +
+      '</div>' +
+      '<div class="pl-flags">' + flags + '</div>' +
+      '<button class="pl-nom ' + (nominated ? 'active' : '') + ' ' + (outNow ? 'is-hidden' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Выставить / снять">Выст.</button>' +
+      '<div class="pl-fouls" title="Фолы (0-4). Клик по полоскам +1, «−» убирает">' +
+        '<div class="foul-bars foul-plus" data-player-id="' + seat.player_id + '">' + bars + '</div>' +
+        '<button class="foul-minus-btn foul-minus" type="button" data-player-id="' + seat.player_id + '">−</button>' +
+      '</div>' +
+      '<button class="pl-more" type="button" data-position="' + seat.position + '" aria-label="Карточки и статус">' +
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
+      '</button>' +
+      '<div class="pl-controls">' +
+        '<div class="pl-roles">' +
+          '<button class="pl-btn role-civ ' + (!seat.role || seat.role === 'civilian' ? 'active' : '') + '" data-position="' + seat.position + '" data-role="civilian" data-team="red">Мир</button>' +
+          '<button class="pl-btn role-maf ' + (seat.role === 'mafia' ? 'active' : '') + '" data-position="' + seat.position + '" data-role="mafia" data-team="black">Маф</button>' +
+          '<button class="pl-btn role-don ' + (seat.role === 'don' ? 'active' : '') + '" data-position="' + seat.position + '" data-role="don" data-team="black">Дон</button>' +
+          '<button class="pl-btn role-sher ' + (seat.role === 'sheriff' ? 'active' : '') + '" data-position="' + seat.position + '" data-role="sheriff" data-team="red">Шер</button>' +
+        '</div>' +
+        '<div class="pl-extra">' +
+          '<button class="pl-btn card-yellow ' + (seat.card === 'yellow' ? 'active' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Жёлтая карточка">ЖК</button>' +
+          '<button class="pl-btn card-red ' + (seat.card === 'red' ? 'active' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Красная карточка">КК</button>' +
+          '<button class="pl-btn critical-toggle ' + (seat.is_critical ? 'active' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Критический круг">Крит</button>' +
+          '<button class="pl-btn eliminated-toggle ' + (out && seat.elimination_reason === 'removed' ? 'active' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Удалён">Удал</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   }).join('');
 
   document.querySelectorAll('.pl-btn, .foul-plus, .foul-minus').forEach(btn => {
@@ -551,14 +583,41 @@ function renderRoles() {
         }
       });
     } else {
-      // Кнопки ролей
       btn.addEventListener('click', async () => {
         const position = btn.dataset.position;
-        document.querySelectorAll(`.pl-btn[data-position="${position}"]`).forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.pl-btn[data-position="' + position + '"]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         await applyRolesInstant();
       });
     }
+  });
+
+  rolesGrid.querySelectorAll('.pl-more').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pos = Number(btn.dataset.position);
+      plExpanded = (plExpanded === pos) ? null : pos;
+      renderRoles();
+    });
+  });
+
+  rolesGrid.querySelectorAll('.pl-nom').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNominee(btn.dataset.playerId);
+    });
+  });
+
+  rolesGrid.querySelectorAll('.pl-row').forEach(row => {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('button, select, input, a, .foul-bars')) return;
+      const pos = Number(row.dataset.position);
+      const seat = (gameData.seating || []).find(s => Number(s.position) === pos);
+      if (!seat) return;
+      if (phaseState.picking) {
+        onPlayerRowPick(seat);
+      }
+    });
   });
 
   updateAvailablePlayers();
@@ -639,7 +698,7 @@ saveSeatingBtn.addEventListener('click', async () => {
 
     await loadGameData();
   } catch (error) {
-    UI.showToast('Ошибка сохранения рассадки', 'error');
+    UI.showToast(error.message || 'Ошибка сохранения рассадки', 'error');
     console.error(error);
   }
 });
@@ -751,9 +810,12 @@ async function openScoresModal() {
   const bonusMaxAttr = isMsl ? 'max="5"' : '';
   const hintEl = document.getElementById('scoresRuleHint');
   if (hintEl) {
-    hintEl.textContent = isMsl
-      ? 'Система МСЛ: доп. балл от 0 до 5 с шагом 0.25 (например: 0.25, 0.5, 1.25)'
-      : 'Система BMF: доп. балл с шагом 0.1';
+    const cutoff = parseInt(gameData?.cutoff_after_game, 10) || 0;
+    const mult = (cutoff > 0 && gameNumber > cutoff) ? (Number(gameData?.final_multiplier) || 1) : 1;
+    const multSuffix = mult > 1 ? ` · ФИНАЛ ×${mult} (итог умножается автоматически)` : '';
+    hintEl.textContent = (isMsl
+      ? 'Система МСЛ: доп. балл от 0 до 5 с шагом 0.25'
+      : 'Система BMF: доп. балл с шагом 0.1') + multSuffix;
   }
   scoresTableBody.innerHTML = gameData.seating
     .slice()
@@ -873,7 +935,7 @@ function setupEventListeners() {
       });
       UI.showToast(`Переключение на игру ${prevNumber}...`);
       setTimeout(() => {
-        window.location.href = `game.html?tournament=${tournamentId}&game=${prevNumber}`;
+        window.location.href = `game.html?tournament=${tournamentId}${tableNumber > 1 || (parseInt(gameData?.tournament_total_tables, 10) || 1) > 1 ? "&table=" + tableNumber : ""}&game=${prevNumber}`;
       }, 250);
     });
   }
@@ -891,7 +953,7 @@ function setupEventListeners() {
       UI.showToast(`Переключение на игру ${nextNumber}...`);
       // 2) Переключаем саму админку на следующую игру
       setTimeout(() => {
-        window.location.href = `game.html?tournament=${tournamentId}&game=${nextNumber}`;
+        window.location.href = `game.html?tournament=${tournamentId}${tableNumber > 1 || (parseInt(gameData?.tournament_total_tables, 10) || 1) > 1 ? "&table=" + tableNumber : ""}&game=${nextNumber}`;
       }, 300);
     });
   }

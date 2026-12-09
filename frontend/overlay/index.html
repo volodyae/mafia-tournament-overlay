@@ -846,7 +846,8 @@
             height: 100%;
             position: relative;
             display: flex;
-            align-items: flex-end;
+            flex-direction: column;
+            align-items: center;
             justify-content: center;
             background: transparent;
             animation: heroRise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -854,15 +855,14 @@
         .results-hero::before {
             content: '';
             position: absolute;
-            width: 310px;
-            height: 76%;
-            bottom: 40px;
             left: 50%;
-            transform: translateX(-50%);
-            background: linear-gradient(180deg, rgba(var(--hero-glow, 196, 30, 58), 0.0) 0%, rgba(var(--hero-glow, 196, 30, 58), 0.20) 50%, rgba(var(--hero-glow, 196, 30, 58), 0.0) 100%);
-            filter: blur(28px);
-            z-index: 1;
+            top: 46%;
+            width: 450px;
+            height: 520px;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(ellipse at center, rgba(var(--hero-glow, 229, 169, 60), 0.24) 0%, rgba(var(--hero-glow, 229, 169, 60), 0.08) 46%, transparent 74%);
             pointer-events: none;
+            z-index: 1;
         }
         @keyframes heroRise {
             from { opacity: 0; transform: translateY(44px) scale(0.975); }
@@ -870,45 +870,57 @@
         }
 
         .results-hero img {
-            width: 104%;
-            height: 98%;
+            width: 96%;
+            height: 76%;
+            max-height: 720px;
             object-fit: contain;
-            object-position: center bottom;
+            object-position: center center;
             position: relative;
             z-index: 2;
-            transform: translateY(-10px);
-            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.18) 93%, transparent 100%);
-            mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0,0,0,0.18) 93%, transparent 100%);
+            transform: translateY(-30px);
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.22) 92%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.22) 92%, transparent 100%);
         }
 
         .results-hero .leader-placeholder {
-            width: 68%;
-            height: 76%;
+            width: 300px;
+            height: 360px;
+            transform: translateY(-30px);
             display: flex;
-            align-items: flex-end;
+            align-items: center;
             justify-content: center;
-            color: rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.14);
             position: relative;
             z-index: 2;
         }
-        .results-hero .leader-placeholder svg { width: 100%; height: 100%; }
+        .results-hero .leader-placeholder svg { width: 200px; height: 200px; }
 
-        /* Бесшовный титр героя — мягко растворяется вправо без жёсткого прямоугольного обрыва */
+        /* Центрированная стеклянная табличка героя строго по оси портрета */
         .results-hero-caption {
             position: absolute;
-            left: 10px;
-            right: 0px;
-            bottom: 30px;
+            left: 50%;
+            bottom: 72px;
+            transform: translateX(-50%);
+            width: 440px;
             z-index: 4;
-            padding: 16px 24px 16px 22px;
-            border-left: 4px solid var(--sheriff-main);
-            background: linear-gradient(90deg, rgba(6, 6, 9, 0.88) 0%, rgba(6, 6, 9, 0.58) 52%, rgba(6, 6, 9, 0.0) 100%);
+            padding: 15px 26px 16px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-radius: 14px;
+            border-top: 2px solid rgba(var(--hero-glow, 229, 169, 60), 0.78);
+            background: radial-gradient(120% 140% at 50% 0%, rgba(18, 18, 24, 0.92) 0%, rgba(8, 8, 12, 0.82) 65%, rgba(8, 8, 12, 0.36) 100%);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
         .results-hero-kicker {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
-            font-size: 15px;
+            font-size: 14.5px;
             font-weight: 700;
             letter-spacing: 0.16em;
             text-transform: uppercase;
@@ -917,19 +929,24 @@
         }
         .results-hero-kicker svg { width: 18px; height: 18px; flex-shrink: 0; }
         .results-hero-name {
-            font-size: 56px;
+            font-size: 52px;
             font-weight: 700;
             color: #FFFFFF;
             letter-spacing: 0.02em;
             line-height: 1.03;
             text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95);
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .results-hero-pts {
             margin-top: 6px;
-            display: flex;
+            display: inline-flex;
             align-items: baseline;
+            justify-content: center;
             gap: 9px;
-            font-size: 21px;
+            font-size: 19px;
             font-weight: 600;
             color: rgba(255, 255, 255, 0.84);
             letter-spacing: 0.08em;
@@ -1005,9 +1022,7 @@
         .bcast-grid-scores {
             grid-template-columns: 44px 54px 6px 1fr 82px 78px 78px 68px 68px 108px;
         }
-        .bcast-grid-standings {
-            grid-template-columns: 44px 54px 1fr 88px 88px 94px 122px;
-        }
+        .bcast-grid-standings { grid-template-columns: 44px 54px 6px 1fr 76px 82px 84px 86px 116px; }
 
         .bcast-head {
             height: 28px;
@@ -1025,27 +1040,89 @@
 
         .bcast-rows { display: flex; flex-direction: column; gap: 6px; }
 
-/* Автоматическая калибровка высоты строк Турнирного Рейтинга для групп на 11-12 и 13-16 игроков */
+.final-mult-pill {
+  display: inline-flex; align-items: center; vertical-align: middle;
+  margin-left: 14px; padding: 4px 13px; border-radius: 8px;
+  font-size: 20px; font-weight: 700; letter-spacing: 0.06em;
+  background: linear-gradient(135deg, rgba(229, 169, 60, 0.26), rgba(229, 169, 60, 0.1));
+  border: 1px solid rgba(229, 169, 60, 0.55); color: #FDE68A;
+}
+.cutoff-out-pill {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 5px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.55);
+}
+/* Премиальная калибровка Турнирного Рейтинга на 11-12 игроков (полный портрет, крупный шрифт, вся высота 940px) */
+.results-overlay.is-standings-12 .results-content { height: 964px; align-items: center; }
+.results-overlay.is-standings-12 .results-title-row { margin-bottom: 12px; padding-bottom: 10px; }
+.results-overlay.is-standings-12 .bcast-head { margin-bottom: 4px; height: 24px; }
+
 .bcast-rows.is-compact-12 { gap: 5px; }
-.bcast-rows.is-compact-12 .bcast-row { height: 50px; }
-.bcast-rows.is-compact-12 .bcast-avatar,
-.bcast-rows.is-compact-12 .bcast-avatar-empty { width: 38px; height: 38px; }
-.bcast-rows.is-compact-12 .bcast-nick { font-size: 19px; }
-.bcast-rows.is-compact-12 .bcast-val { font-size: 19px; }
-.bcast-rows.is-compact-12 .bcast-total { font-size: 23px; }
-.bcast-rows.is-compact-12 .rank-medal { width: 29px; height: 29px; font-size: 16px; }
+.bcast-rows.is-compact-12 .bcast-row { height: 53px; }
+.bcast-rows.is-compact-12 .bcast-avatar-wrap { width: 52px; height: 53px; }
+.bcast-rows.is-compact-12 .bcast-avatar { width: 50px; height: 52px; }
+.bcast-rows.is-compact-12 .bcast-avatar-empty { width: 30px; height: 30px; margin-bottom: 8px; }
+.bcast-rows.is-compact-12 .bcast-nick { font-size: 22.5px; }
+.bcast-rows.is-compact-12 .bcast-val { font-size: 21px; }
+.bcast-rows.is-compact-12 .bcast-total { font-size: 27px; }
+.bcast-rows.is-compact-12 .bcast-row.is-top-1 .bcast-total { font-size: 29.5px; }
+.bcast-rows.is-compact-12 .bcast-row.is-top-2 .bcast-total,
+.bcast-rows.is-compact-12 .bcast-row.is-top-3 .bcast-total { font-size: 28px; }
+.bcast-rows.is-compact-12 .rank-medal,
+.bcast-rows.is-compact-12 .rank-num-pill { width: 30px; height: 30px; font-size: 18px; }
 
 .bcast-rows.is-compact-15 { gap: 4px; }
-.bcast-rows.is-compact-15 .bcast-row { height: 42px; }
-.bcast-rows.is-compact-15 .bcast-avatar,
-.bcast-rows.is-compact-15 .bcast-avatar-empty { width: 32px; height: 32px; }
-.bcast-rows.is-compact-15 .bcast-nick { font-size: 17.5px; }
-.bcast-rows.is-compact-15 .bcast-val { font-size: 17.5px; }
-.bcast-rows.is-compact-15 .bcast-total { font-size: 20.5px; }
-.bcast-rows.is-compact-15 .rank-medal { width: 25px; height: 25px; font-size: 14.5px; }
+.bcast-rows.is-compact-15 .bcast-row { height: 43px; }
+.bcast-rows.is-compact-15 .bcast-avatar-wrap { width: 44px; height: 43px; }
+.bcast-rows.is-compact-15 .bcast-avatar { width: 42px; height: 42px; }
+.bcast-rows.is-compact-15 .bcast-nick { font-size: 18.5px; }
+.bcast-rows.is-compact-15 .bcast-val { font-size: 18px; }
+.bcast-rows.is-compact-15 .bcast-total { font-size: 22px; }
+.bcast-rows.is-compact-15 .rank-medal,
+.bcast-rows.is-compact-15 .rank-num-pill { width: 26px; height: 26px; font-size: 15px; }
 
+/* Стилизованные плашки мест 4..12, вертикальный индикатор статуса и линия отсечки ТОП-10 (Premier League style) */
+.rank-num-pill {
+    width: 30px; height: 30px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+    background: rgba(255, 255, 255, 0.055);
+    color: rgba(255, 255, 255, 0.76);
+}
+.bcast-tier-bar { width: 5px; height: 30px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); }
+.is-top-1 .bcast-tier-bar { background: linear-gradient(180deg, var(--sheriff-main), var(--sheriff-dark)); box-shadow: 0 0 10px rgba(var(--sheriff-rgb), 0.5); }
+.is-top-2 .bcast-tier-bar { background: linear-gradient(180deg, #F1F5F9, #94A3B8); box-shadow: 0 0 8px rgba(203, 213, 225, 0.35); }
+.is-top-3 .bcast-tier-bar { background: linear-gradient(180deg, #E6A564, #9A5B20); box-shadow: 0 0 8px rgba(205, 127, 50, 0.35); }
+.is-cut-zone .bcast-tier-bar { background: rgba(255, 90, 110, 0.38); height: 22px; }
 
-        @keyframes stripSlideIn {
+.bcast-row.is-cut-zone {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.026) 0%, rgba(255, 255, 255, 0.008) 100%);
+    border-left-color: rgba(255, 90, 110, 0.32);
+}
+.bcast-row.is-cut-zone .bcast-nick { color: rgba(255, 255, 255, 0.74); }
+.bcast-row.is-not-started { opacity: 0.62; }
+.bcast-val.is-avg { color: rgba(255, 255, 255, 0.58); font-size: 19.5px; }
+
+.bcast-cutoff-divider {
+    display: flex; align-items: center; gap: 12px;
+    height: 15px; margin: 1px 0; padding: 0 8px;
+}
+.bcast-cutoff-divider::before,
+.bcast-cutoff-divider::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, rgba(var(--sheriff-rgb), 0.55), rgba(var(--sheriff-rgb), 0.08));
+}
+.bcast-cutoff-divider::after {
+    background: linear-gradient(90deg, rgba(var(--sheriff-rgb), 0.08), rgba(var(--sheriff-rgb), 0.45));
+}
+.bcast-cutoff-divider span {
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: rgba(var(--sheriff-rgb), 0.9);
+    white-space: nowrap;
+}
+
+@keyframes stripSlideIn {
             from { opacity: 0; transform: translateX(28px); }
             to { opacity: 1; transform: translateX(0); }
         }
@@ -1266,7 +1343,7 @@
             <div class="series-info"><div class="series-name">СЕРИЯ</div></div>
             <div class="game-info-row">
                 <span class="game-live-bar"></span>
-                <div class="game-info">ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
+                <div class="game-info"><span class="table-prefix" style="display:none;"></span>ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
             </div>
         </div>
         <img id="tournamentLogo" class="tournament-logo" alt="">
@@ -1318,6 +1395,7 @@
     const urlParams = new URLSearchParams(window.location.search);
     const tournamentId = urlParams.get('tournament');
     const gameNumber = parseInt(urlParams.get('game'), 10);
+    const currentTableNumber = Math.max(1, parseInt(urlParams.get('table'), 10) || 1);
 
     if (!tournamentId || !gameNumber) {
         document.body.innerHTML = '<div style="color:#fff;font-family:sans-serif;text-align:center;padding:60px;font-size:22px;">Не указаны параметры tournament и game в URL</div>';
@@ -1473,7 +1551,7 @@
 
     async function loadGameData() {
         try {
-            const response = await fetch(API_BASE_URL + '/games/by-number/' + tournamentId + '/' + currentGameNumber);
+            const response = await fetch(API_BASE_URL + '/games/by-number/' + tournamentId + '/' + currentGameNumber + '?table=' + currentTableNumber);
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const newData = await response.json();
             const prevGameId = gameData?.id;
@@ -1545,6 +1623,17 @@
 
         document.querySelector('.series-name').textContent = gameData.tournament_name || gameData.series_name || 'СЕРИЯ';
         document.querySelector('.game-current').textContent = gameData.game_number;
+        const tblPref = document.querySelector('.table-prefix');
+        if (tblPref) {
+            const totTbl = parseInt(gameData.tournament_total_tables, 10) || 1;
+            const tNum = parseInt(gameData.table_number, 10) || currentTableNumber || 1;
+            if (totTbl > 1) {
+                tblPref.style.display = 'inline';
+                tblPref.textContent = 'СТОЛ ' + tNum + ' · ';
+            } else {
+                tblPref.style.display = 'none';
+            }
+        }
         const totalEl = document.querySelector('.game-total');
         if (totalEl) totalEl.textContent = gameData.tournament_total_games || gameData.game_number;
 
@@ -1878,7 +1967,7 @@
             const content = document.getElementById('resultsContent');
             const wm = document.getElementById('resultsWatermark');
 
-            overlay.classList.remove('is-grand-finale');
+            overlay.classList.remove('is-grand-finale', 'is-standings-12');
 
             const winTeam = data.result?.winner_team;
             const winText = winTeam === 'red' ? 'ПОБЕДА МИРНЫХ ЖИТЕЛЕЙ' : (winTeam === 'black' ? 'ПОБЕДА МАФИИ' : 'НИЧЬЯ');
@@ -1908,7 +1997,7 @@
                 '<div class="results-table-wrapper">' +
                     '<div class="results-title-row">' +
                         '<div class="results-title">' +
-                            '<h2>ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number + '</h2>' +
+                            '<h2>' + ((parseInt(gameData.tournament_total_tables, 10) || 1) > 1 ? 'СТОЛ ' + (gameData.table_number || currentTableNumber) + ' · ' : '') + 'ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number + ((Number(data.game_multiplier) || 1) > 1 ? ' <span class="final-mult-pill">ФИНАЛ ×' + Number(data.game_multiplier) + '</span>' : '') + '</h2>' +
                             '<div class="subtitle ' + winClass + '">' + winText + '</div>' +
                         '</div>' +
                         getBrandLogoHtml() +
@@ -1963,7 +2052,9 @@
             const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/standings');
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
-            const standings = (data.standings || []).slice(0, 16);
+            const allStandingsCount = (data.standings || []).length;
+            const maxRows = allStandingsCount <= 12 ? 12 : 10;
+            const standings = (data.standings || []).slice(0, maxRows);
             if (standings.length === 0) return;
 
             const leader = standings[0];
@@ -1972,10 +2063,15 @@
             const wm = document.getElementById('resultsWatermark');
 
             const totalGames = Number(gameData?.tournament_total_games) || 0;
+            const totalTables = Number(data.total_tables || gameData?.tournament_total_tables) || 1;
             const currGame = Number(gameData?.game_number) || 0;
-            const isFinalStandings = totalGames > 0 && currGame >= totalGames;
+            const cutoffGame = Number(data.cutoff_after_game ?? gameData?.cutoff_after_game) || 0;
+            const isFinalStandings = totalTables > 1
+                ? Boolean(data.all_games_confirmed)
+                : (totalGames > 0 && currGame >= totalGames);
 
             overlay.classList.toggle('is-grand-finale', isFinalStandings);
+            overlay.classList.toggle('is-standings-12', standings.length >= 11);
 
             const root = document.documentElement;
             root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
@@ -1993,9 +2089,50 @@
                 ? 'ИТОГОВАЯ ТАБЛИЦА ТУРНИРА'
                 : 'ТУРНИРНЫЙ РЕЙТИНГ';
 
+            const topNote = allStandingsCount > standings.length ? (' · ТОП-' + standings.length + ' ИЗ ' + allStandingsCount) : '';
+            const stageSuffix = ((cutoffGame > 0 && !isFinalStandings) ? (currGame <= cutoffGame ? ' · ОТБОР В ТОП-10' : ' · ФИНАЛ ТОП-10') : '') + topNote;
+
             const subTitleHtml = isFinalStandings
                 ? '<div class="subtitle win-gold">' + (tName ? tName + ' · ' : '') + 'ФИНАЛ · ' + totalGames + ' ' + pluralizeGames(totalGames) + '</div>'
-                : '<div class="subtitle">' + (tName ? tName + ' · ' : '') + 'ПОСЛЕ ИГРЫ <span class="numero-sign">№</span>' + currGame + (totalGames ? ' ИЗ ' + totalGames : '') + '</div>';
+                : '<div class="subtitle">' + (tName ? tName + ' · ' : '') + (totalTables > 1 ? ('СЫГРАНО ИГР: ' + (data.confirmed_games_count || 0) + ' ИЗ ' + (data.total_scheduled_games || (totalGames * totalTables))) : ('ПОСЛЕ ИГРЫ <span class="numero-sign">№</span>' + currGame + (totalGames ? ' ИЗ ' + totalGames : ''))) + stageSuffix + '</div>';
+
+            const showTop10Line = standings.length > 10 && cutoffGame > 0;
+            const rowsClass = standings.length >= 13 ? 'is-compact-15' : (standings.length >= 11 ? 'is-compact-12' : '');
+
+            const rowsHtml = standings.map((s, i) => {
+                const gp = Number(s.games_played) || 0;
+                const winsNum = Number(s.wins) || 0;
+                const extraNum = Number(s.total_extra) || 0;
+                const totalNum = Number(s.total_score) || 0;
+                const avgStr = gp > 0 ? (totalNum / gp).toFixed(2) : '';
+
+                const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
+                const cutZoneCls = (showTop10Line && i >= 10) || s.is_eliminated_after_cutoff ? 'is-cut-zone' : '';
+                const notStartedCls = gp === 0 ? 'is-not-started' : '';
+
+                const dividerBefore = (showTop10Line && i === 10)
+                    ? '<div class="bcast-cutoff-divider"><span>ТОП-10 · ЗОНА ФИНАЛА</span></div>'
+                    : '';
+
+                return dividerBefore +
+                    '<div class="bcast-row bcast-grid-standings ' + topCls + ' ' + cutZoneCls + ' ' + notStartedCls + '" style="animation-delay:' + (70 + i * 30) + 'ms">' +
+                        '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
+                        '<div class="bcast-avatar-wrap">' +
+                            (s.photo_url
+                                ? '<img src="' + escapeHtml(s.photo_url) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                                : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
+                        '</div>' +
+                        '<div class="bcast-tier-bar"></div>' +
+                        '<div class="bcast-nick-cell"><span class="bcast-nick">' + escapeHtml(s.nickname) + '</span>' + (s.is_eliminated_after_cutoff ? '<span class="cutoff-out-pill">ОТБОР</span>' : '') + '</div>' +
+                        '<div class="bcast-val">' + (gp > 0 ? gp : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val">' + (gp > 0 && winsNum > 0 ? winsNum : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + (gp > 0 ? formatScoreCell(extraNum) : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val is-avg">' + (gp > 0 ? avgStr : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        (gp > 0
+                            ? '<div class="bcast-total" data-count-to="' + totalNum + '">' + formatScoreTotal(totalNum) + '</div>'
+                            : '<div class="bcast-total" style="color:rgba(255,255,255,0.32);">0</div>') +
+                    '</div>';
+            }).join('');
 
             content.innerHTML =
                 '<div class="results-hero">' +
@@ -2017,40 +2154,18 @@
                         getBrandLogoHtml() +
                     '</div>' +
                     '<div class="bcast-head bcast-grid-standings">' +
-                        '<div>МЕСТО</div><div></div><div class="al-left">ИГРОК</div>' +
-                        '<div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div class="al-right">БАЛЛЫ</div>' +
+                        '<div>МЕСТО</div><div></div><div></div><div class="al-left">ИГРОК</div>' +
+                        '<div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div>СРЕД.</div><div class="al-right">БАЛЛЫ</div>' +
                     '</div>' +
-                    '<div class="bcast-rows ' + (standings.length >= 13 ? 'is-compact-15' : (standings.length >= 11 ? 'is-compact-12' : '')) + '">' +
-                        standings.map((s, i) => {
-                            const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
-                            const extraNum = Number(s.total_extra) || 0;
-                            return '<div class="bcast-row bcast-grid-standings ' + topCls + '" style="animation-delay:' + (70 + i * 32) + 'ms">' +
-                                '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
-                                '<div class="bcast-avatar-wrap">' +
-                                    (s.photo_url
-                                        ? '<img src="' + escapeHtml(s.photo_url) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
-                                        : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
-                                '</div>' +
-                                '<div class="bcast-nick-cell"><span class="bcast-nick">' + escapeHtml(s.nickname) + '</span></div>' +
-                                '<div class="bcast-val">' + (s.games_played || 0) + '</div>' +
-                                '<div class="bcast-val">' + s.wins + '</div>' +
-                                '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + formatScoreCell(extraNum) + '</div>' +
-                                '<div class="bcast-total" data-count-to="' + (Number(s.total_score) || 0) + '">' + formatScoreTotal(s.total_score) + '</div>' +
-                            '</div>';
-                        }).join('') +
+                    '<div class="bcast-rows ' + rowsClass + '">' +
+                        rowsHtml +
                     '</div>' +
                 '</div>';
 
-            const container = document.querySelector('.overlay-container');
-            container.classList.add('hidden');
-            container.classList.remove('visible');
-
-            overlay.classList.add('active', 'fade-in');
-            overlay.classList.remove('fade-out');
-            animateScoreCounters();
-            setTimeout(() => overlay.classList.remove('fade-in'), 650);
+            overlay.classList.add('active');
+            animateAllNumbers(overlay);
         } catch (error) {
-            console.error('Error showing tournament standings:', error);
+            console.error('Standings render error:', error);
         }
     }
 

@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
+const gamesRouter = require('./games');
+const { generateMultiTableStageSeating, buildFairnessReport } = require('../utils/seatingGenerator');
 const {
   requireAuth,
   requireActiveSubscription,
@@ -9,22 +11,22 @@ const {
   requireSuperadmin
 } = require('../middleware/auth');
 
-// Получить список турниров (только свои, суперадмин видит все)
-router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
+// Получить турниры (суперадмин — все, пользователь — свои + выданные)
+router.get('/', requireAuth, async (req, res) => {
   try {
     let result;
     if (req.user.role === 'superadmin') {
       result = await pool.query(
         `SELECT t.*, u.username AS owner_username
          FROM tournaments t
-         LEFT JOIN users u ON t.owner_id = u.id
+         LEFT JOIN users u ON u.id = t.owner_id
          ORDER BY t.created_at DESC`
       );
     } else {
       result = await pool.query(
         `SELECT DISTINCT t.*
          FROM tournaments t
-         LEFT JOIN tournament_access ta ON ta.tournament_id = t.id AND ta.user_id = $1
+         LEFT JOIN tournament_access ta ON ta.tournament_id = t.id
          WHERE t.owner_id = $1 OR ta.user_id = $1
          ORDER BY t.created_at DESC`,
         [req.user.id]
@@ -37,8 +39,8 @@ router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
   }
 });
 
-// Получить один турнир (с флагом наличия выставленных результатов)
-router.get('/:id', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+// Получить турнир по ID (вместе с флагом наличия результатов и статистикой отбора)
+router.get('/:id', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT t.*,
@@ -47,7 +49,14 @@ router.get('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
                 FROM games g
                 INNER JOIN game_results gr ON gr.game_id = g.id
                 WHERE g.tournament_id = t.id
-              ) AS has_results
+              ) AS has_results,
+              (
+                SELECT COUNT(*)::int
+                FROM games g2
+                INNER JOIN game_results gr2 ON gr2.game_id = g2.id AND gr2.confirmed = TRUE
+                WHERE g2.tournament_id = t.id
+                  AND (t.cutoff_after_game <= 0 OR g2.game_number <= t.cutoff_after_game)
+              ) AS confirmed_qual_games
        FROM tournaments t
        WHERE t.id = $1`,
       [req.params.id]
@@ -68,37 +77,30 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const { name, total_games, total_tables, scoring_system } = req.body;
     const system = scoring_system === 'msl' ? 'msl' : 'bmf';
-    if (!name || !total_games) {
+    const totalGamesNum = parseInt(total_games, 10);
+    if (!name || !totalGamesNum || totalGamesNum < 1) {
       return res.status(400).json({ error: 'name and total_games are required' });
     }
 
     await client.query('BEGIN');
     const tournamentId = uuidv4();
-    const tablesCount = total_tables || 1;
+    const tablesCount = parseInt(total_tables, 10) || 1;
 
     const tournamentResult = await client.query(
       `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [tournamentId, name, total_games, tablesCount, req.user.id, system]
+      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system]
     );
 
-    const gamesValues = [];
-    const gamesParams = [];
-    let paramIndex = 1;
-
-    for (let gameNumber = 1; gameNumber <= total_games; gameNumber++) {
-      gamesValues.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2}, 1, NULL)`);
-      gamesParams.push(uuidv4(), tournamentId, gameNumber);
-      paramIndex += 3;
-    }
-
-    if (gamesValues.length > 0) {
-      await client.query(
-        `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
-         VALUES ${gamesValues.join(',')}`,
-        gamesParams
-      );
+    for (let tNum = 1; tNum <= tablesCount; tNum++) {
+      for (let gameNumber = 1; gameNumber <= totalGamesNum; gameNumber++) {
+        await client.query(
+          `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
+           VALUES ($1, $2, $3, $4, NULL)`,
+          [uuidv4(), tournamentId, gameNumber, tNum]
+        );
+      }
     }
 
     await client.query('COMMIT');
@@ -112,7 +114,7 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   }
 });
 
-// Обновить турнир и/или настройки кастомизации оверлея
+// Обновить турнир, этап отсева/финала и/или настройки кастомизации оверлея
 router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   const client = await pool.connect();
   try {
@@ -143,6 +145,9 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       total_tables,
       status,
       scoring_system,
+      cutoff_after_game,
+      final_multiplier,
+      reset_scores_on_cutoff,
       overlay_theme,
       overlay_settings
     } = req.body;
@@ -163,12 +168,27 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       const parsedGames = parseInt(total_games, 10);
       if (!Number.isFinite(parsedGames) || parsedGames < 1 || parsedGames > 200) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Количество игр должно быть от 1 до 200' });
+        return res.status(400).json({ error: 'Количество игр (туров) должно быть от 1 до 200' });
       }
       nextTotalGames = parsedGames;
+    }
 
+    let nextTotalTables = null;
+    if (total_tables !== undefined && total_tables !== null) {
+      const parsedTables = parseInt(total_tables, 10);
+      if (!Number.isFinite(parsedTables) || parsedTables < 1 || parsedTables > 30) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Количество столов должно быть от 1 до 30' });
+      }
+      nextTotalTables = parsedTables;
+    }
+
+    const targetGames = nextTotalGames ?? current.total_games;
+    const targetTables = nextTotalTables ?? (current.total_tables || 1);
+
+    if (nextTotalGames !== null || nextTotalTables !== null) {
       const existingGamesRes = await client.query(
-        `SELECT g.id, g.game_number,
+        `SELECT g.id, g.game_number, COALESCE(g.table_number, 1)::int AS table_number,
                 COUNT(DISTINCT gs.id)::int AS seating_cnt,
                 COUNT(DISTINCT gr.game_id)::int AS result_cnt,
                 COUNT(DISTINCT rnd.id)::int AS rounds_cnt
@@ -177,41 +197,78 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
          LEFT JOIN game_results gr ON gr.game_id = g.id
          LEFT JOIN game_rounds rnd ON rnd.game_id = g.id
          WHERE g.tournament_id = $1
-         GROUP BY g.id, g.game_number
-         ORDER BY g.game_number ASC`,
+         GROUP BY g.id, g.game_number, g.table_number`,
         [req.params.id]
       );
-      const maxExisting = existingGamesRes.rows.reduce((m, r) => Math.max(m, r.game_number), 0);
 
-      if (parsedGames > maxExisting) {
-        for (let gn = maxExisting + 1; gn <= parsedGames; gn++) {
-          await client.query(
-            `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
-             VALUES ($1, $2, $3, 1, NULL)`,
-            [uuidv4(), req.params.id, gn]
-          );
-        }
-      } else if (parsedGames < maxExisting) {
-        const tail = existingGamesRes.rows.filter(r => r.game_number > parsedGames);
-        const nonEmpty = tail.find(r => r.seating_cnt > 0 || r.result_cnt > 0 || r.rounds_cnt > 0);
-        if (nonEmpty) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({
-            error: `Нельзя уменьшить до ${parsedGames}: в игре №${nonEmpty.game_number} уже есть рассадка или результаты`
-          });
-        }
+      // Проверяем удаляемые игры/столы за пределами targetGames или targetTables
+      const toRemove = existingGamesRes.rows.filter(
+        r => r.game_number > targetGames || r.table_number > targetTables
+      );
+      const nonEmpty = toRemove.find(r => r.seating_cnt > 0 || r.result_cnt > 0 || r.rounds_cnt > 0);
+      if (nonEmpty) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: `Нельзя уменьшить сетку: в игре №${nonEmpty.game_number} (Стол ${nonEmpty.table_number}) уже есть рассадка или результаты`
+        });
+      }
+      if (toRemove.length > 0) {
         await client.query(
-          `DELETE FROM games WHERE tournament_id = $1 AND game_number > $2`,
-          [req.params.id, parsedGames]
+          'DELETE FROM games WHERE tournament_id = $1 AND (game_number > $2 OR COALESCE(table_number, 1) > $3)',
+          [req.params.id, targetGames, targetTables]
+        );
+      }
+
+      // Досоздаём недостающие пары (table_number, game_number)
+      const existingKeys = new Set(existingGamesRes.rows.map(r => r.table_number + '|' + r.game_number));
+      for (let tNum = 1; tNum <= targetTables; tNum++) {
+        for (let gNum = 1; gNum <= targetGames; gNum++) {
+          if (!existingKeys.has(tNum + '|' + gNum)) {
+            await client.query(
+              `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
+               VALUES ($1, $2, $3, $4, NULL)`,
+              [uuidv4(), req.params.id, gNum, tNum]
+            );
+          }
+        }
+      }
+    }
+
+    const effectiveTotalGames = nextTotalGames ?? current.total_games;
+
+    let nextCutoff = null;
+    if (cutoff_after_game !== undefined && cutoff_after_game !== null) {
+      const pc = parseInt(cutoff_after_game, 10);
+      if (!Number.isFinite(pc) || pc < 0 || pc >= effectiveTotalGames) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'Отсев должен быть от 0 (выкл) до ' + Math.max(0, effectiveTotalGames - 1)
+        });
+      }
+      nextCutoff = pc;
+      if (pc === 0) {
+        await client.query(
+          'UPDATE tournament_players SET is_eliminated_after_cutoff = FALSE WHERE tournament_id = $1',
+          [req.params.id]
         );
       }
     }
 
-    let nextTotalTables = null;
-    if (total_tables !== undefined && total_tables !== null) {
-      const pt = parseInt(total_tables, 10);
-      if (Number.isFinite(pt) && pt >= 1 && pt <= 50) nextTotalTables = pt;
+    let nextMultiplier = null;
+    if (final_multiplier !== undefined && final_multiplier !== null) {
+      const pm = Number(final_multiplier);
+      if (!Number.isFinite(pm) || pm < 1 || pm > 10) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Коэффициент финала должен быть от 1.0 до 10.0' });
+      }
+      nextMultiplier = Math.round(pm * 100) / 100;
     }
+
+    let nextResetScores = null;
+    if (reset_scores_on_cutoff !== undefined && reset_scores_on_cutoff !== null) {
+      nextResetScores = Boolean(reset_scores_on_cutoff);
+    }
+
 
     const nextName = (typeof name === 'string' && name.trim()) ? name.trim() : null;
     const allowedThemes = ['obsidian', 'glass', 'cyber', 'clean'];
@@ -255,8 +312,11 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
            status = COALESCE($4, status),
            scoring_system = COALESCE($5, scoring_system),
            overlay_theme = COALESCE($6, overlay_theme),
-           overlay_settings = COALESCE($7::jsonb, overlay_settings)
-       WHERE id = $8
+           overlay_settings = COALESCE($7::jsonb, overlay_settings),
+           cutoff_after_game = COALESCE($8, cutoff_after_game),
+           final_multiplier = COALESCE($9, final_multiplier),
+           reset_scores_on_cutoff = COALESCE($10, reset_scores_on_cutoff)
+       WHERE id = $11
        RETURNING *`,
       [
         nextName,
@@ -266,9 +326,16 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
         nextScoring,
         validTheme,
         cleanSettings ? JSON.stringify(cleanSettings) : null,
+        nextCutoff,
+        nextMultiplier,
+        nextResetScores,
         req.params.id
       ]
     );
+
+    if ((nextTotalGames !== null || nextCutoff !== null || nextMultiplier !== null) && gamesRouter.recalcTournamentCiAndLh) {
+      await gamesRouter.recalcTournamentCiAndLh(client, req.params.id);
+    }
 
     await client.query('COMMIT');
     const updatedRow = { ...updRes.rows[0], has_results: current.has_results };
@@ -300,7 +367,7 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
 router.delete('/:id', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   try {
     const result = await pool.query(
-      `DELETE FROM tournaments WHERE id = $1 RETURNING *`,
+      'DELETE FROM tournaments WHERE id = $1 RETURNING *',
       [req.params.id]
     );
     if (result.rows.length === 0) {
@@ -313,15 +380,15 @@ router.delete('/:id', requireAuth, requireActiveSubscription, requireTournamentO
   }
 });
 
-// Игроки турнира
-router.get('/:id/players', requireAuth, requireTournamentOwner, async (req, res) => {
+// Получить участников турнира (включая статус отсева is_eliminated_after_cutoff)
+router.get('/:id/players', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*
-       FROM tournament_players tp
-       INNER JOIN players p ON tp.player_id = p.id
+      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+       FROM players p
+       INNER JOIN tournament_players tp ON p.id = tp.player_id
        WHERE tp.tournament_id = $1
-       ORDER BY p.nickname ASC`,
+       ORDER BY tp.is_eliminated_after_cutoff ASC, p.nickname ASC`,
       [req.params.id]
     );
     res.json(result.rows);
@@ -331,39 +398,34 @@ router.get('/:id/players', requireAuth, requireTournamentOwner, async (req, res)
   }
 });
 
-// Добавить игроков в турнир
+// Добавить игроков в турнир (простой цикл с параметрами $1, $2, $3 — без динамического склеивания)
 router.post('/:id/players', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   try {
     const tournamentId = req.params.id;
-    const { player_ids } = req.body;
+    const rawIds = Array.isArray(req.body?.player_ids)
+      ? req.body.player_ids
+      : (req.body?.player_id ? [req.body.player_id] : []);
+    const playerIds = rawIds.filter(Boolean);
 
-    if (!Array.isArray(player_ids) || player_ids.length === 0) {
+    if (playerIds.length === 0) {
       return res.status(400).json({ error: 'player_ids must be a non-empty array' });
     }
 
-    const values = [];
-    const params = [];
-    let idx = 1;
-
-    for (const playerId of player_ids) {
-      values.push(`($${idx}, $${idx + 1}, $${idx + 2})`);
-      params.push(uuidv4(), tournamentId, playerId);
-      idx += 3;
+    for (const pid of playerIds) {
+      await pool.query(
+        `INSERT INTO tournament_players (id, tournament_id, player_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (tournament_id, player_id) DO NOTHING`,
+        [uuidv4(), tournamentId, pid]
+      );
     }
 
-    await pool.query(
-      `INSERT INTO tournament_players (id, tournament_id, player_id)
-       VALUES ${values.join(',')}
-       ON CONFLICT (tournament_id, player_id) DO NOTHING`,
-      params
-    );
-
     const updated = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*
+      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM tournament_players tp
        INNER JOIN players p ON tp.player_id = p.id
        WHERE tp.tournament_id = $1
-       ORDER BY p.nickname ASC`,
+       ORDER BY tp.is_eliminated_after_cutoff ASC, p.nickname ASC`,
       [tournamentId]
     );
 
@@ -374,23 +436,125 @@ router.post('/:id/players', requireAuth, requireActiveSubscription, requireTourn
   }
 });
 
+// Переключить статус отсева конкретного игрока вручную (Финалист <-> Выбыл после отбора)
+router.put('/:id/players/:playerId/cutoff', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const isCut = Boolean(req.body?.is_eliminated_after_cutoff);
+    const upd = await client.query(
+      `UPDATE tournament_players
+       SET is_eliminated_after_cutoff = $1
+       WHERE tournament_id = $2 AND player_id = $3
+       RETURNING *`,
+      [isCut, req.params.id, req.params.playerId]
+    );
+    if (upd.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Участник турнира не найден' });
+    }
+    if (gamesRouter.recalcTournamentCiAndLh) {
+      await gamesRouter.recalcTournamentCiAndLh(client, req.params.id);
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, is_eliminated_after_cutoff: isCut });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error toggling player cutoff:', error);
+    res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Автоматически определить Топ-10 финалистов по итогам игр отбора (1..cutoff_after_game) и отсеять остальных
+router.post('/:id/apply-cutoff', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const tRes = await client.query('SELECT * FROM tournaments WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (tRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Турнир не найден' });
+    }
+    const cutoff = parseInt(tRes.rows[0].cutoff_after_game, 10) || 0;
+    if (cutoff <= 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Сначала укажите игру отсева в настройках турнира' });
+    }
+    const keepCount = Math.max(10, parseInt(req.body?.keep_top, 10) || 10);
+
+    const rankRes = await client.query(
+      `SELECT
+         p.id AS player_id,
+         p.nickname,
+         COALESCE(SUM(gps.total_score), 0) AS qual_score,
+         COALESCE(SUM(gps.total_score - gps.win_score), 0) AS qual_extra,
+         COUNT(DISTINCT g.id) FILTER (WHERE gps.win_score > 0)::int AS wins,
+         COUNT(DISTINCT g.id) FILTER (WHERE gps.win_score > 0 AND gs.role IN ('don', 'sheriff'))::int AS wins_ds,
+         COUNT(DISTINCT g.id) FILTER (WHERE gr1.mafia_kill_player_id = p.id AND gr1.mafia_miss = FALSE AND gs.team = 'red')::int AS fn_deaths,
+         COUNT(DISTINCT g.id) FILTER (WHERE gps.win_score = 0 AND gres.winner_team != 'draw' AND gs.role IN ('don', 'sheriff'))::int AS losses_ds
+       FROM tournament_players tp
+       INNER JOIN players p ON p.id = tp.player_id
+       LEFT JOIN games g ON g.tournament_id = tp.tournament_id AND g.game_number <= $2
+       LEFT JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
+       LEFT JOIN game_player_scores gps ON gps.game_id = gres.game_id AND gps.player_id = p.id
+       LEFT JOIN game_seating gs ON gs.game_id = gres.game_id AND gs.player_id = p.id
+       LEFT JOIN game_rounds gr1 ON gr1.game_id = gres.game_id AND gr1.round_number = 1
+       WHERE tp.tournament_id = $1
+       GROUP BY p.id, p.nickname
+       ORDER BY qual_score DESC, qual_extra DESC, wins DESC, wins_ds DESC, fn_deaths DESC, losses_ds ASC, p.nickname ASC`,
+      [req.params.id, cutoff]
+    );
+
+    const eliminatedIds = rankRes.rows.slice(keepCount).map(r => r.player_id);
+
+    await client.query(
+      'UPDATE tournament_players SET is_eliminated_after_cutoff = FALSE WHERE tournament_id = $1',
+      [req.params.id]
+    );
+    if (eliminatedIds.length > 0) {
+      await client.query(
+        'UPDATE tournament_players SET is_eliminated_after_cutoff = TRUE WHERE tournament_id = $1 AND player_id = ANY($2::uuid[])',
+        [req.params.id, eliminatedIds]
+      );
+    }
+
+    if (gamesRouter.recalcTournamentCiAndLh) {
+      await gamesRouter.recalcTournamentCiAndLh(client, req.params.id);
+    }
+
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      finalists_count: Math.min(keepCount, rankRes.rows.length),
+      eliminated_count: eliminatedIds.length,
+      eliminated_ids: eliminatedIds
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error applying auto cutoff:', error);
+    res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
 // Удалить игрока из турнира
 router.delete('/:id/players/:playerId', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   try {
     const tournamentId = req.params.id;
-    const playerId = req.params.playerId;
-
     await pool.query(
-      `DELETE FROM tournament_players WHERE tournament_id = $1 AND player_id = $2`,
-      [tournamentId, playerId]
+      'DELETE FROM tournament_players WHERE tournament_id = $1 AND player_id = $2',
+      [tournamentId, req.params.playerId]
     );
 
     const updated = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*
+      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM tournament_players tp
        INNER JOIN players p ON tp.player_id = p.id
        WHERE tp.tournament_id = $1
-       ORDER BY p.nickname ASC`,
+       ORDER BY tp.is_eliminated_after_cutoff ASC, p.nickname ASC`,
       [tournamentId]
     );
 
@@ -401,16 +565,15 @@ router.delete('/:id/players/:playerId', requireAuth, requireActiveSubscription, 
   }
 });
 
-// Игры турнира
-router.get('/:id/games', requireAuth, requireTournamentOwner, async (req, res) => {
+// Получить все игры турнира (с подсчётом seating_count для индикатора 10/10 за столом)
+router.get('/:id/games', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT g.*, COUNT(gs.id) AS seating_count
+      `SELECT g.*,
+              (SELECT COUNT(*)::int FROM game_seating gs WHERE gs.game_id = g.id) AS seating_count
        FROM games g
-       LEFT JOIN game_seating gs ON gs.game_id = g.id
        WHERE g.tournament_id = $1
-       GROUP BY g.id
-       ORDER BY g.game_number ASC`,
+       ORDER BY COALESCE(g.table_number, 1) ASC, g.game_number ASC`,
       [req.params.id]
     );
     res.json(result.rows);
@@ -420,24 +583,59 @@ router.get('/:id/games', requireAuth, requireTournamentOwner, async (req, res) =
   }
 });
 
-// Промежуточный и финальный итог турнира (включает всех участников группы, даже отдыхавших в первых играх)
+// Промежуточный и финальный итог турнира
 router.get('/:id/standings', async (req, res) => {
   try {
     const tournamentId = req.params.id;
+    const tRes = await pool.query(
+      `SELECT total_games, COALESCE(total_tables, 1)::int AS total_tables, cutoff_after_game, final_multiplier, reset_scores_on_cutoff,
+              (SELECT COUNT(*)::int FROM games ga WHERE ga.tournament_id = $1) AS total_scheduled_games,
+              (SELECT COUNT(*)::int FROM games gc INNER JOIN game_results grc ON grc.game_id = gc.id AND grc.confirmed = TRUE WHERE gc.tournament_id = $1) AS confirmed_games_count,
+              EXISTS (
+                SELECT 1
+                FROM games g
+                INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
+                WHERE g.tournament_id = $1
+                  AND t.cutoff_after_game > 0
+                  AND g.game_number > t.cutoff_after_game
+              ) AS has_confirmed_finals,
+              EXISTS (
+                SELECT 1
+                FROM tournament_players tp
+                WHERE tp.tournament_id = $1 AND tp.is_eliminated_after_cutoff = TRUE
+              ) AS has_cut_players
+       FROM tournaments t
+       WHERE t.id = $1`,
+      [tournamentId]
+    );
+
+    const tMeta = tRes.rows[0] || {};
+    const cutoff = parseInt(tMeta.cutoff_after_game, 10) || 0;
+    const resetOnCutoff = Boolean(tMeta.reset_scores_on_cutoff);
+    const finalsActive = cutoff > 0 && (Boolean(tMeta.has_confirmed_finals) || Boolean(tMeta.has_cut_players));
+    const applyResetForFinalists = resetOnCutoff && finalsActive;
+
     const result = await pool.query(
       `WITH participant_ids AS (
-         SELECT tp.player_id FROM tournament_players tp WHERE tp.tournament_id = $1
+         SELECT tp.player_id, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut
+         FROM tournament_players tp
+         WHERE tp.tournament_id = $1
          UNION
-         SELECT DISTINCT gps2.player_id
+         SELECT DISTINCT gps2.player_id, FALSE AS is_cut
          FROM game_player_scores gps2
          INNER JOIN games g2 ON g2.id = gps2.game_id
          INNER JOIN game_results gres2 ON gres2.game_id = g2.id AND gres2.confirmed = TRUE
          WHERE g2.tournament_id = $1
+           AND NOT EXISTS (
+             SELECT 1 FROM tournament_players tp2
+             WHERE tp2.tournament_id = $1 AND tp2.player_id = gps2.player_id
+           )
        ),
        confirmed_scores AS (
          SELECT
            gps.player_id,
            gps.game_id,
+           g.game_number,
            gps.total_score,
            gps.win_score,
            gres.winner_team,
@@ -456,6 +654,7 @@ router.get('/:id/standings', async (req, res) => {
          p.id AS player_id,
          p.nickname,
          p.photo_url,
+         pids.is_cut AS is_eliminated_after_cutoff,
          COUNT(DISTINCT cs.game_id)::int AS games_played,
          COALESCE(SUM(cs.total_score), 0) AS total_score,
          COALESCE(SUM(cs.total_score - cs.win_score), 0) AS total_extra,
@@ -469,75 +668,342 @@ router.get('/:id/standings', async (req, res) => {
          COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score = 0 AND cs.winner_team != 'draw' AND cs.role IN ('don', 'sheriff'))::int AS losses_as_don_sheriff
        FROM participant_ids pids
        INNER JOIN players p ON p.id = pids.player_id
-       LEFT JOIN confirmed_scores cs ON cs.player_id = p.id
-       GROUP BY p.id, p.nickname, p.photo_url
-       ORDER BY total_score DESC,
+       LEFT JOIN confirmed_scores cs
+         ON cs.player_id = p.id
+        AND (
+          CASE
+            WHEN pids.is_cut AND $2 > 0 THEN cs.game_number <= $2
+            WHEN $3 = TRUE AND NOT pids.is_cut AND $2 > 0 THEN cs.game_number > $2
+            ELSE TRUE
+          END
+        )
+       GROUP BY p.id, p.nickname, p.photo_url, pids.is_cut
+       ORDER BY pids.is_cut ASC,
+                (COUNT(DISTINCT cs.game_id) = 0) ASC,
+                total_score DESC,
                 total_extra DESC,
                 wins DESC,
                 wins_as_don_sheriff DESC,
                 first_night_deaths DESC,
                 losses_as_don_sheriff ASC,
                 p.nickname ASC`,
-      [tournamentId]
+      [tournamentId, cutoff, applyResetForFinalists]
     );
-    res.json({ standings: result.rows });
+
+    const totalSched = parseInt(tMeta.total_scheduled_games, 10) || 0;
+    const confirmedCnt = parseInt(tMeta.confirmed_games_count, 10) || 0;
+    res.json({
+      total_tables: parseInt(tMeta.total_tables, 10) || 1,
+      total_scheduled_games: totalSched,
+      confirmed_games_count: confirmedCnt,
+      all_games_confirmed: totalSched > 0 && confirmedCnt >= totalSched,
+      cutoff_after_game: cutoff,
+      final_multiplier: Number(tMeta.final_multiplier) || 1,
+      reset_scores_on_cutoff: resetOnCutoff,
+      finals_active: finalsActive,
+      standings: result.rows
+    });
   } catch (error) {
     console.error('Error getting tournament standings:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Список пользователей с отметкой доступа к турниру (только суперадмин)
-router.get('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+
+// Статистика и расписание текущей рассадки турнира (по всем столам и слотам)
+router.get('/:id/seating-stats', requireAuth, async (req, res) => {
   try {
     const tournamentId = req.params.id;
-    const result = await pool.query(
-      `SELECT u.id, u.username, u.role,
-              (ta.user_id IS NOT NULL) AS has_access
-       FROM users u
-       LEFT JOIN tournament_access ta
-              ON ta.user_id = u.id AND ta.tournament_id = $1
-       WHERE u.role <> 'superadmin'
-       ORDER BY u.username ASC`,
+    const tRes = await pool.query('SELECT * FROM tournaments WHERE id = $1', [tournamentId]);
+    if (tRes.rows.length === 0) return res.status(404).json({ error: 'Турнир не найден' });
+    const tournament = tRes.rows[0];
+    const totalTables = Math.max(1, parseInt(tournament.total_tables, 10) || 1);
+
+    const playersRes = await pool.query(
+      `SELECT p.id, p.nickname, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+       FROM tournament_players tp
+       INNER JOIN players p ON p.id = tp.player_id
+       WHERE tp.tournament_id = $1
+       ORDER BY tp.is_eliminated_after_cutoff ASC, p.nickname ASC`,
       [tournamentId]
     );
-    res.json({ users: result.rows });
+
+    const seatingRowsRes = await pool.query(
+      `SELECT g.game_number, COALESCE(g.table_number, 1)::int AS table_number, gs.position, gs.player_id, p.nickname
+       FROM games g
+       INNER JOIN game_seating gs ON gs.game_id = g.id
+       INNER JOIN players p ON p.id = gs.player_id
+       WHERE g.tournament_id = $1
+       ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC, gs.position ASC`,
+      [tournamentId]
+    );
+
+    const report = buildFairnessReport(playersRes.rows, seatingRowsRes.rows, totalTables);
+    res.json({
+      tournament,
+      players_count: playersRes.rows.length,
+      cut_players_count: playersRes.rows.filter(p => p.is_eliminated_after_cutoff).length,
+      ...report
+    });
   } catch (error) {
-    console.error('Error getting tournament access list:', error);
+    console.error('Error getting seating stats:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Выдать доступ пользователю (только суперадмин)
-router.post('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+// Умная 3D-генерация справедливой рассадки (Туры × Столы 1..T × Слоты 1..10)
+router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  const client = await pool.connect();
   try {
     const tournamentId = req.params.id;
+    const requestedStage = req.body?.stage || 'auto';
+    const overwriteUnplayed = req.body?.overwrite_unplayed !== false;
+
+    await client.query('BEGIN');
+
+    const tRes = await client.query('SELECT * FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    if (tRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Турнир не найден' });
+    }
+    const tournament = tRes.rows[0];
+    const totalGames = parseInt(tournament.total_games, 10) || 0;
+    const totalTables = Math.max(1, parseInt(tournament.total_tables, 10) || 1);
+    const cutoff = parseInt(tournament.cutoff_after_game, 10) || 0;
+
+    // Убеждаемся, что для всех столов 1..totalTables созданы записи в games
+    const existingGridRes = await client.query(
+      'SELECT game_number, COALESCE(table_number, 1)::int AS table_number FROM games WHERE tournament_id = $1',
+      [tournamentId]
+    );
+    const existingGridSet = new Set(existingGridRes.rows.map(r => r.table_number + '|' + r.game_number));
+    for (let tNum = 1; tNum <= totalTables; tNum++) {
+      for (let gNum = 1; gNum <= totalGames; gNum++) {
+        if (!existingGridSet.has(tNum + '|' + gNum)) {
+          await client.query(
+            'INSERT INTO games (id, tournament_id, game_number, table_number, series_name) VALUES ($1, $2, $3, $4, NULL)',
+            [uuidv4(), tournamentId, gNum, tNum]
+          );
+        }
+      }
+    }
+
+    const playersRes = await client.query(
+      `SELECT p.id, p.nickname, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+       FROM tournament_players tp
+       INNER JOIN players p ON p.id = tp.player_id
+       WHERE tp.tournament_id = $1
+       ORDER BY p.nickname ASC`,
+      [tournamentId]
+    );
+    const allPlayers = playersRes.rows;
+    const cutCount = allPlayers.filter(p => p.is_eliminated_after_cutoff).length;
+    const finalists = allPlayers.filter(p => !p.is_eliminated_after_cutoff);
+
+    let stage = requestedStage;
+    if (stage === 'auto') {
+      if (cutoff > 0 && cutoff < totalGames) stage = cutCount > 0 ? 'finals' : 'qual';
+      else stage = 'all';
+    }
+
+    let minGame = 1;
+    let maxGame = totalGames;
+    let activePlayerIds = allPlayers.map(p => p.id);
+    // В финале Топ-10 после отсева играет столько столов, сколько вмещает оставшихся финалистов (напр. 1 финальный стол для Топ-10!)
+    let stageTablesLimit = totalTables;
+
+    if (stage === 'qual' && cutoff > 0) {
+      minGame = 1;
+      maxGame = cutoff;
+      activePlayerIds = allPlayers.map(p => p.id);
+    } else if (stage === 'finals' && cutoff > 0) {
+      if (finalists.length < 10) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'Для генерации финала должно остаться минимум 10 финалистов (сейчас: ' + finalists.length + ')'
+        });
+      }
+      if (allPlayers.length > 10 && cutCount === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'Сначала проведите отсев после игры №' + cutoff + ', затем генерируйте рассадку финала'
+        });
+      }
+      minGame = cutoff + 1;
+      maxGame = totalGames;
+      activePlayerIds = finalists.map(p => p.id);
+      stageTablesLimit = Math.min(totalTables, Math.max(1, Math.floor(finalists.length / 10)));
+    }
+
+    if (activePlayerIds.length < stageTablesLimit * 10) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Для ${stageTablesLimit} столов нужно минимум ${stageTablesLimit * 10} участников в турнире (сейчас добавлено: ${activePlayerIds.length})`
+      });
+    }
+
+    const gamesRes = await client.query(
+      `SELECT g.id, g.game_number, COALESCE(g.table_number, 1)::int AS table_number, g.status,
+              COUNT(DISTINCT gs.id)::int AS seating_cnt,
+              COUNT(DISTINCT rnd.id)::int AS rounds_cnt,
+              COUNT(DISTINCT gr.game_id)::int AS result_cnt
+       FROM games g
+       LEFT JOIN game_seating gs ON gs.game_id = g.id
+       LEFT JOIN game_rounds rnd ON rnd.game_id = g.id
+       LEFT JOIN game_results gr ON gr.game_id = g.id
+       WHERE g.tournament_id = $1
+       GROUP BY g.id, g.game_number, g.table_number, g.status
+       ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC`,
+      [tournamentId]
+    );
+
+    const existingSeatsRes = await client.query(
+      `SELECT g.id AS game_id, g.game_number, COALESCE(g.table_number, 1)::int AS table_number, gs.position, gs.player_id
+       FROM games g
+       INNER JOIN game_seating gs ON gs.game_id = g.id
+       WHERE g.tournament_id = $1
+       ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC, gs.position ASC`,
+      [tournamentId]
+    );
+
+    const seatsByGameId = new Map();
+    for (const r of existingSeatsRes.rows) {
+      if (!seatsByGameId.has(r.game_id)) seatsByGameId.set(r.game_id, []);
+      seatsByGameId.get(r.game_id).push({ position: Number(r.position), player_id: r.player_id });
+    }
+
+    const gameIdByRoundTable = new Map();
+    const targetRoundTables = new Map();
+    const lockedGames = [];
+
+    for (const g of gamesRes.rows) {
+      gameIdByRoundTable.set(g.game_number + '|' + g.table_number, g.id);
+      const seats = seatsByGameId.get(g.id) || [];
+      const hasFullSeating = seats.length === 10;
+      const isPlayedOrStarted = g.rounds_cnt > 0 || g.result_cnt > 0 || g.status === 'finished';
+
+      const inStage = g.game_number >= minGame && g.game_number <= maxGame && g.table_number <= stageTablesLimit;
+      if (!inStage) {
+        if (hasFullSeating) {
+          lockedGames.push({ game_number: g.game_number, table_number: g.table_number, seats });
+        }
+        continue;
+      }
+
+      if (isPlayedOrStarted || (!overwriteUnplayed && hasFullSeating)) {
+        if (hasFullSeating) {
+          lockedGames.push({ game_number: g.game_number, table_number: g.table_number, seats });
+        }
+      } else {
+        if (!targetRoundTables.has(g.game_number)) targetRoundTables.set(g.game_number, []);
+        targetRoundTables.get(g.game_number).push(g.table_number);
+      }
+    }
+
+    if (targetRoundTables.size === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: 'В выбранном этапе нет свободных несыгранных игр для генерации рассадки.'
+      });
+    }
+
+    const generated = generateMultiTableStageSeating({
+      activePlayerIds,
+      totalTables: stageTablesLimit,
+      targetRoundTables,
+      lockedGames
+    });
+
+    for (const gPlan of generated) {
+      const gId = gameIdByRoundTable.get(gPlan.game_number + '|' + gPlan.table_number);
+      if (!gId) continue;
+      await client.query('DELETE FROM game_seating WHERE game_id = $1', [gId]);
+      for (const seat of gPlan.seating) {
+        await client.query(
+          `INSERT INTO game_seating (id, game_id, position, player_id, role, team, is_eliminated, card, is_critical, fouls)
+           VALUES ($1, $2, $3, $4, 'civilian', 'red', FALSE, 'none', FALSE, 0)`,
+          [uuidv4(), gId, seat.position, seat.player_id]
+        );
+      }
+    }
+
+    if (gamesRouter.recalcTournamentCiAndLh) {
+      await gamesRouter.recalcTournamentCiAndLh(client, tournamentId);
+    }
+
+    await client.query('COMMIT');
+
+    const finalSeatsRes = await pool.query(
+      `SELECT g.game_number, COALESCE(g.table_number, 1)::int AS table_number, gs.position, gs.player_id, p.nickname
+       FROM games g
+       INNER JOIN game_seating gs ON gs.game_id = g.id
+       INNER JOIN players p ON p.id = gs.player_id
+       WHERE g.tournament_id = $1
+       ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC, gs.position ASC`,
+      [tournamentId]
+    );
+    const report = buildFairnessReport(allPlayers, finalSeatsRes.rows, totalTables);
+
+    res.json({
+      success: true,
+      stage,
+      generated_games_count: generated.length,
+      ...report
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error generating tournament seating:', error);
+    res.status(400).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// ===== УПРАВЛЕНИЕ ДОСТУПОМ К ТУРНИРУ (только superadmin) =====
+
+router.get('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.username, u.subscription_until, u.is_active, ta.granted_at
+       FROM tournament_access ta
+       INNER JOIN users u ON u.id = ta.user_id
+       WHERE ta.tournament_id = $1
+       ORDER BY ta.granted_at DESC`,
+      [req.params.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error getting tournament access:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+  try {
     const { user_id } = req.body;
     if (!user_id) {
-      return res.status(400).json({ error: 'user_id обязателен' });
+      return res.status(400).json({ error: 'Укажите user_id' });
     }
     await pool.query(
       `INSERT INTO tournament_access (id, tournament_id, user_id)
        VALUES ($1, $2, $3)
        ON CONFLICT (tournament_id, user_id) DO NOTHING`,
-      [uuidv4(), tournamentId, user_id]
+      [uuidv4(), req.params.id, user_id]
     );
-    res.json({ message: 'Доступ выдан' });
+    res.status(201).json({ success: true, message: 'Доступ выдан' });
   } catch (error) {
     console.error('Error granting tournament access:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Отозвать доступ у пользователя (только суперадмин)
 router.delete('/:id/access/:userId', requireAuth, requireSuperadmin, async (req, res) => {
   try {
-    const { id: tournamentId, userId } = req.params;
     await pool.query(
-      `DELETE FROM tournament_access WHERE tournament_id = $1 AND user_id = $2`,
-      [tournamentId, userId]
+      'DELETE FROM tournament_access WHERE tournament_id = $1 AND user_id = $2',
+      [req.params.id, req.params.userId]
     );
-    res.json({ message: 'Доступ отозван' });
+    res.json({ success: true, message: 'Доступ отозван' });
   } catch (error) {
     console.error('Error revoking tournament access:', error);
     res.status(500).json({ error: error.message });

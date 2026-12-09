@@ -32,6 +32,10 @@
                     <p id="tournamentMeta" style="color: var(--tx-2); margin-top: 4px;"></p>
                 </div>
                 <div class="page-header-actions">
+                    <button class="btn btn-primary" id="openSeatingGeneratorBtn" title="Справедливая авто-рассадка по слотам 1–10 и печать протокола">
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                        <span>Рассадка</span>
+                    </button>
                     <button class="btn btn-secondary" id="editTournamentBtn">
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         <span>Настройки</span>
@@ -47,9 +51,21 @@
                 </div>
             </div>
 
+            <div id="cutoffActionBar" style="display:none; margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(245, 166, 35, 0.08); border: 1px solid rgba(245, 166, 35, 0.25); align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                    <div id="cutoffStatusText" style="font-size: 13px; color: var(--tx-0); line-height: 1.4;"></div>
+                    <button type="button" class="btn btn-primary btn-sm" id="applyAutoCutoffBtn">Авто-отсев (оставить Топ-10)</button>
+                </div>
+                
             <!-- Список игр турнира -->
             <div class="section">
                 <h3 style="margin-bottom: 16px;">Игры турнира</h3>
+                <div id="tablesTabsBar" style="display:none; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                    <div id="tablesTabsList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="copyTableOverlayUrlBtn" style="display:none; gap:6px;">
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        <span id="copyTableOverlayUrlText">Ссылка OBS для Стола 1</span>
+                    </button>
+                </div>
                 <div id="gamesList" class="tournaments-list">
                     <!-- Заполняется через JS -->
                 </div>
@@ -101,7 +117,52 @@
       </div>
     </div>
     
-        <!-- Модальное окно редактирования турнира -->
+        
+    <!-- Модальное окно Генератора справедливой рассадки, аудита баланса слотов и печати A4 -->
+    <div id="seatingGeneratorModal" class="modal">
+      <div class="modal-content" style="max-width: 940px; max-height: calc(100vh - 36px); display: flex; flex-direction: column;">
+        <div class="modal-header">
+          <h3>Справедливая рассадка турнира</h3>
+          <button class="close-btn" id="closeSeatingGeneratorModal">&times;</button>
+        </div>
+        <div class="modal-body" style="overflow-y: auto; padding-right: 6px;">
+          <div style="padding: 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); margin-bottom: 14px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">
+              <div style="flex: 1; min-width: 240px;">
+                <label style="display:block; font-size:12px; color:var(--tx-1); margin-bottom:6px;">Этап для генерации рассадки</label>
+                <select id="seatingGenStageSelect" class="form-input" style="margin:0;"></select>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--tx-0); cursor:pointer; padding-bottom: 8px;">
+                <input type="checkbox" id="seatingGenOverwrite" checked style="width:16px; height:16px; accent-color:var(--acc);">
+                <span>Перезаписать уже рассаженные <b>несыгранные</b> игры этапа</span>
+              </label>
+              <button type="button" class="btn btn-primary" id="runSeatingGeneratorBtn" style="height: 38px;">
+                Сгенерировать рассадку
+              </button>
+            </div>
+            <div id="seatingGenHint" style="margin-top: 9px; font-size: 12px; color: var(--tx-2); line-height: 1.45;">
+              Алгоритм выравнивает количество игр каждого участника, распределяет каждого равномерно по всем слотам №1–№10 (средний слот ≈ 5.50), исключает перекос поздних/ранних номеров, балансирует кто сидит раньше/позже кого и минимизирует повторное соседство за столом. Начатые и завершённые игры никогда не затрагиваются.
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabFairnessBtn" style="border-color:var(--acc); color:var(--tx-0);">Баланс по слотам 1–10</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabScheduleBtn">Расписание по играм</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="printSeatingSheetBtn" style="display:none; gap:6px; border-color: rgba(255,255,255,0.2); color: var(--tx-0);">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Лист для печати (A4 / PDF)</span>
+            </button>
+          </div>
+
+          <div id="seatingFairnessContainer" style="overflow-x: auto;"></div>
+          <div id="seatingScheduleContainer" style="display:none; overflow-x: auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модальное окно редактирования турнира -->
     <div id="editTournamentModal" class="modal">
       <div class="modal-content" style="max-width: 480px;">
         <div class="modal-header">
@@ -131,8 +192,29 @@
               </div>
               <div class="form-group">
                 <label>Количество столов</label>
-                <input type="number" id="editTotalTables" class="form-input" min="1" max="50" required>
+                <input type="number" id="editTotalTables" class="form-input" min="1" max="30" required>
               </div>
+            </div>
+            <div style="margin-top: 10px; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line);">
+              <div style="font-size: 12px; font-weight: 600; color: var(--acc); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+                Финальный этап и отсев (опционально)
+              </div>
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="form-group" style="margin-bottom: 8px;">
+                  <label style="font-size:12.5px;">Отсев в Топ-10 после игры №</label>
+                  <input type="number" id="editCutoffAfterGame" class="form-input" min="0" max="199" value="0" placeholder="0 — без отсева">
+                  <small style="color:var(--tx-2); font-size:11px;">0 — все играют без отсева</small>
+                </div>
+                <div class="form-group" style="margin-bottom: 8px;">
+                  <label style="font-size:12.5px;">Коэффициент финала (×)</label>
+                  <input type="number" id="editFinalMultiplier" class="form-input" min="1" max="10" step="0.05" value="1">
+                  <small style="color:var(--tx-2); font-size:11px;">Напр. 1.0, 1.2, 1.5</small>
+                </div>
+              </div>
+              <label style="display:flex; align-items:center; gap:9px; font-size:13px; color:var(--tx-0); cursor:pointer; margin-top:4px;">
+                <input type="checkbox" id="editResetScoresOnCutoff" style="width:16px; height:16px; accent-color:var(--acc);">
+                <span>Обнулять баллы финалистов перед финалом (иначе — суммируются)</span>
+              </label>
             </div>
             <div class="form-actions" style="margin-top:16px;">
               <button type="button" class="btn btn-secondary" id="cancelEditTournamentBtn">Отмена</button>

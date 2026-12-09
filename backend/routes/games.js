@@ -67,24 +67,39 @@ async function calcCardPenaltyForPlayer(dbClient, tournamentId, gameNumber, seat
 // КАСКАДНЫЙ ПЕРЕСЧЁТ ШТРАФОВ ПО ТУРНИРУ
 // ============================================================
 
+// Коэффициент игры: если включён отсев после игры N и номер игры > N -> final_multiplier
+function getEffectiveGameMultiplier(gameNumber, cutoffAfterGame, finalMultiplier) {
+  const cutoff = parseInt(cutoffAfterGame, 10) || 0;
+  const mult = Number(finalMultiplier) || 1;
+  if (cutoff > 0 && Number(gameNumber) > cutoff && mult > 0) {
+    return mult;
+  }
+  return 1;
+}
+
 // Пересчитывает card_penalty и total_score во ВСЕХ подтверждённых играх
 // турнира для указанного игрока. Вызывается при изменении карточки,
 // удаления или критичности в любой игре.
 async function recalcTournamentPenaltiesForPlayer(dbClient, tournamentId, playerId) {
-  const scoringSystem = await getTournamentScoringSystem(dbClient, tournamentId);
-  // Берём все подтверждённые игры турнира, где этот игрок есть в scores
+  const tMetaRes = await dbClient.query(
+    'SELECT scoring_system, cutoff_after_game, final_multiplier FROM tournaments WHERE id = $1',
+    [tournamentId]
+  );
+  const scoringSystem = tMetaRes.rows[0]?.scoring_system === 'msl' ? 'msl' : 'bmf';
+  const cutoffAfterGame = parseInt(tMetaRes.rows[0]?.cutoff_after_game, 10) || 0;
+  const finalMultiplier = Number(tMetaRes.rows[0]?.final_multiplier) || 1;
+
   const gamesRes = await dbClient.query(
     `SELECT g.id AS game_id, g.game_number
      FROM games g
      INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
      INNER JOIN game_player_scores gps ON gps.game_id = g.id AND gps.player_id = $2
      WHERE g.tournament_id = $1
-     ORDER BY g.game_number ASC`,
+     ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC`,
     [tournamentId, playerId]
   );
 
   for (const gameRow of gamesRes.rows) {
-    // Данные посадки игрока в этой игре
     const seatRes = await dbClient.query(
       `SELECT player_id, card, is_eliminated, elimination_reason, is_critical
        FROM game_seating
@@ -97,14 +112,14 @@ async function recalcTournamentPenaltiesForPlayer(dbClient, tournamentId, player
     const newCardPenalty = await calcCardPenaltyForPlayer(
       dbClient, tournamentId, gameRow.game_number, seat, scoringSystem
     );
+    const mult = getEffectiveGameMultiplier(gameRow.game_number, cutoffAfterGame, finalMultiplier);
 
-    // Обновляем card_penalty и пересчитываем total_score
     await dbClient.query(
       `UPDATE game_player_scores
        SET card_penalty = $1,
-           total_score = win_score + judge_bonus + penalty_score + $1 + lh_score + ci_score
+           total_score = ROUND(((win_score + judge_bonus + penalty_score + $1 + lh_score + ci_score) * $4)::numeric, 2)
        WHERE game_id = $2 AND player_id = $3`,
-      [newCardPenalty, gameRow.game_id, playerId]
+      [newCardPenalty, gameRow.game_id, playerId, mult]
     );
   }
 }
@@ -140,35 +155,80 @@ function parseVotedOutPlayers(raw) {
   return [];
 }
 
-// Хелпер: определить дистанцию игр конкретного игрока в турнире для расчёта B (п. 8 BMF)
-async function getPlayerDistanceGames(dbClient, tournamentId, playerId, totalGames, totalPlayersCount) {
-  // Сколько игр уже рассажено с участием этого игрока в турнире
+// Хелпер: определить сквозную дистанцию игр конкретного игрока (с поддержкой отбора 12+ игроков и отсева в финал 10)
+async function getPlayerDistanceGames(dbClient, tournamentId, playerId, totalGames, totalPlayersCount, cutoffAfterGame = 0) {
+  const tTablesRes = await dbClient.query('SELECT COALESCE(total_tables, 1)::int AS total_tables FROM tournaments WHERE id = $1', [tournamentId]);
+  const totalTablesCount = Math.max(1, tTablesRes.rows[0]?.total_tables || 1);
+  const totalTableGames = totalGames * totalTablesCount;
+
   const seatedRes = await dbClient.query(
     `SELECT
-       COUNT(*) FILTER (WHERE gs.player_id = $2) AS player_seated_games,
-       COUNT(DISTINCT g.id) AS games_with_seating
+       COUNT(*) FILTER (WHERE gs.player_id = $2)::int AS player_seated_games,
+       COUNT(*) FILTER (WHERE gs.player_id = $2 AND ($3 <= 0 OR g.game_number <= $3))::int AS player_qual_seated,
+       COUNT(DISTINCT g.id)::int AS games_with_seating,
+       COUNT(DISTINCT g.id) FILTER (WHERE $3 > 0 AND g.game_number <= $3)::int AS qual_games_with_seating
      FROM games g
      INNER JOIN game_seating gs ON gs.game_id = g.id
      WHERE g.tournament_id = $1`,
-    [tournamentId, playerId]
+    [tournamentId, playerId, cutoffAfterGame]
   );
 
-  const playerSeatedGames = parseInt(seatedRes.rows[0]?.player_seated_games, 10) || 0;
-  const gamesWithSeating = parseInt(seatedRes.rows[0]?.games_with_seating, 10) || 0;
+  const playerSeatedGames = seatedRes.rows[0]?.player_seated_games || 0;
+  const playerQualSeated = seatedRes.rows[0]?.player_qual_seated || 0;
+  const gamesWithSeating = seatedRes.rows[0]?.games_with_seating || 0;
+  const qualGamesWithSeating = seatedRes.rows[0]?.qual_games_with_seating || 0;
 
-  // Если рассадка уже сформирована на весь турнир (>= totalGames), берём точное число игр игрока
-  if (totalGames > 0 && gamesWithSeating >= totalGames && playerSeatedGames > 0) {
+  // Если рассадка уже сформирована на ВЕСЬ турнир (все 20 игр) — известна точная фактическая дистанция
+  if (totalTableGames > 0 && gamesWithSeating >= totalTableGames && playerSeatedGames > 0) {
     return playerSeatedGames;
   }
 
-  // Если участников в турнире больше 10 (ротация за 1 столом), оцениваем дистанцию игрока пропорционально,
-  // но не меньше уже фактически рассаженных у него игр
+  // Сценарий турнира с отсевом (например, 20 игр, 12 игроков, отсев после 12-й игры до Топ-10)
+  if (cutoffAfterGame > 0 && cutoffAfterGame < totalGames && totalPlayersCount > 10) {
+    const tpRes = await dbClient.query(
+      `SELECT
+         BOOL_OR(is_eliminated_after_cutoff) FILTER (WHERE player_id = $2) AS is_player_cut,
+         COUNT(*) FILTER (WHERE is_eliminated_after_cutoff = TRUE)::int AS cut_count
+       FROM tournament_players
+       WHERE tournament_id = $1`,
+      [tournamentId, playerId]
+    );
+    const isPlayerCut = Boolean(tpRes.rows[0]?.is_player_cut);
+    const cutCount = tpRes.rows[0]?.cut_count || 0;
+
+    // Ожидаемая дистанция игрока за отборочный этап (при 12 играх и 12 игроках = round(12*10/12) = 10 игр)
+    const qualDistance = (qualGamesWithSeating >= cutoffAfterGame && playerQualSeated > 0)
+      ? playerQualSeated
+      : Math.max(playerQualSeated, Math.min(cutoffAfterGame, Math.round((cutoffAfterGame * totalTablesCount * 10) / totalPlayersCount)));
+
+    // Если игрок отсеян после отбора — его турнирная дистанция навсегда равна его играм в отборе (напр. 10)
+    if (isPlayerCut) {
+      return Math.max(playerSeatedGames, qualDistance);
+    }
+
+    // Если отсев уже проведён (cutCount > 0) или игрок уже посажен в финальную игру (> cutoffAfterGame),
+    // значит этот игрок — финалист: его сквозная дистанция = игры отбора + оставшиеся игры финала
+    const playedInFinals = playerSeatedGames > playerQualSeated;
+    if (cutCount > 0 || playedInFinals) {
+      const remainingFinalists = Math.max(10, totalPlayersCount - cutCount);
+      const finalsGamesCount = totalGames - cutoffAfterGame;
+      const expectedFinalsForPlayer = remainingFinalists > 10
+        ? Math.round((finalsGamesCount * 10) / remainingFinalists)
+        : finalsGamesCount;
+      return Math.max(playerSeatedGames, qualDistance + expectedFinalsForPlayer);
+    }
+
+    // Пока идёт сам отборочный этап и отсев ещё не зафиксирован — все 12 участников в равных условиях по дистанции отбора (10 игр)
+    return Math.max(playerSeatedGames, qualDistance);
+  }
+
+  // Обычная ротация > 10 игроков без отсева
   if (totalPlayersCount > 10 && totalGames > 0) {
-    const estimated = Math.round((totalGames * 10) / totalPlayersCount);
+    const estimated = Math.min(totalGames, Math.round((totalGames * totalTablesCount * 10) / totalPlayersCount));
     return Math.max(playerSeatedGames, estimated);
   }
 
-  // Стандартный турнир на 10 игроков: дистанция равна total_games турнира
+  // Стандартный турнир на 10 игроков
   return Math.max(playerSeatedGames, totalGames);
 }
 
@@ -180,6 +240,8 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
     `SELECT
        t.total_games,
        t.scoring_system,
+       t.cutoff_after_game,
+       t.final_multiplier,
        (SELECT COUNT(*) FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players_count
      FROM tournaments t
      WHERE t.id = $1`,
@@ -189,13 +251,15 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
 
   const totalGames = parseInt(tournamentRes.rows[0].total_games, 10) || 0;
   const isMsl = tournamentRes.rows[0].scoring_system === 'msl';
+  const cutoffAfterGame = parseInt(tournamentRes.rows[0].cutoff_after_game, 10) || 0;
+  const finalMultiplier = Number(tournamentRes.rows[0].final_multiplier) || 1;
   const winPoints = isMsl ? 2.5 : 1.0;
   const mslKillOrder = new Map();
   const totalPlayersCount = parseInt(tournamentRes.rows[0].players_count, 10) || 0;
 
-  // Все подтверждённые игры турнира
+  // Все подтверждённые игры турнира в хронологическом порядке (сквозной подсчёт 1..20)
   const confirmedGamesRes = await dbClient.query(
-    `SELECT g.id AS game_id, gr.winner_team
+    `SELECT g.id AS game_id, g.game_number, gr.winner_team
      FROM games g
      INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
      WHERE g.tournament_id = $1
@@ -257,11 +321,11 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
   }
 
   // 2. Вычисляем личную дистанцию игрока (важно при ротации 12+ игроков) и базовый Ci для BMF
-  const ciBaseByPlayer = new Map();
+    const ciBaseByPlayer = new Map();
   const distanceByPlayer = new Map();
   for (const [playerId, i] of firstKillCounts.entries()) {
     const playerDistance = await getPlayerDistanceGames(
-      dbClient, tournamentId, playerId, totalGames, totalPlayersCount
+      dbClient, tournamentId, playerId, totalGames, totalPlayersCount, cutoffAfterGame
     );
     distanceByPlayer.set(playerId, playerDistance);
     const B = Math.max(4, Math.round(playerDistance * 0.4));
@@ -323,23 +387,25 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
         }
         ciScore = isMsl ? calcMslCi(distanceByPlayer.get(playerId) || totalGames, curMslKill) : (Math.round((ciBaseByPlayer.get(playerId) || 0) * ciMultiplier * 100) / 100);
       }
+      const gameMult = getEffectiveGameMultiplier(gRow.game_number, cutoffAfterGame, finalMultiplier);
       if (isMsl) {
         const maxB = Math.max(0, 7.5 - winScore);
-        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, judge_bonus = LEAST(judge_bonus, $6), lh_score = $2, ci_score = $3, total_score = ROUND(($1 + LEAST(judge_bonus, $6) + penalty_score + card_penalty + $2 + $3)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, maxB]);
+        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, judge_bonus = LEAST(judge_bonus, $6), lh_score = $2, ci_score = $3, total_score = ROUND((($1 + LEAST(judge_bonus, $6) + penalty_score + card_penalty + $2 + $3) * $7)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, maxB, gameMult]);
       } else {
-        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, lh_score = $2, ci_score = $3, total_score = ROUND(($1 + judge_bonus + penalty_score + card_penalty + $2 + $3)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId]);
+        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, lh_score = $2, ci_score = $3, total_score = ROUND((($1 + judge_bonus + penalty_score + card_penalty + $2 + $3) * $6)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, gameMult]);
       }
     }
   }
 }
 
-// Получить игру по номеру внутри турнира
+// Получить игру по номеру тура и номеру стола внутри турнира (?table=1..30)
 router.get('/by-number/:tournamentId/:gameNumber', async (req, res) => {
   try {
     const { tournamentId, gameNumber } = req.params;
+    const tableNumber = Math.max(1, parseInt(req.query.table, 10) || 1);
     const result = await pool.query(
-      'SELECT id FROM games WHERE tournament_id = $1 AND game_number = $2',
-      [tournamentId, gameNumber]
+      'SELECT id FROM games WHERE tournament_id = $1 AND game_number = $2 AND COALESCE(table_number, 1) = $3 ORDER BY table_number ASC LIMIT 1',
+      [tournamentId, gameNumber, tableNumber]
     );
 
     if (result.rows.length === 0) {
@@ -420,6 +486,38 @@ router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
 
     await client.query('BEGIN');
 
+    // Защита финального этапа: запрещаем сажать отсеянных игроков в игры после cutoff_after_game
+    const stageCheck = await client.query(
+      `SELECT g.game_number, g.tournament_id, t.cutoff_after_game
+       FROM games g
+       INNER JOIN tournaments t ON t.id = g.tournament_id
+       WHERE g.id = $1`,
+      [gameId]
+    );
+    if (stageCheck.rows.length > 0) {
+      const { game_number: gNum, tournament_id: tId, cutoff_after_game: cutAfter } = stageCheck.rows[0];
+      if ((parseInt(cutAfter, 10) || 0) > 0 && Number(gNum) > Number(cutAfter)) {
+        const seatedIds = seating.map(s => s.player_id).filter(Boolean);
+        if (seatedIds.length > 0) {
+          const cutCheck = await client.query(
+            `SELECT p.nickname
+             FROM tournament_players tp
+             INNER JOIN players p ON p.id = tp.player_id
+             WHERE tp.tournament_id = $1
+               AND tp.is_eliminated_after_cutoff = TRUE
+               AND tp.player_id = ANY($2::uuid[])`,
+            [tId, seatedIds]
+          );
+          if (cutCheck.rows.length > 0) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({
+              error: `Игрок ${cutCheck.rows[0].nickname} не прошёл в финал после отсева и не может участвовать в игре №${gNum}`
+            });
+          }
+        }
+      }
+    }
+
     const currentRes = await client.query(
       'SELECT player_id, role, team, is_eliminated, elimination_reason, card, is_critical, fouls FROM game_seating WHERE game_id = $1',
       [gameId]
@@ -438,10 +536,23 @@ router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
 
     await client.query('DELETE FROM game_seating WHERE game_id = $1', [gameId]);
 
+    const validRoles = ['civilian', 'mafia', 'don', 'sheriff'];
     for (const seat of seating) {
+      const explicitRole = validRoles.includes(seat.role) ? seat.role : null;
+      const explicitTeam = explicitRole ? ((explicitRole === 'mafia' || explicitRole === 'don') ? 'black' : 'red') : null;
       const prev = currentMap.get(seat.player_id) || {
-        role: 'civilian', team: 'red', is_eliminated: false, elimination_reason: null, card: 'none', is_critical: false, fouls: 0
+        role: explicitRole || 'civilian',
+        team: explicitTeam || 'red',
+        is_eliminated: false,
+        elimination_reason: null,
+        card: 'none',
+        is_critical: false,
+        fouls: 0
       };
+      if (explicitRole) {
+        prev.role = explicitRole;
+        prev.team = explicitTeam;
+      }
 
       await client.query(
         `INSERT INTO game_seating (id, game_id, player_id, position, role, team, is_eliminated, elimination_reason, card, is_critical, fouls)
@@ -1130,8 +1241,20 @@ router.get('/:id/scores', async (req, res) => {
       [gameId]
     );
 
+    const gMeta = await pool.query(
+      `SELECT g.game_number, t.cutoff_after_game, t.final_multiplier
+       FROM games g
+       INNER JOIN tournaments t ON t.id = g.tournament_id
+       WHERE g.id = $1`,
+      [gameId]
+    );
+    const gmRow = gMeta.rows[0] || {};
+    const gameMultiplier = getEffectiveGameMultiplier(gmRow.game_number, gmRow.cutoff_after_game, gmRow.final_multiplier);
+
     res.json({
       result: resultRes.rows[0],
+      game_multiplier: gameMultiplier,
+      is_final_stage: (parseInt(gmRow.cutoff_after_game, 10) || 0) > 0 && Number(gmRow.game_number) > (parseInt(gmRow.cutoff_after_game, 10) || 0),
       scores: scoresRes.rows
     });
   } catch (error) {
@@ -1140,4 +1263,5 @@ router.get('/:id/scores', async (req, res) => {
   }
 });
 
+router.recalcTournamentCiAndLh = recalcTournamentCiAndLh;
 module.exports = router;
