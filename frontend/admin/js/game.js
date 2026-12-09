@@ -592,34 +592,6 @@ function renderRoles() {
     }
   });
 
-  rolesGrid.querySelectorAll('.pl-more').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const pos = Number(btn.dataset.position);
-      plExpanded = (plExpanded === pos) ? null : pos;
-      renderRoles();
-    });
-  });
-
-  rolesGrid.querySelectorAll('.pl-nom').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleNominee(btn.dataset.playerId);
-    });
-  });
-
-  rolesGrid.querySelectorAll('.pl-row').forEach(row => {
-    row.addEventListener('click', (e) => {
-      if (e.target.closest('button, select, input, a, .foul-bars')) return;
-      const pos = Number(row.dataset.position);
-      const seat = (gameData.seating || []).find(s => Number(s.position) === pos);
-      if (!seat) return;
-      if (phaseState.picking) {
-        onPlayerRowPick(seat);
-      }
-    });
-  });
-
   updateAvailablePlayers();
   applyPickHighlight();
 }
