@@ -1,0 +1,244 @@
+// Фонетический и морфологический сопоставитель ников RU <-> EN для спортивной мафии
+
+function stripEmojiAndNoise(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeExact(str) {
+  return stripEmojiAndNoise(str)
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[\s_\-.,'"`~!?()\[\]{}:;|/\\]+/g, '');
+}
+
+const EN_WORD_EXCEPTIONS = [
+  [/phoenix/g, 'феникс'],
+  [/infinity/g, 'инфинити'],
+  [/bender/g, 'бендер'],
+  [/joker/g, 'джокер'],
+  [/stitch/g, 'стич'],
+  [/coach/g, 'коуч'],
+  [/black/g, 'блэк'],
+  [/white/g, 'вайт'],
+  [/light/g, 'лайт'],
+  [/night/g, 'найт'],
+  [/knight/g, 'найт'],
+  [/ghost/g, 'гост'],
+  [/doctor/g, 'доктор'],
+  [/angel/g, 'ангел'],
+  [/mayor/g, 'мэр'],
+  [/queen/g, 'квин'],
+  [/king/g, 'кинг'],
+  [/jack/g, 'джек'],
+  [/john/g, 'джон'],
+  [/jazz/g, 'джаз'],
+  [/juice/g, 'джус'],
+  [/young/g, 'янг'],
+  [/space/g, 'спейс'],
+  [/snake/g, 'снейк'],
+  [/blade/g, 'блейд'],
+  [/flame/g, 'флейм'],
+  [/flash/g, 'флэш'],
+  [/shadow/g, 'шэдоу'],
+  [/lucky/g, 'лаки'],
+  [/happy/g, 'хэппи'],
+  [/crazy/g, 'крейзи'],
+  [/blood/g, 'блад'],
+  [/storm/g, 'шторм'],
+  [/frost/g, 'фрост'],
+  [/viper/g, 'вайпер'],
+  [/sniper/g, 'снайпер'],
+  [/tiger/g, 'тайгер'],
+  [/cyber/g, 'сайбер'],
+  [/tokyo/g, 'токио'],
+  [/koeln|koln|kёln/g, 'кельн']
+];
+
+const RU_TO_PHONETIC = {
+  'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e',
+  'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'i', 'к': 'k', 'л': 'l', 'м': 'm',
+  'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u',
+  'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch', 'ш': 'sh', 'щ': 'sh', 'ъ': '',
+  'ы': 'i', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya'
+};
+
+function toPhoneticSkeleton(raw) {
+  let s = stripEmojiAndNoise(raw).toLowerCase().replace(/ё/g, 'е');
+  for (const [rx, rep] of EN_WORD_EXCEPTIONS) {
+    s = s.replace(rx, rep);
+  }
+  s = s
+    .replace(/tch/g, 'ch')
+    .replace(/shch/g, 'sh')
+    .replace(/sch/g, 'sh')
+    .replace(/sh/g, 'ш')
+    .replace(/ch/g, 'ч')
+    .replace(/th/g, 'т')
+    .replace(/ph/g, 'ф')
+    .replace(/kh/g, 'х')
+    .replace(/zh/g, 'ж')
+    .replace(/ts|tz/g, 'ц')
+    .replace(/ck/g, 'к')
+    .replace(/qu/g, 'кв')
+    .replace(/oo/g, 'у')
+    .replace(/ee|ea/g, 'и')
+    .replace(/you|yu/g, 'ю')
+    .replace(/ya|ja/g, 'я')
+    .replace(/yo|jo/g, 'е')
+    .replace(/je/g, 'дже')
+    .replace(/ji/g, 'джи')
+    .replace(/ce/g, 'се')
+    .replace(/ci/g, 'си')
+    .replace(/cy/g, 'си')
+    .replace(/x/g, 'кс')
+    .replace(/w/g, 'в')
+    .replace(/q/g, 'к')
+    .replace(/c/g, 'к')
+    .replace(/y/g, 'и')
+    .replace(/j/g, 'дж');
+
+  let out = '';
+  for (const ch of s) {
+    if (RU_TO_PHONETIC[ch] !== undefined) {
+      out += RU_TO_PHONETIC[ch];
+    } else if (/[a-z0-9]/.test(ch)) {
+      out += ch;
+    }
+  }
+  out = out
+    .replace(/([a-z])\1+/g, '$1')
+    .replace(/iy|yi|ii/g, 'i')
+    .replace(/ey|ei/g, 'e');
+  return out;
+}
+
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function matchImportedPlayers(importedEntries, dbPlayers, dbAliases = []) {
+  const byId = new Map(dbPlayers.map(p => [p.id, p]));
+  const exactMap = new Map();
+  const aliasMap = new Map();
+  const phoneticBuckets = new Map();
+
+  for (const p of dbPlayers) {
+    const ex = normalizeExact(p.nickname);
+    if (ex && !exactMap.has(ex)) exactMap.set(ex, p);
+    const ph = toPhoneticSkeleton(p.nickname);
+    if (ph) {
+      if (!phoneticBuckets.has(ph)) phoneticBuckets.set(ph, []);
+      phoneticBuckets.get(ph).push(p);
+    }
+  }
+
+  for (const al of dbAliases) {
+    const target = byId.get(al.player_id);
+    if (target && al.alias_norm) {
+      aliasMap.set(al.alias_norm, target);
+    }
+  }
+
+  const usedIds = new Set();
+  return importedEntries.map(entry => {
+    const cleanNick = stripEmojiAndNoise(entry.nickname);
+    const ex = normalizeExact(cleanNick);
+    const ph = toPhoneticSkeleton(cleanNick);
+
+    if (ex && exactMap.has(ex)) {
+      const m = exactMap.get(ex);
+      usedIds.add(m.id);
+      return {
+        ...entry,
+        clean_nickname: cleanNick,
+        match_type: 'exact',
+        confidence: 1.0,
+        matched_player: { id: m.id, nickname: m.nickname, photo_url: m.photo_url }
+      };
+    }
+
+    if (ex && aliasMap.has(ex)) {
+      const m = aliasMap.get(ex);
+      usedIds.add(m.id);
+      return {
+        ...entry,
+        clean_nickname: cleanNick,
+        match_type: 'alias',
+        confidence: 0.99,
+        matched_player: { id: m.id, nickname: m.nickname, photo_url: m.photo_url }
+      };
+    }
+
+    if (ph && ph.length >= 2 && phoneticBuckets.has(ph)) {
+      const candidates = phoneticBuckets.get(ph);
+      const chosen = candidates.find(c => !usedIds.has(c.id)) || candidates[0];
+      usedIds.add(chosen.id);
+      return {
+        ...entry,
+        clean_nickname: cleanNick,
+        match_type: 'phonetic',
+        confidence: 0.92,
+        matched_player: { id: chosen.id, nickname: chosen.nickname, photo_url: chosen.photo_url }
+      };
+    }
+
+    if (ph && ph.length >= 5) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const p of dbPlayers) {
+        if (usedIds.has(p.id)) continue;
+        const pPh = toPhoneticSkeleton(p.nickname);
+        if (Math.abs(pPh.length - ph.length) > 1) continue;
+        const d = levenshtein(ph, pPh);
+        if (d === 1 && d < bestDist) {
+          bestDist = d;
+          best = p;
+        }
+      }
+      if (best) {
+        usedIds.add(best.id);
+        return {
+          ...entry,
+          clean_nickname: cleanNick,
+          match_type: 'fuzzy',
+          confidence: 0.8,
+          matched_player: { id: best.id, nickname: best.nickname, photo_url: best.photo_url }
+        };
+      }
+    }
+
+    return {
+      ...entry,
+      clean_nickname: cleanNick,
+      match_type: 'new',
+      confidence: 0,
+      matched_player: null
+    };
+  });
+}
+
+module.exports = {
+  stripEmojiAndNoise,
+  normalizeExact,
+  toPhoneticSkeleton,
+  matchImportedPlayers
+};

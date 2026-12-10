@@ -32,6 +32,10 @@
                     <p id="tournamentMeta" style="color: var(--tx-2); margin-top: 4px;"></p>
                 </div>
                 <div class="page-header-actions">
+                    <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Импорт состава и рассадки из Shiffer.info, MafiaUniverse или таблицы">
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span>Импорт</span>
+                    </button>
                     <button class="btn btn-primary" id="openSeatingGeneratorBtn" title="Справедливая авто-рассадка по слотам 1–10 и печать протокола">
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
                         <span>Рассадка</span>
@@ -510,7 +514,23 @@
                 }
             });
         }
+        const impIntoBtn = document.getElementById('importIntoTournamentBtn');
+        if (impIntoBtn) {
+            impIntoBtn.addEventListener('click', () => {
+                const tid = new URLSearchParams(window.location.search).get('id');
+                const tName = document.getElementById('tournamentName')?.textContent || '';
+                if (window.MafLegendImport && tid) {
+                    window.MafLegendImport.open({
+                        mode: 'into_existing',
+                        tournamentId: tid,
+                        tournamentName: tName,
+                        onSuccess: () => window.location.reload()
+                    });
+                }
+            });
+        }
     });
     </script>
+    <script src="js/importModal.js"></script>
 </body>
 </html>

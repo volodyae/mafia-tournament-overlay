@@ -141,6 +141,18 @@ const API = {
   },
 
   // ===== Турниры =====
+  async previewTournamentImport(input) {
+    return this.request('/import/preview', {
+      method: 'POST',
+      body: JSON.stringify({ input })
+    });
+  },
+  async executeTournamentImport(payload) {
+    return this.request('/import/execute', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
   async getTournaments() { return this.request('/tournaments'); },
   async getTournament(id) { return this.request(`/tournaments/${id}`); },
   async createTournament(data) {

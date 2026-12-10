@@ -16,7 +16,7 @@ const io = new Server(server, {
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 // Лёгкий пинг для cron-job.org (без обращения к БД, чтобы Neon мог спать)
 app.get('/healthz', (req, res) => res.status(200).type('text/plain').send('OK'));
 
@@ -40,6 +40,7 @@ const tournamentsRouter = require('./routes/tournaments');
 const gamesRouter = require('./routes/games');
 const uploadRouter = require('./routes/upload');
 const audioRouter = require('./routes/audio');
+const importRouter = require('./routes/import');
 
 // API Routes
 app.use('/api/auth', authRouter);
@@ -48,6 +49,7 @@ app.use('/api/tournaments', tournamentsRouter);
 app.use('/api/games', gamesRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/audio', audioRouter);
+app.use('/api/import', importRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
 app.use('/audio', express.static(path.join(__dirname, '../frontend/audio'), { maxAge: '7d' }));
 
@@ -77,8 +79,17 @@ async function ensureLatestSchema() {
       ALTER TABLE tournament_players
         ADD COLUMN IF NOT EXISTS is_eliminated_after_cutoff BOOLEAN NOT NULL DEFAULT FALSE;
       CREATE INDEX IF NOT EXISTS idx_games_tourn_table_num ON games(tournament_id, table_number, game_number);
+      CREATE TABLE IF NOT EXISTS player_aliases (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        alias VARCHAR(100) NOT NULL,
+        alias_norm VARCHAR(100) NOT NULL UNIQUE,
+        source VARCHAR(32) DEFAULT 'import',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_player_aliases_player ON player_aliases(player_id);
     `);
-    console.log('✅ Database schema verified (010-012 columns ready)');
+    console.log('✅ Database schema verified (010-013 ready)');
   } catch (e) {
     console.warn('⚠️ Schema auto-check warning:', e.message);
   }
