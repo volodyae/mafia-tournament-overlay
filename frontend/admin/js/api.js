@@ -141,6 +141,34 @@ const API = {
   },
 
   // ===== Турниры =====
+  async getAudioTracks() {
+    return this.request('/audio');
+  },
+  async uploadAudioTracks(fileList) {
+    const formData = new FormData();
+    Array.from(fileList).forEach(f => formData.append('tracks', f));
+    const token = this.getToken();
+    const resp = await fetch(`${API_BASE_URL}/audio/upload`, {
+      method: 'POST',
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+    return data;
+  },
+  async renameAudioTrack(id, name) {
+    return this.request(`/audio/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name })
+    });
+  },
+  async deleteAudioTrack(id) {
+    return this.request(`/audio/${id}`, { method: 'DELETE' });
+  },
+  async optimizeAudioLibrary() {
+    return this.request('/audio/optimize-existing', { method: 'POST' });
+  },
   async previewTournamentImport(input) {
     return this.request('/import/preview', {
       method: 'POST',

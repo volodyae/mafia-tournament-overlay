@@ -228,6 +228,9 @@
         </button>
         <div class="music-track-name" id="musicTrackName">Загрузка...</div>
         <input type="range" class="music-volume" id="musicVolume" min="0" max="100" value="70" title="Громкость">
+        <button type="button" class="music-collapse-btn" data-open-audio-lib="1" title="Фонотека и загрузка треков">
+            <svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        </button>
         <button type="button" class="music-collapse-btn" id="musicCollapseBtn" title="Скрыть плеер">
             <svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px;"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
@@ -264,6 +267,7 @@
     <script src="js/api.js"></script>
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/audioLibraryModal.js"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const user = API.getUser();
@@ -738,9 +742,38 @@ const MusicPlayer = (() => {
         }
     });
 
+    function playForNight() {
+        if (localStorage.getItem('ml_judge_external_music') === '1') return false;
+        if (tracks.length === 0) return false;
+        if (!isPlaying) {
+            togglePlay();
+        }
+        return true;
+    }
+
+    function stopForDay(advanceNext = true) {
+        if (localStorage.getItem('ml_judge_external_music') === '1') return false;
+        if (isPlaying) {
+            isPlaying = false;
+            setPlayIcon();
+            fadeOut(() => {
+                if (advanceNext && tracks.length > 1) {
+                    currentIndex = (currentIndex + 1) % tracks.length;
+                    const baseUrl = window.OVERLAY_CONFIG?.BASE_URL || '';
+                    audio.src = `${baseUrl}${tracks[currentIndex].url}`;
+                    trackName.textContent = tracks[currentIndex].name;
+                    progressSlider.value = 0;
+                }
+            });
+        }
+        return true;
+    }
+
     loadTracks();
 
-    return { loadTracks };
+    const api = { loadTracks, playForNight, stopForDay, isExternal: () => localStorage.getItem('ml_judge_external_music') === '1' };
+    window.MusicPlayer = api;
+    return api;
 })();
 
 // ================== OBS WEBSOCKET ==================
