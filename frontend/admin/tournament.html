@@ -15,6 +15,7 @@
             <div class="nav-links">
                 <a href="index.html" class="nav-link active">Турниры</a>
                 <a href="players.html" class="nav-link">Игроки</a>
+        <a href="analytics.html" class="nav-link" id="navAnalyticsLink">Статистика серии</a>
                 <a href="#" class="nav-link" data-open-audio-lib="1">Фонотека</a>
                 <a href="users.html" class="nav-link" id="usersLink" style="display:none;">Пользователи</a>
                 <span class="nav-user-group">
@@ -33,7 +34,11 @@
                     <p id="tournamentMeta" style="color: var(--tx-2); margin-top: 4px;"></p>
                 </div>
                 <div class="page-header-actions">
-                    <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Импорт состава и рассадки из Shiffer.info, MafiaUniverse или таблицы">
+                    <a class="btn btn-secondary" href="analytics.html" id="openSeriesAnalyticsBtn" onclick="this.href='analytics.html?tournament=' + encodeURIComponent(new URLSearchParams(location.search).get('id') || '')" title="Парсинг отборов Капитанский стол 5 (Shiffer) и вывод персонального досье игрока в Студию">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Досье серии</span>
+        </a>
+        <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Импорт состава и рассадки из Shiffer.info, MafiaUniverse или таблицы">
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         <span>Импорт</span>
                     </button>

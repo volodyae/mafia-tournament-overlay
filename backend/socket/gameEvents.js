@@ -138,6 +138,14 @@ function setupGameEvents(io) {
       io.to('game_' + data.gameId).emit('hide_results_overlay', data);
     });
 
+    socket.on('studio_player_dossier', async (data = {}) => {
+      const tid = String(data.tournamentId || '').trim();
+      if (!socket.user || !tid) return;
+      const { hasTournamentAccess } = require('../middleware/auth');
+      if (!(await hasTournamentAccess(socket.user, tid))) return;
+      io.to('scene_t_' + tid).emit('studio_player_dossier', data);
+    });
+
     socket.on('show_tournament_standings', async (data = {}) => {
       if (!(await canWriteGame(socket, data.gameId))) return;
       io.to('game_' + data.gameId).emit('show_tournament_standings', data);

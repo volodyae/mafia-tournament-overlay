@@ -474,6 +474,226 @@
   .chat-text { color: #FFFFFF; font-weight: 500; }
   .chat-emote { height: 1.42em; width: auto; vertical-align: -0.28em; margin: 0 2px; object-fit: contain; }
   .chat-widget-iframe { width: 100%; height: 100%; border: 0; background: transparent; }
+
+  /* ================== ПЕРСОНАЛЬНОЕ ДОСЬЕ ИГРОКА В СЦЕНАХ СТУДИИ (УРОВЕНЬ BLAST / UFC) ================== */
+  .studio-dossier-card {
+    position: fixed; z-index: 26; overflow: hidden;
+    background:
+      radial-gradient(ellipse 46% 78% at 17% 52%, rgba(var(--accent-a-rgb), 0.30) 0%, rgba(var(--accent-b-rgb), 0.08) 44%, transparent 74%),
+      radial-gradient(ellipse 42% 52% at 86% 14%, rgba(var(--accent-b-rgb), 0.14) 0%, transparent 68%),
+      linear-gradient(125deg, #07090F 0%, #0B0F19 52%, #06080D 100%);
+    border: 1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 28px 70px rgba(0,0,0,0.88), inset 0 1px 0 rgba(255,255,255,0.12);
+    container-type: size;
+    opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985);
+    transition: opacity 333ms cubic-bezier(0.22, 1, 0.36, 1), transform 333ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .studio-dossier-card.is-open { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  .sd-watermark {
+    position: absolute; right: -2cqw; bottom: -5cqh;
+    font-family: var(--font-display); font-size: 13cqw; font-weight: 800;
+    letter-spacing: 0.06em; color: rgba(255,255,255,0.013); text-transform: uppercase;
+    white-space: nowrap; pointer-events: none; z-index: 1;
+    animation: sdWmDrift 18s ease-in-out infinite;
+  }
+  @keyframes sdWmDrift { 0%, 100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(-3cqw,0,0); } }
+  .sd-sparks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+  .sd-spark {
+    position: absolute; bottom: -12px; border-radius: 50%;
+    background: radial-gradient(circle, #FFF7D6 0%, var(--accent-b) 60%, transparent 100%);
+    opacity: 0; animation: sdSparkRise linear infinite;
+  }
+  @keyframes sdSparkRise {
+    0%   { transform: translate3d(0, 0, 0) scale(0.6); opacity: 0; }
+    22%  { opacity: 0.55; }
+    80%  { opacity: 0.32; }
+    100% { transform: translate3d(24px, -95cqh, 0) scale(1.1); opacity: 0; }
+  }
+  .sd-inner {
+    position: relative; z-index: 4; width: 100%; height: 100%;
+    display: grid; grid-template-columns: 28.5% minmax(0, 1fr);
+    gap: 2.2cqw; padding: 3.4cqh 2.6cqw;
+  }
+  .sd-hero-col {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    height: 100%;
+  }
+  .sd-hero-aura {
+    position: absolute; left: 50%; top: 44%; width: 92%; height: 70%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at center, rgba(var(--accent-b-rgb), 0.30) 0%, rgba(var(--accent-a-rgb), 0.12) 48%, transparent 74%);
+    animation: sdAuraPulse 5.2s ease-in-out infinite;
+  }
+  @keyframes sdAuraPulse {
+    0%, 100% { transform: translate(-50%, -50%) scale(0.94); opacity: 0.78; }
+    50%      { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  }
+  .sd-hero-photo {
+    position: absolute; top: 1cqh; left: 4%; width: 92%; height: 78%;
+    object-fit: contain; object-position: center bottom; z-index: 2;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.18) 93%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 74%, rgba(0,0,0,0.18) 93%, transparent 100%);
+    animation: sdPhotoIn 600ms cubic-bezier(0.22, 1, 0.36, 1) both, sdPhotoBreath 6.2s 0.6s ease-in-out infinite;
+  }
+  @keyframes sdPhotoIn { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.96); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+  @keyframes sdPhotoBreath { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -4px, 0); } }
+  .sd-hero-plate {
+    position: relative; z-index: 4; width: 100%;
+    padding: 1.8cqh 1.4cqw;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-top: 2px solid #F5B841;
+    background: linear-gradient(180deg, rgba(16,20,32,0.95) 0%, rgba(8,10,16,0.94) 100%);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.78);
+    text-align: center;
+    animation: sdPlateIn 520ms 100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes sdPlateIn { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  .sd-hero-kicker {
+    font-family: var(--font-ui); font-size: 1.02cqw; font-weight: 800;
+    letter-spacing: 0.13em; color: #FBBF24; text-transform: uppercase; white-space: nowrap;
+  }
+  .sd-hero-nick {
+    font-family: var(--font-display); font-size: 3.7cqw; font-weight: 700;
+    line-height: 1.04; letter-spacing: 0.02em; color: #FFFFFF;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.3cqh;
+  }
+  .sd-hero-kpis {
+    margin-top: 1.2cqh; padding-top: 1.1cqh; border-top: 1px solid rgba(255,255,255,0.09);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5cqw;
+  }
+  .sd-hkpi-val {
+    font-family: var(--font-display); font-size: 2.05cqw; font-weight: 700;
+    line-height: 1.05; letter-spacing: 0.025em; color: #FFFFFF; font-variant-numeric: tabular-nums;
+  }
+  .sd-hkpi-val.accent { color: #FBBF24; }
+  .sd-hkpi-lbl {
+    font-family: var(--font-ui); font-size: 0.98cqw; font-weight: 700;
+    letter-spacing: 0.10em; color: rgba(226,232,240,0.58); text-transform: uppercase; margin-top: 0.35cqh;
+  }
+
+  /* Правая аналитическая колонка Досье (идеальная воздушная типографика даже на широком Tektur) */
+  .sd-data-col { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 100%; gap: 1.5cqh; }
+  .sd-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.8cqw;
+    padding-left: 1.0cqw; border-left: 4px solid #F5B841;
+    animation: sdSlideRight 460ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes sdSlideRight { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  .sd-head-left { min-width: 0; flex: 1 1 auto; }
+  .sd-head-title {
+    font-family: var(--font-display); font-size: 2.38cqw; font-weight: 700;
+    line-height: 1.04; letter-spacing: 0.03em; color: #FFFFFF; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sd-head-sub {
+    font-family: var(--font-ui); font-size: 0.96cqw; font-weight: 700;
+    letter-spacing: 0.11em; color: #CBD5E1; text-transform: uppercase; margin-top: 0.42cqh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sd-head-pills { display: flex; align-items: center; gap: 0.50cqw; flex-shrink: 0; }
+  .sd-top-pill {
+    padding: 0.72cqh 0.82cqw; border-radius: 6px;
+    background: rgba(255,255,255,0.052); border: 1px solid rgba(255,255,255,0.12);
+    display: flex; flex-direction: column; align-items: flex-end;
+  }
+  .sd-top-pill b { font-family: var(--font-display); font-size: 1.72cqw; line-height: 1.04; letter-spacing: 0.02em; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+  .sd-top-pill b.gold { color: #FBBF24; }
+  .sd-top-pill small { font-family: var(--font-ui); font-size: 0.78cqw; font-weight: 700; letter-spacing: 0.08em; color: #94A3B8; text-transform: uppercase; margin-top: 0.25cqh; white-space: nowrap; }
+  .sd-brand-logo { height: 4.8cqh; max-width: 4.4cqw; object-fit: contain; margin-left: 0.2cqw; flex-shrink: 0; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.85)); }
+
+  /* 4 карточки ролей — строгая однострочная шапка без переноса цифр */
+  .sd-roles-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.80cqw;
+  }
+  .sd-role-box {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgba(255,255,255,0.062) 0%, rgba(255,255,255,0.022) 100%);
+    border: 1px solid rgba(255,255,255,0.105);
+    border-top: 3px solid #E11D48; border-radius: 6px;
+    padding: 1.35cqh 0.95cqw; display: flex; flex-direction: column; justify-content: space-between; gap: 0.72cqh;
+    animation: sdBoxRise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sd-role-box.r-sheriff { border-top-color: #F5B841; }
+  .sd-role-box.r-mafia   { border-top-color: #94A3B8; }
+  .sd-role-box.r-don     { border-top-color: #A855F7; }
+  @keyframes sdBoxRise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+  .sd-r-top { display: flex; align-items: center; justify-content: space-between; gap: 0.35cqw; white-space: nowrap; }
+  .sd-r-name { font-family: var(--font-display); font-size: 1.48cqw; font-weight: 700; letter-spacing: 0.03em; color: #FFFFFF; text-transform: uppercase; }
+  .sd-r-draw {
+    font-family: var(--font-ui); font-size: 0.96cqw; font-weight: 700;
+    color: #E2E8F0; background: rgba(255,255,255,0.075); padding: 0.18cqh 0.44cqw; border-radius: 4px;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .sd-r-wr-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.35cqw; white-space: nowrap; }
+  .sd-r-wr { font-family: var(--font-display); font-size: 2.28cqw; font-weight: 700; line-height: 1; letter-spacing: 0.025em; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+  .sd-r-wl { font-family: var(--font-ui); font-size: 0.98cqw; font-weight: 700; color: rgba(226,232,240,0.64); font-variant-numeric: tabular-nums; }
+  .sd-r-bar { height: 0.75cqh; min-height: 4px; border-radius: 99px; background: rgba(255,255,255,0.09); overflow: hidden; }
+  .sd-r-fill {
+    height: 100%; border-radius: 99px; transform-origin: left center;
+    background: linear-gradient(90deg, #E11D48, #FB7185);
+    animation: sdBarGrow 900ms 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sd-role-box.r-sheriff .sd-r-fill { background: linear-gradient(90deg, #D97706, #FBBF24); }
+  .sd-role-box.r-mafia .sd-r-fill   { background: linear-gradient(90deg, #64748B, #E2E8F0); }
+  .sd-role-box.r-don .sd-r-fill     { background: linear-gradient(90deg, #7E22CE, #C084FC); }
+  @keyframes sdBarGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  /* Секция Лучших и Худших пар (Красная / Чёрная команда) */
+  .sd-pairs-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85cqw;
+  }
+  .sd-pair-panel {
+    background: rgba(255,255,255,0.038); border: 1px solid rgba(255,255,255,0.095);
+    border-radius: 6px; padding: 1.15cqh 1.05cqw;
+    display: flex; flex-direction: column; gap: 0.68cqh;
+    animation: sdBoxRise 520ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sd-pair-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--font-ui); font-size: 1.04cqw; font-weight: 800;
+    letter-spacing: 0.13em; text-transform: uppercase; color: #FBBF24;
+    padding-bottom: 0.45cqh; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .sd-pair-head.is-worst { color: #F87171; }
+  .sd-pair-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6cqw;
+    padding: 0.42cqh 0.55cqw; border-radius: 4px; background: rgba(255,255,255,0.03);
+  }
+  .sd-p-left { display: flex; align-items: center; gap: 0.5cqw; min-width: 0; }
+  .sd-p-tag {
+    font-family: var(--font-ui); font-size: 0.88cqw; font-weight: 800;
+    padding: 0.15cqh 0.42cqw; border-radius: 3px; letter-spacing: 0.06em; flex-shrink: 0;
+  }
+  .sd-p-tag.blk { background: rgba(148,163,184,0.22); color: #E2E8F0; border: 1px solid rgba(255,255,255,0.22); }
+  .sd-p-tag.red { background: rgba(225,29,72,0.25); color: #FECDD3; border: 1px solid rgba(225,29,72,0.48); }
+  .sd-p-ava { width: 1.85cqw; height: 2.0cqw; border-radius: 3px; object-fit: cover; object-position: center top; flex-shrink: 0; display: none; border: 1px solid rgba(255,255,255,0.16); }
+  .sd-p-nick { font-family: var(--font-display); font-size: 1.45cqw; font-weight: 700; letter-spacing: 0.02em; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sd-p-stat { font-family: var(--font-display); font-size: 1.48cqw; font-weight: 700; color: #4ADE80; font-variant-numeric: tabular-nums; flex-shrink: 0; display: inline-flex; align-items: baseline; gap: 0.38cqw; }
+  .sd-p-stat.bad { color: #FB7185; }
+  .sd-p-stat small { font-family: var(--font-ui); font-size: 0.95cqw; font-weight: 700; color: #CBD5E1; }
+
+  /* Нижняя телеметрическая строка Досье (ПУ/ЛХ, Серия, Лучший слот, Форма последних игр) */
+  .sd-foot-strip {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85cqw;
+    animation: sdBoxRise 540ms 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .sd-f-cell {
+    background: rgba(255,255,255,0.042); border: 1px solid rgba(255,255,255,0.10);
+    border-left: 3px solid #F5B841;
+    border-radius: 5px; padding: 0.90cqh 0.92cqw;
+    display: flex; flex-direction: column; justify-content: center; gap: 0.28cqh;
+  }
+  .sd-f-sub { font-family: var(--font-ui); font-size: 0.86cqw; font-weight: 700; color: #94A3B8; margin-left: 0.32cqw; }
+  .sd-f-lbl { font-family: var(--font-ui); font-size: 0.86cqw; font-weight: 700; letter-spacing: 0.10em; color: rgba(226,232,240,0.58); text-transform: uppercase; white-space: nowrap; }
+  .sd-f-val { font-family: var(--font-display); font-size: 1.38cqw; font-weight: 700; letter-spacing: 0.025em; color: #FFFFFF; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sd-form-dots { display: flex; align-items: center; gap: 0.30cqw; margin-top: 0.25cqh; }
+  .sd-fdot {
+    width: 1.38cqw; height: 1.38cqw; border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-ui); font-size: 0.78cqw; font-weight: 800;
+  }
+  .sd-fdot.w { background: rgba(52,211,153,0.24); border: 1px solid rgba(52,211,153,0.62); color: #6EE7B7; }
+  .sd-fdot.l { background: rgba(244,63,94,0.20); border: 1px solid rgba(244,63,94,0.48); color: #FDA4AF; }
 </style>
 </head>
 <body data-font="oswald">
@@ -572,6 +792,8 @@
 
     let chatPanelEl = null, chatFeedEl = null, chatEmptyEl = null, chatHeadBadgesEl = null, currentChatSig = '';
     let lowerDeckEl = null;
+    let dossierCardEl = null;
+    let activeDossierPacket = null;
     let activeCutoutSlots = [];
     let twitchWs = null, activeTwitchChan = '', vkWs = null, activeVkChan = '';
 
@@ -821,10 +1043,13 @@
 
     function buildStudioSlides() {
       const slides = [];
-      const top5 = standingsTop.slice(0, 5);
-      const stageLabel = finalsActive
-        ? ('ФИНАЛЬНАЯ СЕРИЯ' + (finalMultiplier > 1 ? ' · X' + finalMultiplier : ''))
-        : (confirmedGamesCount > 0 ? ('СЫГРАНО ИГР: ' + confirmedGamesCount) : 'СТАРТ СЕРИИ');
+      const hideStandings = Boolean(sceneLayouts && sceneLayouts.hide_standings);
+      const top5 = hideStandings ? [] : standingsTop.slice(0, 5);
+      const stageLabel = hideStandings
+        ? 'ТАБЛИЦА СКРЫТА РЕГЛАМЕНТОМ'
+        : (finalsActive
+            ? ('ФИНАЛЬНАЯ СЕРИЯ' + (finalMultiplier > 1 ? ' · X' + finalMultiplier : ''))
+            : (confirmedGamesCount > 0 ? ('СЫГРАНО ИГР: ' + confirmedGamesCount) : 'СТАРТ СЕРИИ'));
 
       if (top5.length > 0) {
         slides.push(
@@ -913,7 +1138,10 @@
         let midVal = finalsActive
           ? ('ФИНАЛЬНАЯ СЕРИЯ' + (finalMultiplier > 1 ? (' · КОЭФФИЦИЦИЕНТ X' + finalMultiplier).replace('ЦИЦИ', 'ЦИ') : ''))
           : (confirmedGamesCount > 0 ? ('СЫГРАНО ПАРТИЙ: ' + confirmedGamesCount + (totalGamesCount ? (' ИЗ ' + totalGamesCount) : '')) : 'ПОДГОТОВКА К СТАРТУ ПАРТИИ');
-        if (standingsTop.length > 0) {
+        if (sceneLayouts && sceneLayouts.hide_standings) {
+          midKicker = 'РЕГЛАМЕНТ ТУРНИРА';
+          midVal = finalsActive ? 'ФИНАЛЬНАЯ СЕРИЯ · ТАБЛИЦА ЗАКРЫТА' : 'ТУРНИРНАЯ ТАБЛИЦА СКРЫТА';
+        } else if (standingsTop.length > 0) {
           const leader = standingsTop[0];
           const pts = Number(leader.total_score ?? leader.score ?? 0).toFixed(2).replace(/\.00$/, '');
           midKicker = 'ЛИДЕР ТУРНИРНОГО ЗАЧЁТА';
@@ -1101,8 +1329,194 @@
             (chatCfg.vk_channel ? '<span class="c-pill vk">VK</span>' : '');
         }
       }
+      if (activeDossierPacket && activeDossierPacket.active) {
+        renderStudioDossier(activeDossierPacket, false);
+      }
       syncTwitchConnection();
       syncVkVideoConnection();
+    }
+
+    function animateDossierNumbers(container) {
+      const els = container.querySelectorAll('[data-sd-num]');
+      if (!els.length) return;
+      const dur = 767;
+      const t0 = performance.now();
+      function step(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        els.forEach(el => {
+          const target = parseFloat(el.getAttribute('data-sd-num')) || 0;
+          const dec = parseInt(el.getAttribute('data-sd-dec') || '0', 10);
+          const suf = el.getAttribute('data-sd-suf') || '';
+          const val = target * ease;
+          el.textContent = (dec > 0 ? val.toFixed(dec).replace(/\.00$/, '') : String(Math.round(val))) + suf;
+        });
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function renderStudioDossier(pkt, animateEntry = true) {
+      activeDossierPacket = pkt;
+      if (sceneKey !== 'comm' || !pkt || !pkt.active || !pkt.player) {
+        if (dossierCardEl) {
+          dossierCardEl.classList.remove('is-open');
+          const old = dossierCardEl;
+          dossierCardEl = null;
+          setTimeout(() => { try { old.remove(); } catch (_) {} }, 360);
+        }
+        return;
+      }
+
+      const sc = (sceneLayouts.scenes && sceneLayouts.scenes[sceneKey]) || DEFAULT_SCENES[sceneKey];
+      const slots = (sc.slots || []).filter(s => s && s.enabled !== false);
+      const wantedRole = pkt.targetSlot || 'comm_cam';
+      const targetSlot = slots.find(s => s.role === wantedRole) || slots.find(s => s.role !== 'chat_box') || slots[0];
+      if (!targetSlot) return;
+
+      const cutPx = Number(sceneLayouts.cut_radius ?? 14);
+      const pl = pkt.player;
+
+      if (!dossierCardEl) {
+        dossierCardEl = document.createElement('div');
+        dossierCardEl.className = 'studio-dossier-card';
+        uiLayer.appendChild(dossierCardEl);
+      }
+      dossierCardEl.style.left = (targetSlot.x * 100) + 'vw';
+      dossierCardEl.style.top = (targetSlot.y * 100) + 'vh';
+      dossierCardEl.style.width = (targetSlot.w * 100) + 'vw';
+      dossierCardEl.style.height = (targetSlot.h * 100) + 'vh';
+      dossierCardEl.style.clipPath = 'polygon(' + cutPx + 'px 0, 100% 0, 100% calc(100% - ' + cutPx + 'px), calc(100% - ' + cutPx + 'px) 100%, 0 100%, 0 ' + cutPx + 'px)';
+
+      if (!animateEntry && dossierCardEl.dataset.playerKey === pl.key) {
+        dossierCardEl.classList.add('is-open');
+        return;
+      }
+      dossierCardEl.dataset.playerKey = pl.key || '';
+
+      const roleOrder = [
+        { k: 'citizen', cls: 'r-citizen' },
+        { k: 'sheriff', cls: 'r-sheriff' },
+        { k: 'mafia',   cls: 'r-mafia' },
+        { k: 'don',     cls: 'r-don' }
+      ];
+
+      const bestUsedKeys = new Set();
+      const bestPairRows = [];
+      const pickBestBlk = (pl.pairs?.best_black || []).find(x => x.black_wr >= 50);
+      if (pickBestBlk) { bestUsedKeys.add(pickBestBlk.key); bestPairRows.push({ tag: 'ЧЁРНЫЕ', cls: 'blk', p: pickBestBlk, wr: pickBestBlk.black_wr, w: pickBestBlk.black_wins, g: pickBestBlk.black_games }); }
+      const pickBestRed = (pl.pairs?.best_red || []).find(x => x.red_wr >= 50 && !bestUsedKeys.has(x.key)) || (pl.pairs?.best_red || []).find(x => x.red_wr >= 50);
+      if (pickBestRed) { bestUsedKeys.add(pickBestRed.key); bestPairRows.push({ tag: 'КРАСНЫЕ', cls: 'red', p: pickBestRed, wr: pickBestRed.red_wr, w: pickBestRed.red_wins, g: pickBestRed.red_games }); }
+
+      const worstUsedKeys = new Set();
+      const worstPairRows = [];
+      const pickWorstBlk = (pl.pairs?.worst_black || []).find(x => x.black_wr < 50 && !bestUsedKeys.has(x.key)) || (pl.pairs?.worst_black || []).find(x => x.black_wr < 50);
+      if (pickWorstBlk) { worstUsedKeys.add(pickWorstBlk.key); worstPairRows.push({ tag: 'ЧЁРНЫЕ', cls: 'blk', p: pickWorstBlk, wr: pickWorstBlk.black_wr, w: pickWorstBlk.black_wins, g: pickWorstBlk.black_games }); }
+      const pickWorstRed = (pl.pairs?.worst_red || []).find(x => x.red_wr < 50 && !bestUsedKeys.has(x.key) && !worstUsedKeys.has(x.key)) || (pl.pairs?.worst_red || []).find(x => x.red_wr < 50 && !worstUsedKeys.has(x.key));
+      if (pickWorstRed) { worstUsedKeys.add(pickWorstRed.key); worstPairRows.push({ tag: 'КРАСНЫЕ', cls: 'red', p: pickWorstRed, wr: pickWorstRed.red_wr, w: pickWorstRed.red_wins, g: pickWorstRed.red_games }); }
+
+      const renderPairItem = (it, isBad) => {
+        const ava = it.p.photo_url
+          ? '<img class="sd-p-ava" src="' + escapeHtml(it.p.photo_url) + '" alt="" onload="this.style.display=\'block\'" onerror="this.remove()">'
+          : '';
+        return '<div class="sd-pair-row">' +
+          '<div class="sd-p-left"><span class="sd-p-tag ' + it.cls + '">' + it.tag + '</span>' + ava + '<span class="sd-p-nick">' + escapeHtml(it.p.nickname) + '</span></div>' +
+          '<span class="sd-p-stat' + (isBad ? ' bad' : '') + '">' + it.wr + '%<small>' + it.w + ' ИЗ ' + it.g + '</small></span>' +
+        '</div>';
+      };
+
+      let sparksHtml = '';
+      for (let i = 0; i < 14; i++) {
+        const sz = (3 + (i % 4)).toFixed(0);
+        const left = ((i * 7.3) % 34).toFixed(1);
+        const dur = (5.5 + (i % 5) * 1.1).toFixed(1);
+        const del = (i * 0.4).toFixed(1);
+        sparksHtml += '<span class="sd-spark" style="width:' + sz + 'px;height:' + sz + 'px;left:' + left + '%;animation-duration:' + dur + 's;animation-delay:' + del + 's;"></span>';
+      }
+
+      const pluralTimes = (n) => {
+        const mod10 = n % 10, mod100 = n % 100;
+        return (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) ? 'РАЗА' : 'РАЗ';
+      };
+      const fs = pl.first_shot || {};
+      const fsCount = fs.times || 0;
+      const fsHtml = fsCount + ' ' + pluralTimes(fsCount) + '<span class="sd-f-sub">(' + (fs.rate_pct || 0) + '% ИГР)</span>';
+      const lhGoodHits = (Number(fs.lh_2of3) || 0) + (Number(fs.lh_3of3) || 0);
+      const lhPts = Number(pl.lh_points || 0);
+      const lhHtml = (lhPts > 0 || lhGoodHits > 0)
+        ? ('+' + lhPts.toFixed(2).replace(/\.00$/, '') + ' Б.<span class="sd-f-sub">2+ ЧЁРН: ' + lhGoodHits + '</span>')
+        : (fs.lh_attempts > 0 ? ('0 БАЛЛОВ<span class="sd-f-sub">ПОПЫТОК: ' + fs.lh_attempts + '</span>') : 'НЕ УБИВАЛИ В 1 НОЧЬ');
+      const seatHtml = pl.best_seat
+        ? ('СЛОТ №' + pl.best_seat.seat + ' · ' + pl.best_seat.wr + '%<span class="sd-f-sub">(' + pl.best_seat.wins + '/' + pl.best_seat.games + ')</span>')
+        : 'НЕТ ДАННЫХ';
+      const streakHtml = (pl.max_win_streak || 0) + ' ПОБЕД<span class="sd-f-sub">ДОП В ' + Math.round(pl.dop_rate || 0) + '%</span>';
+      const rankTag = pl.series_rank ? ('ОТБОРЫ #' + pl.series_rank) : ('МЕСТО #' + (pl.rank || 1));
+
+      dossierCardEl.innerHTML =
+        '<div class="sd-watermark">' + escapeHtml(pl.nickname || tournamentName) + '</div>' +
+        '<div class="sd-sparks">' + sparksHtml + '</div>' +
+        '<div class="sd-inner">' +
+          '<div class="sd-hero-col">' +
+            '<div class="sd-hero-aura"></div>' +
+            (pl.photo_url ? '<img class="sd-hero-photo" src="' + escapeHtml(pl.photo_url) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+            '<div class="sd-hero-plate">' +
+              '<div class="sd-hero-kicker">' + escapeHtml(rankTag) + ' · ОТБОРОВ: ' + (pl.stages_played || 1) + '</div>' +
+              '<div class="sd-hero-nick">' + escapeHtml(pl.nickname) + '</div>' +
+              '<div class="sd-hero-kpis">' +
+                '<div><div class="sd-hkpi-val" data-sd-num="' + pl.games + '" data-sd-dec="0">' + pl.games + '</div><div class="sd-hkpi-lbl">ИГР</div></div>' +
+                '<div><div class="sd-hkpi-val accent" data-sd-num="' + pl.winrate + '" data-sd-dec="1" data-sd-suf="%">' + pl.winrate + '%</div><div class="sd-hkpi-lbl">ВИНРЕЙТ</div></div>' +
+                '<div><div class="sd-hkpi-val" data-sd-num="' + pl.avg_points + '" data-sd-dec="2">' + Number(pl.avg_points || 0).toFixed(2) + '</div><div class="sd-hkpi-lbl">СРЕД. БАЛЛ</div></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sd-data-col">' +
+            '<div class="sd-head">' +
+              '<div class="sd-head-left">' +
+                '<div class="sd-head-title">ДОСЬЕ ФИНАЛИСТА</div>' +
+                '<div class="sd-head-sub">' + escapeHtml(pkt.seriesTitle || tournamentName) + ' · ОТБОРОЧНАЯ СЕРИЯ</div>' +
+              '</div>' +
+              '<div class="sd-head-pills">' +
+                '<div class="sd-top-pill"><b class="gold" data-sd-num="' + pl.total_points + '" data-sd-dec="2">' + pl.total_points + '</b><small>СУММА БАЛЛОВ</small></div>' +
+                '<div class="sd-top-pill"><b data-sd-num="' + pl.dop_points + '" data-sd-dec="2">' + pl.dop_points + '</b><small>ДОП. БАЛЛЫ</small></div>' +
+                '<div class="sd-top-pill"><b>' + (pl.mvp_games || 0) + '</b><small>MVP ПАРТИЙ</small></div>' +
+                (logoUrl ? '<img class="sd-brand-logo" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="sd-roles-grid">' +
+              roleOrder.map((ro, idx) => {
+                const rd = pl.roles?.[ro.k] || { label: ro.k, count: 0, draw_pct: 0, wins: 0, wr: 0 };
+                return '<div class="sd-role-box ' + ro.cls + '" style="animation-delay:' + (90 + idx * 55) + 'ms;">' +
+                  '<div class="sd-r-top"><span class="sd-r-name">' + escapeHtml(rd.label) + '</span><span class="sd-r-draw">' + rd.count + ' · ' + rd.draw_pct + '%</span></div>' +
+                  '<div class="sd-r-wr-row"><span class="sd-r-wr" data-sd-num="' + rd.wr + '" data-sd-dec="1" data-sd-suf="%">' + rd.wr + '%</span><span class="sd-r-wl">' + rd.wins + 'В / ' + (rd.count - rd.wins) + 'П</span></div>' +
+                  '<div class="sd-r-bar"><div class="sd-r-fill" style="width:' + Math.max(4, rd.wr) + '%;"></div></div>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+            '<div class="sd-pairs-grid">' +
+              '<div class="sd-pair-panel">' +
+                '<div class="sd-pair-head"><span>ЛУЧШИЕ ПАРЫ В ФИНАЛЕ</span><span>ВИНРЕЙТ</span></div>' +
+                (bestPairRows.length ? bestPairRows.map(x => renderPairItem(x, false)).join('') : '<div class="sd-pair-row"><span class="sd-p-nick" style="opacity:.55;">Мало совместных игр с финалистами</span></div>') +
+              '</div>' +
+              '<div class="sd-pair-panel">' +
+                '<div class="sd-pair-head is-worst"><span>АНТИПАРЫ В ФИНАЛЕ</span><span>ВИНРЕЙТ</span></div>' +
+                (worstPairRows.length ? worstPairRows.map(x => renderPairItem(x, true)).join('') : '<div class="sd-pair-row"><span class="sd-p-nick" style="opacity:.55;">Мало совместных игр с финалистами</span></div>') +
+              '</div>' +
+            '</div>' +
+            '<div class="sd-foot-strip">' +
+              '<div class="sd-f-cell"><span class="sd-f-lbl">УБИТ В 1-Ю НОЧЬ</span><span class="sd-f-val">' + fsHtml + '</span></div>' +
+              '<div class="sd-f-cell"><span class="sd-f-lbl">ОЧКИ ЗА ЛУЧШИЙ ХОД</span><span class="sd-f-val">' + lhHtml + '</span></div>' +
+              '<div class="sd-f-cell"><span class="sd-f-lbl">ЛУЧШИЙ ИГРОВОЙ СЛОТ</span><span class="sd-f-val">' + seatHtml + '</span></div>' +
+              '<div class="sd-f-cell"><span class="sd-f-lbl">МАКС. СЕРИЯ ПОБЕД</span><span class="sd-f-val">' + streakHtml + '</span></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      requestAnimationFrame(() => {
+        if (dossierCardEl) {
+          dossierCardEl.classList.add('is-open');
+          animateDossierNumbers(dossierCardEl);
+        }
+      });
     }
 
     function extractTwitchNick(raw) {
@@ -1334,6 +1748,17 @@
       refreshStandingsAndMeta();
     });
     sock.on('live_chat_message', (msg) => { if ((sceneLayouts.chat?.mode || 'builtin') === 'builtin') pushChatMessage(msg); });
+    sock.on('studio_player_dossier', (pkt = {}) => {
+      if (pkt.tournamentId && pkt.tournamentId !== tournamentId) return;
+      renderStudioDossier(pkt, true);
+    });
+
+    if (tournamentId && sceneKey === 'comm') {
+      fetch(apiBase + '/series-stats/active-dossier/' + encodeURIComponent(tournamentId))
+        .then(r => r.ok ? r.json() : null)
+        .then(pkt => { if (pkt && pkt.active) renderStudioDossier(pkt, true); })
+        .catch(() => {});
+    }
 
     loadInitial();
     requestAnimationFrame(renderSurroundFrame);

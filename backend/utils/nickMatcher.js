@@ -36,6 +36,17 @@ function normalizeExact(str) {
     .replace(/[\s_\-.,'"~!?()\[\]{}:;|/\\]+/g, '');
 }
 
+const LAT_TO_CYR_HOMOGLYPHS = {
+  'a': 'а', 'b': 'в', 'c': 'с', 'e': 'е', 'g': 'д', 'h': 'н', 'k': 'к',
+  'm': 'м', 'o': 'о', 'p': 'р', 't': 'т', 'u': 'и', 'x': 'х', 'y': 'у'
+};
+function toCyrHomoglyphKey(str) {
+  const clean = normalizeExact(str);
+  let out = '';
+  for (const ch of clean) out += LAT_TO_CYR_HOMOGLYPHS[ch] || ch;
+  return out;
+}
+
 const EN_WORD_EXCEPTIONS = [
   [/phoenix/g, 'феникс'],
   [/infinity/g, 'инфинити'],
@@ -190,12 +201,15 @@ function levenshtein(a, b) {
 function matchImportedPlayers(importedEntries, dbPlayers, dbAliases = []) {
   const byId = new Map(dbPlayers.map(p => [p.id, p]));
   const exactMap = new Map();
+  const homoglyphMap = new Map();
   const aliasMap = new Map();
   const phoneticBuckets = new Map();
 
   for (const p of dbPlayers) {
     const ex = normalizeExact(p.nickname);
     if (ex && !exactMap.has(ex)) exactMap.set(ex, p);
+    const hg = toCyrHomoglyphKey(p.nickname);
+    if (hg && !homoglyphMap.has(hg)) homoglyphMap.set(hg, p);
     const ph = toPhoneticSkeleton(p.nickname);
     if (ph) {
       if (!phoneticBuckets.has(ph)) phoneticBuckets.set(ph, []);
@@ -223,6 +237,12 @@ function matchImportedPlayers(importedEntries, dbPlayers, dbAliases = []) {
       const m = aliasMap.get(ex);
       usedIds.add(m.id);
       return { ...entry, clean_nickname: cleanNick, match_type: 'alias', confidence: 0.99, matched_player: { id: m.id, nickname: m.nickname, photo_url: m.photo_url } };
+    }
+    const hg = toCyrHomoglyphKey(cleanNick);
+    if (hg && hg.length >= 2 && homoglyphMap.has(hg)) {
+      const m = homoglyphMap.get(hg);
+      usedIds.add(m.id);
+      return { ...entry, clean_nickname: cleanNick, match_type: 'homoglyph', confidence: 0.96, matched_player: { id: m.id, nickname: m.nickname, photo_url: m.photo_url } };
     }
     if (ph && ph.length >= 2 && phoneticBuckets.has(ph)) {
       const candidates = phoneticBuckets.get(ph);

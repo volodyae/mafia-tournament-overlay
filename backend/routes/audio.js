@@ -78,7 +78,30 @@ async function syncDiskAndFetchTracks() {
     }
   }
 
+  let catalogByFile = new Map();
+  const catalogPath = path.join(AUDIO_DIR, 'catalog.json');
+  if (fs.existsSync(catalogPath)) {
+    try {
+      const rawCat = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+      for (const item of (Array.isArray(rawCat) ? rawCat : [])) {
+        if (item && item.filename) catalogByFile.set(item.filename, item);
+      }
+    } catch (_) {}
+  }
+
   for (const filename of diskFiles) {
+    const catItem = catalogByFile.get(filename);
+    const existing = dbByFile.get(filename);
+    // Если в Neon трек был записан как «Аудиотрек #...», а в catalog.json есть настоящее имя — обновляем!
+    if (existing && catItem && catItem.display_name && /^Аудиотрек|^track-/i.test(existing.display_name || '')) {
+      try {
+        const upd = await pool.query(
+          'UPDATE audio_tracks SET display_name = $1, artist = COALESCE($2, artist), title = COALESCE($3, title), duration_sec = CASE WHEN duration_sec = 0 THEN $4 ELSE duration_sec END WHERE id = $5 RETURNING *',
+          [catItem.display_name, catItem.artist || null, catItem.title || null, Number(catItem.duration_sec) || 0, existing.id]
+        );
+        if (upd.rows[0]) dbByFile.set(filename, upd.rows[0]);
+      } catch (_) {}
+    }
     if (!dbByFile.has(filename)) {
       try {
         const fullPath = path.join(AUDIO_DIR, filename);
@@ -86,14 +109,15 @@ async function syncDiskAndFetchTracks() {
         try { statSize = fs.statSync(fullPath).size; } catch (_) {}
         const probe = await probeAudioFile(fullPath);
         const cleaned = cleanDirtyTrackMetadata({ originalFilename: filename, probeTags: probe.tags });
-        const safeName = String(cleaned.displayName || filename).slice(0, 250);
-        const safeArtist = cleaned.artist ? String(cleaned.artist).slice(0, 155) : null;
-        const safeTitle = cleaned.title ? String(cleaned.title).slice(0, 195) : null;
+        const safeName = String((catItem && catItem.display_name) || cleaned.displayName || filename).slice(0, 250);
+        const safeArtist = (catItem && catItem.artist) ? String(catItem.artist).slice(0, 155) : (cleaned.artist ? String(cleaned.artist).slice(0, 155) : null);
+        const safeTitle = (catItem && catItem.title) ? String(catItem.title).slice(0, 195) : (cleaned.title ? String(cleaned.title).slice(0, 195) : null);
+        const safeDur = (catItem && Number(catItem.duration_sec)) || probe.durationSec || 0;
         const safeFile = String(filename).slice(0, 250);
         const ins = await pool.query(
           'INSERT INTO audio_tracks (id, filename, display_name, artist, title, duration_sec, size_bytes) ' +
           'VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (filename) DO UPDATE SET size_bytes = EXCLUDED.size_bytes RETURNING *',
-          [uuidv4(), safeFile, safeName, safeArtist, safeTitle, probe.durationSec || 0, statSize]
+          [uuidv4(), safeFile, safeName, safeArtist, safeTitle, safeDur, statSize]
         );
         if (ins.rows[0]) dbByFile.set(filename, ins.rows[0]);
       } catch (fileErr) {

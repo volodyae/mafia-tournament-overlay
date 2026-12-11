@@ -342,6 +342,28 @@ async revokeTournamentAccess(tournamentId, userId) {
 },
   async getCardPenalties(gameId) {
     return this.request(`/games/${gameId}/card-penalties`);
+  },
+  async syncSeriesStats(url, tournamentId = '', finalistsOnly = true) {
+    return this.request('/series-stats/sync', {
+      method: 'POST',
+      body: JSON.stringify({ url, tournamentId, finalistsOnly })
+    });
+  },
+  async getSeriesSnapshots() {
+    return this.request('/series-stats/snapshots');
+  },
+  async getSeriesSnapshot(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.key) qs.set('key', params.key);
+    if (params.tournamentId) qs.set('tournamentId', params.tournamentId);
+    qs.set('finalistsOnly', params.finalistsOnly === false ? '0' : '1');
+    return this.request('/series-stats/snapshot?' + qs.toString());
+  },
+  async broadcastStudioDossier(payload) {
+    return this.request('/series-stats/broadcast-dossier', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
   }
 };
 

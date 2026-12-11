@@ -42,6 +42,7 @@ const gamesRouter = require('./routes/games');
 const uploadRouter = require('./routes/upload');
 const audioRouter = require('./routes/audio');
 const importRouter = require('./routes/import');
+const seriesStatsRouter = require('./routes/seriesStats');
 
 // API Routes
 app.use('/api/auth', authRouter);
@@ -51,6 +52,7 @@ app.use('/api/games', gamesRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/audio', audioRouter);
 app.use('/api/import', importRouter);
+app.use('/api/series-stats', seriesStatsRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
 app.use('/audio', express.static(path.join(__dirname, '../frontend/audio'), { maxAge: '7d' }));
 
@@ -110,6 +112,14 @@ async function ensureLatestSchema() {
         ALTER COLUMN size_bytes TYPE BIGINT;
       CREATE INDEX IF NOT EXISTS idx_audio_tracks_created ON audio_tracks(created_at DESC);
       ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS scene_layouts JSONB NOT NULL DEFAULT '{}'::jsonb;
+      CREATE TABLE IF NOT EXISTS series_analytics_snapshots (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        series_key VARCHAR(120) NOT NULL UNIQUE,
+        title VARCHAR(200) NOT NULL,
+        source_url VARCHAR(500),
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
     `);
     console.log('✅ Database schema verified (010-015 ready)');
   } catch (e) {

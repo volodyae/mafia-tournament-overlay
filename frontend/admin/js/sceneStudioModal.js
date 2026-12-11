@@ -138,6 +138,7 @@
       widget_url: ''
     },
     auto_logo_palette: true,
+    hide_standings: false,
     cut_radius: 14,
     scenes: defaultScenes(1)
   };
@@ -203,8 +204,8 @@
       const g = ins.find(n => /стол|table|srt|зал/i.test(n));
       if (g) state.sources.table_cam = g;
     }
-    if (!state.sources.comm_cam) {
-      const g = ins.find(n => /комм|веб|cam|comm|студ/i.test(n));
+    if (!state.sources.comm_cam || /^фон|bg|муз|микрофон|mic/i.test(state.sources.comm_cam)) {
+      const g = ins.find(n => !(/фон|bg|муз|music|микрофон|mic|звук/i.test(n)) && (/веб|cam|комм|comm|студ/i.test(n)));
       if (g) state.sources.comm_cam = g;
     }
     if (!state.sources.table_audio) {
@@ -239,6 +240,7 @@
       profile: state.profile,
       cut_radius: Number(state.cut_radius) || 14,
       auto_logo_palette: state.auto_logo_palette !== false,
+      hide_standings: Boolean(state.hide_standings),
       stinger: {
         major_ms: Number(state.stinger.major_ms) || 1500,
         dn_ms: Number(state.stinger.dn_ms) || 560
@@ -447,9 +449,18 @@
         const slots = (scObj.slots || []).filter(s => s.enabled !== false);
 
         const expectedPlayersName = 'ML_Players_' + scKey + '_T' + state.tableNum;
+        const keepSet = new Set([
+          state.sources.table_cam, state.sources.comm_cam,
+          state.chat.mode === 'obs_source' ? state.sources.chat_source : '',
+          state.sources.comm_mic, state.sources.bg_music,
+          'ML_Frame_' + scKey + '_T' + state.tableNum,
+          expectedPlayersName,
+          'ML_Stinger_T' + state.tableNum
+        ].filter(Boolean));
         for (const [sName, sId] of Array.from(itemMap.entries())) {
           const isDupPlayers = /^ML_Players_/i.test(sName) && sName !== expectedPlayersName;
-          if (sName === ('ML_Players_T' + state.tableNum) || /^ML_BG_/i.test(sName) || isDupPlayers) {
+          const isStaleBgOrCam = /^фон/i.test(sName) || /^ML_BG_/i.test(sName) || (!keepSet.has(sName) && /веб|комм|стол|srt/i.test(sName));
+          if (sName === ('ML_Players_T' + state.tableNum) || isDupPlayers || isStaleBgOrCam) {
             await callObsRpc('obs_call', { requestType: 'RemoveSceneItem', requestData: { sceneName, sceneItemId: sId } });
             itemMap.delete(sName);
           }
@@ -789,6 +800,14 @@
             '</div>' +
 
             '<div style="border-top:1px solid #1E2230;padding-top:10px;">' +
+              '<div class="mls-sec-title">Режим секретности таблицы</div>' +
+              '<label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;padding:8px 10px;border-radius:6px;border:1px solid ' + (state.hide_standings ? 'rgba(229,169,60,0.55)' : '#252A3A') + ';background:' + (state.hide_standings ? 'rgba(229,169,60,0.10)' : '#090B10') + ';cursor:pointer;font-size:12px;color:#E2E8F0;line-height:1.35;">' +
+                '<input type="checkbox" id="mlsHideStandingsChk" style="margin-top:2px;" ' + (state.hide_standings ? 'checked' : '') + '>' +
+                '<span><strong>Скрыть баллы и Топ-5 в Студии и Перерыве</strong><br><span style="font-size:11px;color:#94A3B8;">Защита от «игры в таблицу»: заменяет очки лидеров на нейтральный состав стола и статус серии</span></span>' +
+              '</label>' +
+            '</div>' +
+
+            '<div style="border-top:1px solid #1E2230;padding-top:10px;">' +
               '<div class="mls-sec-title">Мультичат (Ночь + Студия + Перерыв)</div>' +
               '<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">' +
                 '<div class="mls-fg">' +
@@ -889,6 +908,8 @@
       }
     };
     backEl.querySelector('#mlsAutoLogoPalChk').onchange = (e) => { state.auto_logo_palette = e.target.checked; };
+    const hsChk = backEl.querySelector('#mlsHideStandingsChk');
+    if (hsChk) hsChk.onchange = (e) => { state.hide_standings = e.target.checked; };
 
     backEl.querySelector('#mlsResetSceneBtn').onclick = () => {
       state.scenes[state.activeScene] = defaultScenes(state.tableNum)[state.activeScene];
@@ -992,6 +1013,7 @@
         if (t.scene_layouts && typeof t.scene_layouts === 'object') {
           if (t.scene_layouts.profile) state.profile = t.scene_layouts.profile;
           if (typeof t.scene_layouts.auto_logo_palette === 'boolean') state.auto_logo_palette = t.scene_layouts.auto_logo_palette;
+          if (typeof t.scene_layouts.hide_standings === 'boolean') state.hide_standings = t.scene_layouts.hide_standings;
           if (t.scene_layouts.stinger) state.stinger = { ...state.stinger, ...t.scene_layouts.stinger };
           if (t.scene_layouts.chat) state.chat = { ...state.chat, ...t.scene_layouts.chat };
           if (t.scene_layouts.scenes) {
