@@ -184,9 +184,9 @@
 
   /* Левый паспортный блок Lower Deck */
   .deck-brand-col {
-    flex: 0 0 auto; min-width: 10.4vw; max-width: 13.0vw;
-    padding-right: 1.05vw;
-    border-right: 1px solid rgba(255,255,255,0.11);
+    flex: 0 0 auto; width: 11.4vw;
+    padding-right: 1.15vw;
+    border-right: 1px solid rgba(255,255,255,0.12);
     display: flex; flex-direction: column; justify-content: center; gap: 0.36vh;
   }
   .deck-eyebrow {
@@ -210,8 +210,8 @@
     50% { transform: scaleY(1); opacity: 1; }
   }
   .deck-main-heading {
-    font-family: var(--font-display); font-size: 1.72vw; font-weight: 700;
-    letter-spacing: 0.035em; line-height: 1.04; color: #FFFFFF;
+    font-family: var(--font-display); font-size: 1.44vw; font-weight: 700;
+    letter-spacing: 0.03em; line-height: 1.05; color: #FFFFFF;
     text-transform: uppercase; white-space: nowrap;
   }
   .deck-sub-caption {
@@ -219,45 +219,60 @@
     letter-spacing: 0.06em; color: rgba(226,232,240,0.68); white-space: nowrap;
   }
 
-  /* Сетка ТОП-5 лидеров с мини-портретами */
+  /* Сетка ТОП-5 лидеров: портрет с бейджем места + двухэтажный стек (Полный ник сверху, контрастные баллы снизу) */
   .st-leaders-grid {
     flex: 1 1 auto; min-width: 0;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.58vw;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.52vw;
   }
   .st-leader-card {
     position: relative;
-    background: linear-gradient(180deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.022) 100%);
-    border: 1px solid rgba(255,255,255,0.09);
-    border-top: 2px solid rgba(255,255,255,0.18);
-    border-radius: 5px; padding: 0.65vh 0.62vw;
-    display: flex; align-items: center; justify-content: space-between; gap: 0.45vw; min-width: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.024) 100%);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-top: 2px solid rgba(255,255,255,0.22);
+    border-radius: 6px; padding: 0.62vh 0.56vw;
+    display: flex; align-items: center; gap: 0.52vw; min-width: 0;
   }
   .st-leader-card.rank-1 {
-    background: linear-gradient(135deg, rgba(var(--accent-b-rgb), 0.22) 0%, rgba(255,255,255,0.035) 100%);
-    border-color: rgba(var(--accent-b-rgb), 0.46);
-    border-top-color: var(--accent-b);
+    background: linear-gradient(135deg, rgba(245, 184, 65, 0.20) 0%, rgba(var(--accent-a-rgb), 0.14) 100%);
+    border-color: rgba(245, 184, 65, 0.48);
+    border-top-color: #F5B841;
   }
-  .st-l-left { display: flex; align-items: center; gap: 0.46vw; min-width: 0; }
-  .st-l-rank {
-    width: 1.48vw; height: 1.48vw; border-radius: 3px; flex-shrink: 0;
-    background: rgba(255,255,255,0.09); color: #F1F5F9;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-family: var(--font-display); font-size: 0.96vw; font-weight: 700;
+  .st-l-media {
+    position: relative; width: 2.35vw; height: 2.55vw; flex-shrink: 0;
+    border-radius: 4px; overflow: hidden;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16);
   }
-  .st-leader-card.rank-1 .st-l-rank { background: var(--accent-b); color: #080A10; }
   .st-l-ava {
-    width: 1.85vw; height: 2.0vw; border-radius: 3px; object-fit: cover; object-position: center top;
-    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); flex-shrink: 0;
+    width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block;
+  }
+  .st-l-rank {
+    position: absolute; left: 0; bottom: 0;
+    min-width: 1.05vw; height: 1.05vw; padding: 0 3px; border-radius: 0 3px 0 0;
+    background: rgba(9,12,19,0.92); color: #F8FAFC;
+    border-top: 1px solid rgba(255,255,255,0.22); border-right: 1px solid rgba(255,255,255,0.22);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 0.72vw; font-weight: 700; line-height: 1;
+  }
+  .st-leader-card.rank-1 .st-l-rank { background: #F5B841; color: #080A10; border-color: #FDE68A; }
+  .st-l-info {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: 0.18vh;
   }
   .st-l-nick {
-    font-family: var(--font-display); font-size: 1.08vw; font-weight: 600;
-    letter-spacing: 0.02em; color: #FFFFFF;
+    font-family: var(--font-display); font-size: 1.02vw; font-weight: 700;
+    letter-spacing: 0.02em; line-height: 1.1; color: #FFFFFF;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .st-l-pts {
-    font-family: var(--font-display); font-size: 1.20vw; font-weight: 700;
-    color: var(--accent-b); font-variant-numeric: tabular-nums; flex-shrink: 0;
+    font-family: var(--font-display); font-size: 0.96vw; font-weight: 700;
+    line-height: 1.05; color: #E2E8F0; font-variant-numeric: tabular-nums;
   }
+  .st-l-pts small {
+    font-family: var(--font-ui); font-size: 0.56vw; font-weight: 700;
+    letter-spacing: 0.08em; color: rgba(226,232,240,0.58); margin-left: 3px;
+  }
+  .st-leader-card.rank-1 .st-l-pts { color: #FBBF24; }
+  .st-leader-card.rank-1 .st-l-pts small { color: rgba(251,191,36,0.78); }
 
   /* Сетка 10 участников текущего стола (когда идёт Игра 1 или ротация в Студии) */
   .st-seating-grid {
@@ -824,8 +839,11 @@
                 const pts = Number(p.total_score ?? p.score ?? 0).toFixed(2).replace(/\.00$/, '');
                 const ava = p.photo_url ? '<img class="st-l-ava" src="' + escapeHtml(p.photo_url) + '" alt="" onerror="this.style.display=\'none\'">' : '';
                 return '<div class="st-leader-card' + (idx === 0 ? ' rank-1' : '') + '">' +
-                  '<div class="st-l-left"><span class="st-l-rank">' + (idx + 1) + '</span>' + ava + '<span class="st-l-nick">' + escapeHtml(p.nickname || 'Игрок') + '</span></div>' +
-                  '<span class="st-l-pts">' + pts + '</span>' +
+                  '<div class="st-l-media">' + ava + '<span class="st-l-rank">' + (idx + 1) + '</span></div>' +
+                  '<div class="st-l-info">' +
+                    '<span class="st-l-nick">' + escapeHtml(p.nickname || 'Игрок') + '</span>' +
+                    '<span class="st-l-pts">' + pts + '<small>БАЛЛА</small></span>' +
+                  '</div>' +
                 '</div>';
               }).join('') +
             '</div>' +
