@@ -5,6 +5,7 @@ const cors = require('cors');
 require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 const app = express();
+app.set('trust proxy', 1);
 const path = require('path');
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -92,17 +93,25 @@ async function ensureLatestSchema() {
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         filename VARCHAR(255) NOT NULL UNIQUE,
         display_name VARCHAR(255) NOT NULL,
-        artist VARCHAR(140),
-        title VARCHAR(180),
-        duration_sec INTEGER DEFAULT 0,
-        size_bytes INTEGER DEFAULT 0,
+        artist VARCHAR(160),
+        title VARCHAR(200),
+        duration_sec NUMERIC(8,2) DEFAULT 0,
+        size_bytes BIGINT DEFAULT 0,
         bitrate_kbps INTEGER DEFAULT 128,
         owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      ALTER TABLE audio_tracks
+        ADD COLUMN IF NOT EXISTS uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        ALTER COLUMN artist TYPE VARCHAR(160),
+        ALTER COLUMN title TYPE VARCHAR(200),
+        ALTER COLUMN duration_sec TYPE NUMERIC(8,2),
+        ALTER COLUMN size_bytes TYPE BIGINT;
       CREATE INDEX IF NOT EXISTS idx_audio_tracks_created ON audio_tracks(created_at DESC);
+      ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS scene_layouts JSONB NOT NULL DEFAULT '{}'::jsonb;
     `);
-    console.log('✅ Database schema verified (010-014 ready)');
+    console.log('✅ Database schema verified (010-015 ready)');
   } catch (e) {
     console.warn('⚠️ Schema auto-check warning:', e.message);
   }

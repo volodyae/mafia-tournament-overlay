@@ -1,25 +1,18 @@
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
+const { smartMatchScore } = require('../utils/nickMatcher');
 
 class Player {
-    // Получить всех игроков
     static async getAll() {
-        const result = await pool.query(
-            'SELECT * FROM players ORDER BY nickname ASC'
-        );
+        const result = await pool.query('SELECT * FROM players ORDER BY nickname ASC');
         return result.rows;
     }
 
-    // Получить игрока по ID
     static async getById(id) {
-        const result = await pool.query(
-            'SELECT * FROM players WHERE id = $1',
-            [id]
-        );
+        const result = await pool.query('SELECT * FROM players WHERE id = $1', [id]);
         return result.rows[0];
     }
 
-    // Создать нового игрока
     static async create({ nickname, photo_url }) {
         const id = uuidv4();
         const result = await pool.query(
@@ -29,7 +22,6 @@ class Player {
         return result.rows[0];
     }
 
-    // Обновить игрока
     static async update(id, { nickname, photo_url }) {
         const result = await pool.query(
             'UPDATE players SET nickname = $1, photo_url = $2 WHERE id = $3 RETURNING *',
@@ -38,22 +30,22 @@ class Player {
         return result.rows[0];
     }
 
-    // Удалить игрока
     static async delete(id) {
-        const result = await pool.query(
-            'DELETE FROM players WHERE id = $1 RETURNING *',
-            [id]
-        );
+        const result = await pool.query('DELETE FROM players WHERE id = $1 RETURNING *', [id]);
         return result.rows[0];
     }
 
-    // Поиск игроков по nickname
     static async search(query) {
-        const result = await pool.query(
-            'SELECT * FROM players WHERE nickname ILIKE $1 ORDER BY nickname ASC',
-            [`%${query}%`]
-        );
-        return result.rows;
+        const q = String(query || '').trim();
+        const all = await pool.query('SELECT * FROM players ORDER BY nickname ASC');
+        if (!q) return all.rows;
+        const scored = [];
+        for (const row of all.rows) {
+            const score = smartMatchScore(row.nickname, q);
+            if (score > 0) scored.push({ row, score });
+        }
+        scored.sort((a, b) => b.score - a.score || String(a.row.nickname).localeCompare(String(b.row.nickname), 'ru'));
+        return scored.map(s => s.row);
     }
 }
 

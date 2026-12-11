@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MafLegend Broadcast Stage v31 · 30FPS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@600;700;800&family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Inter:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Tektur:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent-a: #C41E3A;
+    --accent-b: #E5A93C;
+    --accent-a-rgb: 196, 30, 58;
+    --accent-b-rgb: 229, 169, 60;
+    --font-display: 'Oswald', sans-serif;
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --pad-x-left: 2.4vw;
+    --pad-x-right: 2.4vw;
+  }
+  body[data-font="bebas"]  { --font-display: 'Sofia Sans Extra Condensed', 'Oswald', sans-serif; }
+  body[data-font="fira"]   { --font-display: 'Fira Sans Extra Condensed', 'Oswald', sans-serif; }
+  body[data-font="alumni"] { --font-display: 'Alumni Sans', 'Oswald', sans-serif; }
+  body[data-font="tektur"] { --font-display: 'Tektur', 'Oswald', sans-serif; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: transparent !important;
+    font-family: var(--font-ui);
+    color: #F8FAFC; user-select: none;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  #previewMonitors { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  .preview-monitor {
+    position: absolute;
+    background: radial-gradient(circle at 50% 42%, #121622 0%, #06080D 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.45vh;
+  }
+  .preview-monitor-title {
+    font-family: var(--font-display); font-size: 1.35vw; font-weight: 700;
+    letter-spacing: 0.08em; color: rgba(255,255,255,0.48); text-transform: uppercase;
+  }
+  .preview-monitor-sub {
+    font-family: var(--font-ui); font-size: 0.66vw; font-weight: 700;
+    letter-spacing: 0.20em; color: rgba(var(--accent-b-rgb), 0.72); text-transform: uppercase;
+  }
+
+  #surroundCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; }
+  #chromeSvg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 12; pointer-events: none; }
+
+  /* ================== ВЕРХНЯЯ ЭФИРНАЯ ШИНА (СТРОГО ПО ОСЯМ СЛОТОВ СЦЕНЫ) ================== */
+  .masthead {
+    position: fixed; top: 0; left: 0; right: 0; height: 7.0vh;
+    padding-left: var(--pad-x-left); padding-right: var(--pad-x-right);
+    display: none; align-items: center; justify-content: space-between;
+    z-index: 20;
+    background: linear-gradient(180deg, rgba(6,8,13,0.96) 0%, rgba(9,12,19,0.88) 100%);
+    border-bottom: 1px solid rgba(255,255,255,0.09);
+    box-shadow: 0 10px 32px rgba(0,0,0,0.55);
+    pointer-events: none;
+  }
+  body.has-masthead .masthead { display: flex; }
+  .masthead::after {
+    content: ''; position: absolute; left: var(--pad-x-left); right: var(--pad-x-right); bottom: -1px; height: 2px;
+    background: linear-gradient(90deg, var(--accent-a) 0%, rgba(var(--accent-b-rgb), 0.85) 38%, rgba(255,255,255,0.12) 70%, var(--accent-a) 100%);
+    opacity: 0.85;
+  }
+
+  .mh-left { display: flex; align-items: center; gap: 0.9vw; min-width: 0; }
+  .mh-accent-pill {
+    width: 4px; height: 3.3vh; border-radius: 1px; flex-shrink: 0;
+    background: linear-gradient(180deg, var(--accent-b) 0%, var(--accent-a) 100%);
+    box-shadow: 0 0 12px rgba(var(--accent-a-rgb), 0.55);
+  }
+  .mh-logo {
+    height: 4.3vh; max-width: 7.2vw; object-fit: contain; display: none; flex-shrink: 0;
+    filter: drop-shadow(0 2px 10px rgba(0,0,0,0.88));
+  }
+  .mh-title-group { display: flex; align-items: baseline; gap: 0.8vw; min-width: 0; }
+  .mh-title {
+    font-family: var(--font-display); font-weight: 700; font-size: 1.72vw;
+    letter-spacing: 0.045em; line-height: 1; color: #FFFFFF;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mh-stage-tag {
+    font-family: var(--font-ui); font-size: 0.72vw; font-weight: 800;
+    letter-spacing: 0.15em; color: #F8FAFC;
+    text-transform: uppercase; padding: 0.30vh 0.64vw;
+    border-radius: 3px; background: rgba(255,255,255,0.075);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-left: 2px solid var(--accent-b); white-space: nowrap;
+  }
+
+  .mh-right { display: flex; align-items: center; gap: 0.65vw; flex-shrink: 0; }
+  .mh-meta-pill {
+    height: 3.7vh; padding: 0 0.95vw;
+    display: inline-flex; align-items: center; gap: 0.5vw;
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-left: 3px solid var(--accent-b);
+    border-radius: 4px;
+    font-family: var(--font-display); font-weight: 600; font-size: 1.16vw;
+    letter-spacing: 0.055em; color: #F8FAFC; text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+  .mh-meta-pill small {
+    font-family: var(--font-ui); font-size: 0.66vw; font-weight: 700;
+    letter-spacing: 0.14em; color: rgba(255,255,255,0.52);
+  }
+  .mh-live-tag {
+    height: 3.7vh; padding: 0 0.85vw;
+    display: inline-flex; align-items: center; gap: 0.42vw;
+    background: linear-gradient(135deg, rgba(var(--accent-a-rgb), 0.92) 0%, rgba(var(--accent-a-rgb), 0.68) 100%);
+    border: 1px solid rgba(255,255,255,0.22); border-radius: 4px;
+    font-family: var(--font-ui); font-size: 0.78vw; font-weight: 800;
+    letter-spacing: 0.16em; color: #FFFFFF; text-transform: uppercase;
+    box-shadow: 0 4px 18px rgba(var(--accent-a-rgb), 0.36);
+  }
+  .mh-live-tag i {
+    width: 7px; height: 7px; border-radius: 50%; background: #FFFFFF;
+    animation: liveDot30 2s steps(60, end) infinite;
+  }
+  @keyframes liveDot30 {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.82); }
+  }
+
+  /* ================== ПОДИУМ КАРТОЧЕК НА СЦЕНЕ НОЧЬ ================== */
+  .night-Roster-Rail {
+    position: fixed; left: 1.8vw; right: 1.8vw; bottom: 1.1vh; height: 23.6vh;
+    z-index: 9; pointer-events: none; display: none;
+    background: linear-gradient(180deg, rgba(9,12,19,0.0) 0%, rgba(8,10,16,0.72) 38%, rgba(6,8,13,0.92) 100%);
+    border-bottom: 2px solid rgba(var(--accent-a-rgb), 0.65);
+    border-radius: 0 0 8px 8px;
+  }
+  body.is-night-scene .night-Roster-Rail { display: block; }
+  .night-Roster-Rail::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-b-rgb), 0.38) 20%, rgba(255,255,255,0.12) 50%, rgba(var(--accent-a-rgb), 0.38) 80%, transparent 100%);
+  }
+
+  /* ================== BROADCAST LOWER DECK (СТУДИЯ И ПЕРЕРЫВ — НАСЫЩЕННАЯ ТЕЛЕМЕТРИЯ) ================== */
+  .lower-deck {
+    position: fixed; z-index: 22;
+    background:
+      linear-gradient(90deg, rgba(var(--accent-a-rgb), 0.14) 0%, rgba(12,15,24,0.94) 26%, rgba(9,12,19,0.96) 76%, rgba(var(--accent-b-rgb), 0.10) 100%);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-left: 4px solid var(--accent-b);
+    box-shadow: 0 22px 52px rgba(0,0,0,0.76), inset 0 1px 0 rgba(255,255,255,0.09);
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 1.15vh 1.6vw; overflow: hidden;
+  }
+  .lower-deck::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, rgba(var(--accent-b-rgb), 0.75) 0%, rgba(255,255,255,0.08) 45%, transparent 100%);
+    pointer-events: none;
+  }
+  .deck-progress-bar {
+    position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
+    background: rgba(255,255,255,0.05); overflow: hidden;
+  }
+  .deck-progress-fill {
+    height: 100%; width: 100%; transform-origin: left center;
+    background: linear-gradient(90deg, var(--accent-a) 0%, var(--accent-b) 100%);
+    animation: deckSweep 9s linear infinite;
+  }
+  @keyframes deckSweep {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+
+  .deck-slide {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 1.35vw;
+    animation: slideFadeIn 333ms cubic-bezier(0.25, 1, 0.35, 1) forwards;
+  }
+  @keyframes slideFadeIn {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  /* Левый паспортный блок Lower Deck */
+  .deck-brand-col {
+    flex: 0 0 auto; min-width: 10.4vw; max-width: 13.0vw;
+    padding-right: 1.05vw;
+    border-right: 1px solid rgba(255,255,255,0.11);
+    display: flex; flex-direction: column; justify-content: center; gap: 0.36vh;
+  }
+  .deck-eyebrow {
+    display: inline-flex; align-items: center; gap: 0.42vw;
+    font-family: var(--font-ui); font-size: 0.68vw; font-weight: 800;
+    letter-spacing: 0.16em; color: var(--accent-b); text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .deck-eyebrow-bars {
+    display: inline-flex; align-items: flex-end; gap: 2px; height: 0.85vw;
+  }
+  .deck-eyebrow-bars b {
+    width: 2.5px; background: var(--accent-b); border-radius: 1px;
+    animation: eqPulse 1.2s ease-in-out infinite;
+  }
+  .deck-eyebrow-bars b:nth-child(1) { height: 45%; animation-delay: 0s; }
+  .deck-eyebrow-bars b:nth-child(2) { height: 100%; animation-delay: 0.2s; background: var(--accent-a); }
+  .deck-eyebrow-bars b:nth-child(3) { height: 65%; animation-delay: 0.4s; }
+  @keyframes eqPulse {
+    0%, 100% { transform: scaleY(0.45); opacity: 0.7; }
+    50% { transform: scaleY(1); opacity: 1; }
+  }
+  .deck-main-heading {
+    font-family: var(--font-display); font-size: 1.72vw; font-weight: 700;
+    letter-spacing: 0.035em; line-height: 1.04; color: #FFFFFF;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .deck-sub-caption {
+    font-family: var(--font-ui); font-size: 0.72vw; font-weight: 600;
+    letter-spacing: 0.06em; color: rgba(226,232,240,0.68); white-space: nowrap;
+  }
+
+  /* Сетка ТОП-5 лидеров с мини-портретами */
+  .st-leaders-grid {
+    flex: 1 1 auto; min-width: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.58vw;
+  }
+  .st-leader-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.022) 100%);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-top: 2px solid rgba(255,255,255,0.18);
+    border-radius: 5px; padding: 0.65vh 0.62vw;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.45vw; min-width: 0;
+  }
+  .st-leader-card.rank-1 {
+    background: linear-gradient(135deg, rgba(var(--accent-b-rgb), 0.22) 0%, rgba(255,255,255,0.035) 100%);
+    border-color: rgba(var(--accent-b-rgb), 0.46);
+    border-top-color: var(--accent-b);
+  }
+  .st-l-left { display: flex; align-items: center; gap: 0.46vw; min-width: 0; }
+  .st-l-rank {
+    width: 1.48vw; height: 1.48vw; border-radius: 3px; flex-shrink: 0;
+    background: rgba(255,255,255,0.09); color: #F1F5F9;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 0.96vw; font-weight: 700;
+  }
+  .st-leader-card.rank-1 .st-l-rank { background: var(--accent-b); color: #080A10; }
+  .st-l-ava {
+    width: 1.85vw; height: 2.0vw; border-radius: 3px; object-fit: cover; object-position: center top;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); flex-shrink: 0;
+  }
+  .st-l-nick {
+    font-family: var(--font-display); font-size: 1.08vw; font-weight: 600;
+    letter-spacing: 0.02em; color: #FFFFFF;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .st-l-pts {
+    font-family: var(--font-display); font-size: 1.20vw; font-weight: 700;
+    color: var(--accent-b); font-variant-numeric: tabular-nums; flex-shrink: 0;
+  }
+
+  /* Сетка 10 участников текущего стола (когда идёт Игра 1 или ротация в Студии) */
+  .st-seating-grid {
+    flex: 1 1 auto; min-width: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 0.46vh 0.44vw;
+  }
+  .st-seat-pill {
+    background: linear-gradient(90deg, rgba(255,255,255,0.052) 0%, rgba(255,255,255,0.022) 100%);
+    border: 1px solid rgba(255,255,255,0.095);
+    border-radius: 4px; padding: 0.36vh 0.40vw;
+    display: flex; align-items: center; gap: 0.34vw; min-width: 0;
+  }
+  .st-seat-num {
+    width: 1.12vw; height: 1.12vw; border-radius: 3px; flex-shrink: 0;
+    background: rgba(var(--accent-a-rgb), 0.32);
+    border: 1px solid rgba(var(--accent-a-rgb), 0.58);
+    color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 0.76vw; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .st-seat-ava {
+    width: 1.18vw; height: 1.28vw; border-radius: 2px; object-fit: cover; object-position: center top;
+    background: rgba(255,255,255,0.06); flex-shrink: 0;
+  }
+  .st-seat-nick {
+    font-family: var(--font-display); font-size: 0.88vw; font-weight: 600;
+    letter-spacing: 0.015em; color: #FFFFFF;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Карточки регламента турнира (если ещё не загружена рассадка) */
+  .st-info-metrics {
+    flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7vw;
+  }
+  .st-metric-box {
+    background: rgba(255,255,255,0.038); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 5px; padding: 0.75vh 0.9vw;
+    display: flex; flex-direction: column; justify-content: center; gap: 0.22vh;
+  }
+  .st-metric-lbl {
+    font-family: var(--font-ui); font-size: 0.64vw; font-weight: 700;
+    letter-spacing: 0.14em; color: rgba(226,232,240,0.58); text-transform: uppercase;
+  }
+  .st-metric-val {
+    font-family: var(--font-display); font-size: 1.32vw; font-weight: 700;
+    letter-spacing: 0.04em; color: #FFFFFF; text-transform: uppercase;
+    font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Сцена ПЕРЕРЫВ: 3 сбалансированных эфирных модуля без обрезки заголовка */
+  .brk-layout {
+    width: 100%; height: 100%;
+    display: grid; grid-template-columns: minmax(0, 1.58fr) minmax(0, 1.02fr) auto;
+    align-items: center; gap: 1.15vw;
+  }
+  .brk-main-col { display: flex; flex-direction: column; justify-content: center; gap: 0.42vh; min-width: 0; }
+  .brk-headline {
+    font-family: var(--font-display); font-size: 2.02vw; font-weight: 700;
+    letter-spacing: 0.035em; line-height: 1.04; color: #FFFFFF;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .brk-mid-col {
+    padding: 0.75vh 1.1vw;
+    border-left: 1px solid rgba(255,255,255,0.11);
+    border-right: 1px solid rgba(255,255,255,0.11);
+    display: flex; flex-direction: column; justify-content: center; gap: 0.35vh; min-width: 0;
+  }
+  .brk-mid-kicker {
+    font-family: var(--font-ui); font-size: 0.64vw; font-weight: 700;
+    letter-spacing: 0.15em; color: rgba(var(--accent-b-rgb), 0.9); text-transform: uppercase;
+  }
+  .brk-mid-val {
+    font-family: var(--font-display); font-size: 1.24vw; font-weight: 600;
+    letter-spacing: 0.03em; color: #F8FAFC; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .brk-right-col { display: flex; align-items: center; gap: 1.0vw; flex-shrink: 0; }
+  .brk-clock-card {
+    padding: 0.75vh 1.15vw; border-radius: 5px;
+    background: rgba(var(--accent-a-rgb), 0.16);
+    border: 1px solid rgba(var(--accent-b-rgb), 0.42);
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+    min-width: 7.4vw;
+  }
+  .brk-clock-card.is-live-clock {
+    background: rgba(255,255,255,0.045);
+    border-color: rgba(255,255,255,0.15);
+  }
+  .brk-clock-lbl {
+    font-family: var(--font-ui); font-size: 0.58vw; font-weight: 800;
+    letter-spacing: 0.16em; color: rgba(255,255,255,0.62); text-transform: uppercase;
+  }
+  .brk-clock-val {
+    font-family: var(--font-display); font-size: 2.05vw; font-weight: 700;
+    line-height: 1.04; letter-spacing: 0.05em; color: var(--accent-b);
+    font-variant-numeric: tabular-nums;
+  }
+  .brk-clock-card.is-live-clock .brk-clock-val { color: #FFFFFF; }
+  .brk-logo-medallion {
+    height: 6.2vh; max-width: 7.8vw; object-fit: contain;
+    filter: drop-shadow(0 4px 14px rgba(0,0,0,0.85));
+  }
+
+  /* ================== КРУПНЫЙ ЭФИРНЫЙ МУЛЬТИЧАТ (ЧИТАЕМОСТЬ С ТЕЛЕФОНА + СТЭНДБАЙ) ================== */
+  .chat-panel {
+    position: fixed; z-index: 24; display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(10,13,21,0.94) 0%, rgba(6,8,13,0.97) 100%);
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 22px 55px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+  .chat-head {
+    height: 4.2vh; min-height: 36px; padding: 0 0.95vw;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, rgba(var(--accent-a-rgb), 0.26) 0%, rgba(12,16,25,0.96) 72%);
+    border-bottom: 1px solid rgba(255,255,255,0.09); flex-shrink: 0;
+  }
+  body.is-night-scene .chat-head {
+    height: 3.4vh; min-height: 28px;
+    background: linear-gradient(90deg, rgba(var(--accent-a-rgb), 0.18) 0%, rgba(10,13,21,0.92) 80%);
+  }
+  .chat-head-title {
+    display: flex; align-items: center; gap: 0.48vw;
+    font-family: var(--font-display); font-size: 1.02vw; font-weight: 700;
+    letter-spacing: 0.08em; color: #FFFFFF; text-transform: uppercase;
+  }
+  .chat-head-title::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent-b); box-shadow: 0 0 8px rgba(var(--accent-b-rgb), 0.85);
+  }
+  .chat-badges { display: flex; gap: 5px; align-items: center; }
+  .c-pill {
+    font-family: var(--font-ui); font-size: 0.60vw; font-weight: 800;
+    padding: 2px 6px; border-radius: 3px; letter-spacing: 0.06em;
+  }
+  .c-pill.tw { background: rgba(145,70,255,0.28); color: #E9D5FF; border: 1px solid rgba(145,70,255,0.50); }
+  .c-pill.yt { background: rgba(255,0,51,0.25); color: #FECACA; border: 1px solid rgba(255,0,51,0.48); }
+  .c-pill.vk { background: rgba(0,119,255,0.26); color: #BFDBFE; border: 1px solid rgba(0,119,255,0.50); }
+
+  .chat-body-wrap {
+    position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .chat-empty-state {
+    position: absolute; inset: 0; padding: 1.6vw;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.0vh;
+    pointer-events: none; transition: opacity 240ms ease;
+  }
+  .chat-empty-state.is-hidden { opacity: 0; visibility: hidden; }
+  .chat-empty-ring {
+    width: 3.1vw; height: 3.1vw; border-radius: 50%;
+    border: 1px solid rgba(var(--accent-b-rgb), 0.35);
+    background: radial-gradient(circle, rgba(var(--accent-a-rgb), 0.18) 0%, rgba(255,255,255,0.02) 70%);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 24px rgba(var(--accent-a-rgb), 0.18);
+  }
+  .chat-empty-ring svg { width: 1.35vw; height: 1.35vw; stroke: var(--accent-b); fill: none; stroke-width: 1.8; }
+  .chat-empty-title {
+    font-family: var(--font-display); font-size: 1.12vw; font-weight: 700;
+    letter-spacing: 0.06em; color: rgba(255,255,255,0.88); text-transform: uppercase;
+  }
+  .chat-empty-sub {
+    font-family: var(--font-ui); font-size: 0.72vw; font-weight: 600;
+    line-height: 1.45; color: rgba(148,163,184,0.78); max-width: 19vw;
+  }
+
+  .chat-feed {
+    flex: 1 1 auto; padding: 0.85vh 0.78vw;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 0.56vh; overflow: hidden;
+    position: relative; z-index: 2;
+  }
+  .chat-row {
+    background: linear-gradient(90deg, rgba(255,255,255,0.052) 0%, rgba(255,255,255,0.028) 100%);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-left: 3px solid rgba(255,255,255,0.32);
+    border-radius: 5px; padding: 0.58vh 0.70vw;
+    font-family: var(--font-ui);
+    font-size: clamp(14px, 0.96vw, 23px); line-height: 1.35; color: #F8FAFC; word-break: break-word;
+    will-change: transform, opacity;
+    animation: msgEnter30 200ms cubic-bezier(0.25, 1, 0.35, 1) forwards;
+  }
+  .chat-row.is-tw { border-left-color: #9146FF; }
+  .chat-row.is-yt { border-left-color: #FF3B30; }
+  .chat-row.is-vk { border-left-color: #2563EB; }
+  @keyframes msgEnter30 {
+    from { opacity: 0; transform: translate3d(0, 8px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .chat-plat-dot {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.55em; font-weight: 800; padding: 1px 5px; border-radius: 3px;
+    vertical-align: 2px; margin-right: 6px; letter-spacing: 0.04em;
+  }
+  .chat-plat-dot.tw { background: #7C3AED; color: #fff; }
+  .chat-plat-dot.yt { background: #DC2626; color: #fff; }
+  .chat-plat-dot.vk { background: #2563EB; color: #fff; }
+  .chat-nick { font-weight: 700; margin-right: 6px; text-shadow: 0 1px 3px rgba(0,0,0,0.92); }
+  .chat-text { color: #FFFFFF; font-weight: 500; }
+  .chat-emote { height: 1.42em; width: auto; vertical-align: -0.28em; margin: 0 2px; object-fit: contain; }
+  .chat-widget-iframe { width: 100%; height: 100%; border: 0; background: transparent; }
+</style>
+</head>
+<body data-font="oswald">
+  <div id="previewMonitors"></div>
+  <canvas id="surroundCanvas"></canvas>
+  <div class="night-Roster-Rail"></div>
+  <svg id="chromeSvg" viewBox="0 0 2560 1440" preserveAspectRatio="none"></svg>
+
+  <header class="masthead" id="mastheadEl">
+    <div class="mh-left">
+      <span class="mh-accent-pill"></span>
+      <img class="mh-logo" id="mhLogo" alt="">
+      <div class="mh-title-group">
+        <span class="mh-title" id="mhTitle">ТУРНИР</span>
+        <span class="mh-stage-tag" id="mhStageTag">ПРЯМОЙ ЭФИР</span>
+      </div>
+    </div>
+    <div class="mh-right">
+      <span class="mh-meta-pill" id="mhTablePill"><small>СТОЛ</small> 1</span>
+      <span class="mh-meta-pill" id="mhGamePill"><small>ИГРА</small> 1</span>
+      <span class="mh-live-tag"><i></i>LIVE</span>
+    </div>
+  </header>
+
+  <div id="uiLayer"></div>
+
+  <script src="/config.js"></script>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script>
+  (function() {
+    const params = new URLSearchParams(location.search);
+    const tournamentId = params.get('tournament') || '';
+    const sceneKey = params.get('scene') || 'night';
+    const tableNum = Math.max(1, parseInt(params.get('table'), 10) || 1);
+    const layer = params.get('layer') || 'stage';
+    if (layer === 'bg') { document.body.innerHTML = ''; return; }
+
+    const FONT_MAP = { oswald: 'oswald', bebas: 'bebas', fira: 'fira', alumni: 'alumni', tektur: 'tektur', montserrat: 'fira', russo: 'alumni' };
+
+    const DEFAULT_SCENES = {
+      day: {
+        slots: [{ id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0, y: 0, w: 1, h: 1, enabled: true, lock169: true, frameless: true }]
+      },
+      night: {
+        slots: [
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
+          { id: 'comm_cam', role: 'comm_cam', label: 'Комментаторы', x: 0.738, y: 0.022, w: 0.244, h: 0.244, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.280, w: 0.244, h: 0.448, enabled: true, lock169: false }
+        ]
+      },
+      comm: {
+        slots: [
+          { id: 'comm_cam', role: 'comm_cam', label: 'Студия аналитики', x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.696, y: 0.092, w: 0.280, h: 0.280, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.390, w: 0.280, h: 0.574, enabled: true, lock169: false }
+        ]
+      },
+      break: {
+        slots: [
+          { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.092, w: 0.280, h: 0.872, enabled: true, lock169: false }
+        ],
+        headline: 'СКОРО ПРОДОЛЖИМ',
+        break_until_ms: 0
+      }
+    };
+
+    let tournamentName = 'ПРЯМОЙ ЭФИР';
+    let totalGamesCount = 0;
+    let totalTablesCount = 1;
+    let confirmedGamesCount = 0;
+    let finalsActive = false;
+    let finalMultiplier = 1;
+    let currentGameNum = 1;
+    let standingsTop = [];
+    let currentSeating = [];
+    let deckSlideIndex = 0;
+    let logoUrl = '';
+    let loadedLogoImg = null;
+    let colorA = { r: 196, g: 30, b: 58, hex: '#C41E3A' };
+    let colorB = { r: 229, g: 169, b: 60, hex: '#E5A93C' };
+
+    let sceneLayouts = {
+      cut_radius: 14,
+      auto_logo_palette: true,
+      chat: { mode: 'builtin', twitch_channel: '', youtube_url: '', vk_channel: '', widget_url: '' },
+      scenes: JSON.parse(JSON.stringify(DEFAULT_SCENES))
+    };
+
+    const surroundCanvas = document.getElementById('surroundCanvas');
+    const sCtx = surroundCanvas.getContext('2d');
+    const chromeSvg = document.getElementById('chromeSvg');
+    const previewMonitors = document.getElementById('previewMonitors');
+    const uiLayer = document.getElementById('uiLayer');
+    const mhLogo = document.getElementById('mhLogo');
+
+    let chatPanelEl = null, chatFeedEl = null, chatEmptyEl = null, chatHeadBadgesEl = null, currentChatSig = '';
+    let lowerDeckEl = null;
+    let activeCutoutSlots = [];
+    let twitchWs = null, activeTwitchChan = '', vkWs = null, activeVkChan = '';
+
+    function parseHex(hex, fallback) {
+      const m = String(hex || '').trim().match(/^#?([0-9a-f]{6})$/i);
+      if (!m) return fallback;
+      const n = parseInt(m[1], 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, hex: '#' + m[1].toUpperCase() };
+    }
+
+    function applyPalette(hexA, hexB) {
+      colorA = parseHex(hexA, colorA);
+      colorB = parseHex(hexB, colorB);
+      document.documentElement.style.setProperty('--accent-a', colorA.hex);
+      document.documentElement.style.setProperty('--accent-a-rgb', colorA.r + ', ' + colorA.g + ', ' + colorA.b);
+      document.documentElement.style.setProperty('--accent-b', colorB.hex);
+      document.documentElement.style.setProperty('--accent-b-rgb', colorB.r + ', ' + colorB.g + ', ' + colorB.b);
+    }
+
+    function loadLogoAndPalette(url) {
+      loadedLogoImg = null;
+      if (!url) return;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        loadedLogoImg = img;
+        if (sceneLayouts.auto_logo_palette !== false) {
+          try {
+            const c = document.createElement('canvas'); c.width = 56; c.height = 56;
+            const cx = c.getContext('2d', { willReadFrequently: true });
+            cx.drawImage(img, 0, 0, 56, 56);
+            const d = cx.getImageData(0, 0, 56, 56).data;
+            const buckets = new Map();
+            for (let i = 0; i < d.length; i += 4) {
+              if (d[i + 3] < 110) continue;
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+              const lum = (mx + mn) / 510, sat = mx === 0 ? 0 : (mx - mn) / mx;
+              if (lum < 0.13 || lum > 0.91 || sat < 0.22) continue;
+              const k = (Math.round(r / 28) * 28) + ',' + (Math.round(g / 28) * 28) + ',' + (Math.round(b / 28) * 28);
+              buckets.set(k, (buckets.get(k) || 0) + (1 + sat * 1.5));
+            }
+            const arr = Array.from(buckets.entries()).map(([k, sc]) => {
+              const [r, g, b] = k.split(',').map(v => Math.min(255, Number(v)));
+              return { sc, r, g, b, hex: '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('') };
+            }).sort((a, b) => b.sc - a.sc);
+            if (arr.length > 0) {
+              const first = arr[0];
+              const second = arr.find(x => Math.hypot(x.r - first.r, x.g - first.g, x.b - first.b) > 70) || arr[1];
+              applyPalette(first.hex, second ? second.hex : colorB.hex);
+              renderSceneChrome();
+            }
+          } catch (_) {}
+        }
+      };
+      img.src = url;
+    }
+
+    function traceChamferRect(ctx, x, y, w, h, cut) {
+      const c = Math.max(0, Math.min(cut, w * 0.2, h * 0.2));
+      ctx.beginPath();
+      if (c <= 0) ctx.rect(x, y, w, h);
+      else {
+        ctx.moveTo(x + c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - c);
+        ctx.lineTo(x + w - c, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + c); ctx.closePath();
+      }
+    }
+
+    // Строгая синхронизация рендера Canvas под нативные 30 FPS (33.333 мс) без микро-строба!
+    const FRAME_MS = 1000 / 30;
+    let lastRenderMs = 0;
+    let lastW = 0, lastH = 0;
+
+    function renderSurroundFrame(nowMs) {
+      requestAnimationFrame(renderSurroundFrame);
+      if (nowMs - lastRenderMs < FRAME_MS - 1.5) return;
+      const quantizedMs = Math.floor(nowMs / FRAME_MS) * FRAME_MS;
+      lastRenderMs = quantizedMs;
+
+      const t = quantizedMs * 0.001;
+      const W = window.innerWidth || 2560, H = window.innerHeight || 1440;
+      if (W !== lastW || H !== lastH) { surroundCanvas.width = W; surroundCanvas.height = H; lastW = W; lastH = H; }
+      if (sceneKey === 'day' && activeCutoutSlots.length === 1 && activeCutoutSlots[0].w >= 0.99 && activeCutoutSlots[0].h >= 0.99) {
+        sCtx.clearRect(0, 0, W, H);
+        return;
+      }
+
+      sCtx.globalCompositeOperation = 'source-over';
+      const baseGrad = sCtx.createLinearGradient(0, 0, W, H);
+      baseGrad.addColorStop(0, '#070A12');
+      baseGrad.addColorStop(0.52, '#04060B');
+      baseGrad.addColorStop(1, '#080C16');
+      sCtx.fillStyle = baseGrad;
+      sCtx.fillRect(0, 0, W, H);
+
+      // Мягкие студийные контровые софиты (медленная бесшовная фаза)
+      const orb1X = W * (0.14 + Math.sin(t * 0.22) * 0.09);
+      const orb1Y = H * (0.86 + Math.cos(t * 0.18) * 0.06);
+      const g1 = sCtx.createRadialGradient(orb1X, orb1Y, 0, orb1X, orb1Y, W * 0.56);
+      g1.addColorStop(0, 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.28)');
+      g1.addColorStop(0.50, 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.08)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      sCtx.fillStyle = g1;
+      sCtx.fillRect(0, 0, W, H);
+
+      const orb2X = W * (0.86 + Math.cos(t * 0.20) * 0.08);
+      const orb2Y = H * (0.14 + Math.sin(t * 0.24) * 0.07);
+      const g2 = sCtx.createRadialGradient(orb2X, orb2Y, 0, orb2X, orb2Y, W * 0.50);
+      g2.addColorStop(0, 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.22)');
+      g2.addColorStop(0.50, 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.06)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      sCtx.fillStyle = g2;
+      sCtx.fillRect(0, 0, W, H);
+
+      // Архитектурные световые плоскости (уровень BLAST Premier / Premier League)
+      sCtx.save();
+      sCtx.translate(W * 0.5, H * 0.5);
+      sCtx.rotate(-0.28);
+      const beamSpan = W * 0.14;
+      const drift = (t * 18) % beamSpan;
+      for (let i = -6; i <= 6; i++) {
+        const bx = i * beamSpan + drift;
+        const bg = sCtx.createLinearGradient(bx, -H, bx + beamSpan * 0.42, H);
+        bg.addColorStop(0, 'rgba(255,255,255,0)');
+        bg.addColorStop(0.5, i % 2 === 0
+          ? 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.042)'
+          : 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.032)');
+        bg.addColorStop(1, 'rgba(255,255,255,0)');
+        sCtx.fillStyle = bg;
+        sCtx.fillRect(bx, -H * 1.25, beamSpan * 0.42, H * 2.5);
+      }
+      sCtx.restore();
+
+      // Тонкая архитектурная координатная линия без мусорных крестиков
+      const gridStep = Math.max(72, Math.round(W / 20));
+      sCtx.strokeStyle = 'rgba(255, 255, 255, 0.018)';
+      sCtx.lineWidth = 1;
+      sCtx.beginPath();
+      for (let x = gridStep; x < W; x += gridStep) { sCtx.moveTo(x + 0.5, 0); sCtx.lineTo(x + 0.5, H); }
+      for (let y = gridStep; y < H; y += gridStep) { sCtx.moveTo(0, y + 0.5); sCtx.lineTo(W, y + 0.5); }
+      sCtx.stroke();
+
+      // Деликатный водяной знак логотипа турнира в подложке арены
+      if (loadedLogoImg && sceneLayouts.auto_logo_palette !== false) {
+        const wmSize = Math.min(W, H) * 0.44;
+        const ratio = (loadedLogoImg.naturalWidth || 1) / (loadedLogoImg.naturalHeight || 1);
+        const drawW = ratio >= 1 ? wmSize : wmSize * ratio;
+        const drawH = ratio >= 1 ? wmSize / ratio : wmSize;
+        sCtx.save();
+        sCtx.globalAlpha = 0.035;
+        sCtx.drawImage(loadedLogoImg, W * 0.82 - drawW * 0.5, H * 0.52 - drawH * 0.5, drawW, drawH);
+        sCtx.restore();
+      }
+
+      // Пробиваем 100% прозрачные вырезы под камеры OBS
+      const cutScale = (Number(sceneLayouts.cut_radius ?? 14)) * (W / 2560);
+      sCtx.globalCompositeOperation = 'destination-out';
+      sCtx.fillStyle = '#000';
+      for (const s of activeCutoutSlots) {
+        traceChamferRect(sCtx, s.x * W, s.y * H, s.w * W, s.h * H, s.frameless ? 0 : cutScale);
+        sCtx.fill();
+      }
+
+      // Плавный титановый световой блик по фаскам окон камер
+      sCtx.globalCompositeOperation = 'source-over';
+      const sheenX = ((t * 0.16) % 1.7 - 0.35) * W;
+      const sheenGrad = sCtx.createLinearGradient(sheenX - W * 0.16, 0, sheenX + W * 0.16, H * 0.45);
+      sheenGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      sheenGrad.addColorStop(0.44, 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.65)');
+      sheenGrad.addColorStop(0.50, 'rgba(255,255,255, 0.92)');
+      sheenGrad.addColorStop(0.56, 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.65)');
+      sheenGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      sCtx.lineWidth = Math.max(1.6, 2.2 * (W / 1920));
+      sCtx.strokeStyle = sheenGrad;
+      for (const s of activeCutoutSlots) {
+        if (s.frameless) continue;
+        traceChamferRect(sCtx, s.x * W, s.y * H, s.w * W, s.h * H, cutScale);
+        sCtx.stroke();
+      }
+    }
+
+    function chamferSvgPath(x, y, w, h, c) {
+      const cut = Math.max(0, Math.min(c, w * 0.2, h * 0.2));
+      if (cut <= 0) return 'M' + x + ',' + y + ' H' + (x + w) + ' V' + (y + h) + ' H' + x + ' Z';
+      return ['M', (x + cut).toFixed(1), y.toFixed(1), 'L', (x + w).toFixed(1), y.toFixed(1), 'L', (x + w).toFixed(1), (y + h - cut).toFixed(1), 'L', (x + w - cut).toFixed(1), (y + h).toFixed(1), 'L', x.toFixed(1), (y + h).toFixed(1), 'L', x.toFixed(1), (y + cut).toFixed(1), 'Z'].join(' ');
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function ensureReadableNickColor(hex) {
+      const m = String(hex || '').trim().match(/^#([0-9a-f]{6})$/i);
+      if (!m) return '#E5A93C';
+      const n = parseInt(m[1], 16);
+      let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b);
+      if (lum < 125) {
+        const boost = 135 - lum;
+        r = Math.min(255, Math.round(r + boost * 0.85));
+        g = Math.min(255, Math.round(g + boost * 0.85));
+        b = Math.min(255, Math.round(b + boost * 0.95));
+      }
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+
+    function pushChatMessage(msg) {
+      if (!msg || (!msg.text && !(msg.parts && msg.parts.length)) || !chatFeedEl) return;
+      if (chatEmptyEl) chatEmptyEl.classList.add('is-hidden');
+      const plat = msg.platform === 'youtube' ? 'yt' : (msg.platform === 'vk' ? 'vk' : 'tw');
+      const row = document.createElement('div');
+      row.className = 'chat-row is-' + plat;
+      const badge = document.createElement('span');
+      badge.className = 'chat-plat-dot ' + plat;
+      badge.textContent = plat.toUpperCase();
+      row.appendChild(badge);
+      const nick = document.createElement('span');
+      nick.className = 'chat-nick';
+      nick.style.color = ensureReadableNickColor(msg.color);
+      nick.textContent = (msg.author || 'Зритель') + ':';
+      row.appendChild(nick);
+      const bodySpan = document.createElement('span');
+      bodySpan.className = 'chat-text';
+      if (Array.isArray(msg.parts) && msg.parts.length > 0) {
+        for (const p of msg.parts) {
+          if (p.t === 'emote' && p.url) {
+            const im = document.createElement('img');
+            im.className = 'chat-emote';
+            im.src = p.url;
+            im.alt = p.alt || '';
+            im.onerror = function() { this.replaceWith(document.createTextNode(p.alt || '')); };
+            bodySpan.appendChild(im);
+          } else if (p.v) bodySpan.appendChild(document.createTextNode(p.v));
+        }
+      } else {
+        bodySpan.textContent = msg.text || '';
+      }
+      row.appendChild(bodySpan);
+      chatFeedEl.appendChild(row);
+      while (chatFeedEl.children.length > 18) chatFeedEl.removeChild(chatFeedEl.firstElementChild);
+    }
+
+    function formatClockNow() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function buildStudioSlides() {
+      const slides = [];
+      const top5 = standingsTop.slice(0, 5);
+      const stageLabel = finalsActive
+        ? ('ФИНАЛЬНАЯ СЕРИЯ' + (finalMultiplier > 1 ? ' · X' + finalMultiplier : ''))
+        : (confirmedGamesCount > 0 ? ('СЫГРАНО ИГР: ' + confirmedGamesCount) : 'СТАРТ СЕРИИ');
+
+      if (top5.length > 0) {
+        slides.push(
+          '<div class="deck-slide">' +
+            '<div class="deck-brand-col">' +
+              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>ТУРНИРНЫЙ ЗАЧЁТ</span>' +
+              '<span class="deck-main-heading">ТОП-5 ЛИДЕРОВ</span>' +
+              '<span class="deck-sub-caption">' + escapeHtml(stageLabel) + '</span>' +
+            '</div>' +
+            '<div class="st-leaders-grid">' +
+              top5.map((p, idx) => {
+                const pts = Number(p.total_score ?? p.score ?? 0).toFixed(2).replace(/\.00$/, '');
+                const ava = p.photo_url ? '<img class="st-l-ava" src="' + escapeHtml(p.photo_url) + '" alt="" onerror="this.style.display=\'none\'">' : '';
+                return '<div class="st-leader-card' + (idx === 0 ? ' rank-1' : '') + '">' +
+                  '<div class="st-l-left"><span class="st-l-rank">' + (idx + 1) + '</span>' + ava + '<span class="st-l-nick">' + escapeHtml(p.nickname || 'Игрок') + '</span></div>' +
+                  '<span class="st-l-pts">' + pts + '</span>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      if (currentSeating.length >= 6) {
+        const gameLabel = totalGamesCount > 0 ? ('ИГРА ' + currentGameNum + ' ИЗ ' + totalGamesCount) : ('ИГРА ' + currentGameNum);
+        const seatEyebrow = totalTablesCount > 1 ? ('СОСТАВ СТОЛА №' + tableNum) : 'УЧАСТНИКИ ПАРТИИ';
+        slides.push(
+          '<div class="deck-slide">' +
+            '<div class="deck-brand-col">' +
+              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>' + seatEyebrow + '</span>' +
+              '<span class="deck-main-heading">' + escapeHtml(gameLabel) + '</span>' +
+              '<span class="deck-sub-caption">РАССАДКА НА ИГРУ</span>' +
+            '</div>' +
+            '<div class="st-seating-grid">' +
+              currentSeating.slice(0, 10).map((s) => {
+                const pos = Number(s.position) || '';
+                const ava = s.photo_url ? '<img class="st-seat-ava" src="' + escapeHtml(s.photo_url) + '" alt="" onerror="this.style.display=\'none\'">' : '';
+                return '<div class="st-seat-pill">' +
+                  '<span class="st-seat-num">' + pos + '</span>' +
+                  ava +
+                  '<span class="st-seat-nick">' + escapeHtml(s.nickname || 'Игрок') + '</span>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      if (!slides.length) {
+        const gText = totalGamesCount > 0 ? (currentGameNum + ' ИЗ ' + totalGamesCount) : String(currentGameNum);
+        const secondBox = totalTablesCount > 1
+          ? ('<div class="st-metric-box"><span class="st-metric-lbl">ИГРОВОЙ СТОЛ</span><span class="st-metric-val">СТОЛ ' + tableNum + ' ИЗ ' + totalTablesCount + '</span></div>')
+          : ('<div class="st-metric-box"><span class="st-metric-lbl">ЗАВЕРШЕНО ПАРТИЙ</span><span class="st-metric-val">' + confirmedGamesCount + (totalGamesCount > 0 ? (' ИЗ ' + totalGamesCount) : '') + '</span></div>');
+        slides.push(
+          '<div class="deck-slide">' +
+            '<div class="deck-brand-col">' +
+              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>СТУДИЯ АНАЛИТИКИ</span>' +
+              '<span class="deck-main-heading">ПРЯМОЙ ЭФИР</span>' +
+              '<span class="deck-sub-caption">РАЗБОР И АНАЛИТИКА</span>' +
+            '</div>' +
+            '<div class="st-info-metrics">' +
+              '<div class="st-metric-box"><span class="st-metric-lbl">ТЕКУЩАЯ ПАРТИЯ</span><span class="st-metric-val">ИГРА ' + escapeHtml(gText) + '</span></div>' +
+              secondBox +
+              '<div class="st-metric-box"><span class="st-metric-lbl">ЭТАП ТУРНИРА</span><span class="st-metric-val">' + escapeHtml(stageLabel) + '</span></div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return slides;
+    }
+
+    function renderLowerDeckContent() {
+      if (!lowerDeckEl) return;
+      if (sceneKey === 'break') {
+        const sc = (sceneLayouts.scenes && sceneLayouts.scenes.break) || {};
+        const headline = sc.headline || 'СКОРО ПРОДОЛЖИМ';
+        const tblPrefix = totalTablesCount > 1 ? ('СТОЛ ' + tableNum + ' · ') : '';
+        const gameStr = totalGamesCount > 0
+          ? (tblPrefix + 'ИГРА ' + currentGameNum + ' ИЗ ' + totalGamesCount)
+          : (tblPrefix + 'ПАУЗА В ТРАНСЛЯЦИИ');
+
+        let midKicker = 'СТАТУС СЕРИИ';
+        let midVal = finalsActive
+          ? ('ФИНАЛЬНАЯ СЕРИЯ' + (finalMultiplier > 1 ? (' · КОЭФФИЦИЦИЕНТ X' + finalMultiplier).replace('ЦИЦИ', 'ЦИ') : ''))
+          : (confirmedGamesCount > 0 ? ('СЫГРАНО ПАРТИЙ: ' + confirmedGamesCount + (totalGamesCount ? (' ИЗ ' + totalGamesCount) : '')) : 'ПОДГОТОВКА К СТАРТУ ПАРТИИ');
+        if (standingsTop.length > 0) {
+          const leader = standingsTop[0];
+          const pts = Number(leader.total_score ?? leader.score ?? 0).toFixed(2).replace(/\.00$/, '');
+          midKicker = 'ЛИДЕР ТУРНИРНОГО ЗАЧЁТА';
+          midVal = (leader.nickname || 'Игрок') + ' — ' + pts + ' БАЛЛА';
+        }
+
+        const until = Number(sc.break_until_ms) || 0;
+        const hasCountdown = until > Date.now();
+        const sec = hasCountdown ? Math.max(0, Math.ceil((until - Date.now()) / 1000)) : 0;
+        const timerText = hasCountdown
+          ? (String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'))
+          : formatClockNow();
+
+        lowerDeckEl.innerHTML =
+          '<div class="brk-layout">' +
+            '<div class="brk-main-col">' +
+              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>' + escapeHtml(gameStr) + '</span>' +
+              '<div class="brk-headline">' + escapeHtml(headline) + '</div>' +
+            '</div>' +
+            '<div class="brk-mid-col">' +
+              '<span class="brk-mid-kicker">' + escapeHtml(midKicker) + '</span>' +
+              '<span class="brk-mid-val">' + escapeHtml(midVal) + '</span>' +
+            '</div>' +
+            '<div class="brk-right-col">' +
+              '<div class="brk-clock-card' + (hasCountdown ? '' : ' is-live-clock') + '" id="deckBreakClockCard">' +
+                '<span class="brk-clock-lbl" id="deckBreakClockLbl">' + (hasCountdown ? 'ДО ЭФИРА' : 'ВРЕМЯ ЭФИРА') + '</span>' +
+                '<span class="brk-clock-val" id="deckBreakTimer">' + timerText + '</span>' +
+              '</div>' +
+              (logoUrl ? '<img class="brk-logo-medallion" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+            '</div>' +
+          '</div>';
+      } else if (sceneKey === 'comm') {
+        const slides = buildStudioSlides();
+        const activeHtml = slides[deckSlideIndex % slides.length];
+        const progressHtml = slides.length > 1 ? '<div class="deck-progress-bar"><div class="deck-progress-fill"></div></div>' : '';
+        lowerDeckEl.innerHTML = activeHtml + progressHtml;
+      }
+    }
+
+    function renderSceneChrome() {
+      const W = 2560, H = 1440;
+      const sc = (sceneLayouts.scenes && sceneLayouts.scenes[sceneKey]) || DEFAULT_SCENES[sceneKey] || DEFAULT_SCENES.night;
+      const slots = (Array.isArray(sc.slots) ? sc.slots : []).filter(s => s && s.enabled !== false);
+      const chatCfg = sceneLayouts.chat || { mode: 'builtin' };
+      const cutPx = Number(sceneLayouts.cut_radius ?? 14);
+
+      activeCutoutSlots = slots.filter(s => s.role !== 'chat_box' || chatCfg.mode === 'obs_source');
+
+      const hasMasthead = (sceneKey === 'comm' || sceneKey === 'break');
+      document.body.classList.toggle('has-masthead', hasMasthead);
+      document.body.classList.toggle('is-night-scene', sceneKey === 'night');
+
+      // Выравниваем поля верхней шины ровно по левой и правой внешним граням слотов сцены!
+      if (slots.length > 0) {
+        const minX = Math.min(...slots.map(s => Number(s.x) || 0));
+        const maxRight = Math.max(...slots.map(s => (Number(s.x) || 0) + (Number(s.w) || 0)));
+        document.documentElement.style.setProperty('--pad-x-left', (Math.max(0.014, minX) * 100).toFixed(2) + 'vw');
+        document.documentElement.style.setProperty('--pad-x-right', (Math.max(0.014, 1 - maxRight) * 100).toFixed(2) + 'vw');
+      }
+
+      document.getElementById('mhTitle').textContent = tournamentName;
+      const stageTag = document.getElementById('mhStageTag');
+      if (stageTag) {
+        stageTag.textContent = sceneKey === 'comm'
+          ? (finalsActive ? 'СТУДИЯ · ФИНАЛ' : 'СТУДИЯ АНАЛИТИКИ')
+          : 'ПЕРЕРЫВ В ЭФИРЕ';
+      }
+      const tPill = document.getElementById('mhTablePill');
+      if (tPill) {
+        if (totalTablesCount > 1) {
+          tPill.style.display = 'inline-flex';
+          tPill.innerHTML = '<small>СТОЛ</small> ' + tableNum;
+        } else {
+          tPill.style.display = 'none';
+        }
+      }
+      const gPill = document.getElementById('mhGamePill');
+      if (gPill) {
+        gPill.innerHTML = totalGamesCount > 0
+          ? ('<small>ИГРА</small> ' + currentGameNum + ' / ' + totalGamesCount)
+          : ('<small>ИГРА</small> ' + currentGameNum);
+      }
+      if (logoUrl) {
+        mhLogo.src = logoUrl;
+        mhLogo.style.display = 'block';
+        mhLogo.onerror = () => { mhLogo.style.display = 'none'; };
+      } else {
+        mhLogo.style.display = 'none';
+      }
+
+      previewMonitors.innerHTML = '';
+      if (layer === 'preview') {
+        for (const s of activeCutoutSlots) {
+          const m = document.createElement('div');
+          m.className = 'preview-monitor';
+          m.style.left = (s.x * 100) + 'vw';
+          m.style.top = (s.y * 100) + 'vh';
+          m.style.width = (s.w * 100) + 'vw';
+          m.style.height = (s.h * 100) + 'vh';
+          m.innerHTML = '<div class="preview-monitor-title">' + escapeHtml(s.label || s.id) + '</div><div class="preview-monitor-sub">КАНАЛ КАМЕРЫ OBS · 16:9</div>';
+          previewMonitors.appendChild(m);
+        }
+      }
+
+      if (sceneKey === 'day' && slots.length === 1 && slots[0].w >= 0.99 && slots[0].h >= 0.99) {
+        chromeSvg.innerHTML = '';
+        uiLayer.innerHTML = '';
+        chatPanelEl = null; chatFeedEl = null; chatEmptyEl = null; lowerDeckEl = null;
+        return;
+      }
+
+      let svgParts = '<defs><linearGradient id="rimStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--accent-b)" stop-opacity="0.88"/><stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="100%" stop-color="var(--accent-a)" stop-opacity="0.88"/></linearGradient></defs>';
+      for (const s of activeCutoutSlots) {
+        if (s.frameless) continue;
+        const rx = s.x * W, ry = s.y * H, rw = s.w * W, rh = s.h * H;
+        svgParts += '<path d="' + chamferSvgPath(rx - 4, ry - 4, rw + 8, rh + 8, cutPx + 3) + '" fill="none" stroke="rgba(255,255,255,0.065)" stroke-width="1"/>';
+        svgParts += '<path d="' + chamferSvgPath(rx, ry, rw, rh, cutPx) + '" fill="none" stroke="url(#rimStroke)" stroke-width="2.2"/>';
+      }
+      chromeSvg.innerHTML = svgParts;
+
+      // Пространство под главным левым окном 16:9 на Студии и Перерыве -> Broadcast Lower Deck (строго по нижней грани сайдбара чата!)
+      const mainLeftSlot = slots.find(s => s.role !== 'chat_box' && s.x < 0.25);
+      const chatSlot = slots.find(s => s.role === 'chat_box');
+
+      if ((sceneKey === 'break' || sceneKey === 'comm') && mainLeftSlot && (mainLeftSlot.y + mainLeftSlot.h) < 0.86) {
+        if (!lowerDeckEl) {
+          lowerDeckEl = document.createElement('div');
+          lowerDeckEl.className = 'lower-deck';
+          uiLayer.appendChild(lowerDeckEl);
+        }
+        const gapY = 0.018;
+        const deckTop = mainLeftSlot.y + mainLeftSlot.h + gapY;
+        const targetBottom = chatSlot ? (chatSlot.y + chatSlot.h) : 0.964;
+        const deckHeight = Math.max(0.11, targetBottom - deckTop);
+        lowerDeckEl.style.left = (mainLeftSlot.x * 100) + 'vw';
+        lowerDeckEl.style.top = (deckTop * 100) + 'vh';
+        lowerDeckEl.style.width = (mainLeftSlot.w * 100) + 'vw';
+        lowerDeckEl.style.height = (deckHeight * 100) + 'vh';
+        lowerDeckEl.style.clipPath = 'polygon(' + cutPx + 'px 0, 100% 0, 100% calc(100% - ' + cutPx + 'px), calc(100% - ' + cutPx + 'px) 100%, 0 100%, 0 ' + cutPx + 'px)';
+        renderLowerDeckContent();
+      } else if (lowerDeckEl) {
+        lowerDeckEl.remove();
+        lowerDeckEl = null;
+      }
+
+      if (!chatSlot || chatCfg.mode === 'obs_source') {
+        if (chatPanelEl) { chatPanelEl.remove(); chatPanelEl = null; chatFeedEl = null; chatEmptyEl = null; currentChatSig = ''; }
+      } else {
+        const sig = [chatCfg.mode, chatCfg.widget_url || '', chatSlot.x, chatSlot.y, chatSlot.w, chatSlot.h, cutPx, sceneKey].join('|');
+        if (!chatPanelEl || currentChatSig !== sig) {
+          if (chatPanelEl) chatPanelEl.remove();
+          currentChatSig = sig;
+          chatPanelEl = document.createElement('div');
+          chatPanelEl.className = 'chat-panel';
+          chatPanelEl.style.left = (chatSlot.x * 100) + 'vw';
+          chatPanelEl.style.top = (chatSlot.y * 100) + 'vh';
+          chatPanelEl.style.width = (chatSlot.w * 100) + 'vw';
+          chatPanelEl.style.height = (chatSlot.h * 100) + 'vh';
+          chatPanelEl.style.clipPath = 'polygon(' + cutPx + 'px 0, 100% 0, 100% calc(100% - ' + cutPx + 'px), calc(100% - ' + cutPx + 'px) 100%, 0 100%, 0 ' + cutPx + 'px)';
+          if (chatCfg.mode === 'widget_url' && chatCfg.widget_url) {
+            chatPanelEl.innerHTML = '<iframe class="chat-widget-iframe" src="' + escapeHtml(chatCfg.widget_url) + '" allow="autoplay"></iframe>';
+            chatFeedEl = null;
+            chatEmptyEl = null;
+          } else {
+            chatPanelEl.innerHTML =
+              '<div class="chat-head"><span class="chat-head-title">ЧАТ ЭФИРА</span><div class="chat-badges"></div></div>' +
+              '<div class="chat-body-wrap">' +
+                '<div class="chat-empty-state">' +
+                  '<div class="chat-empty-ring"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+                  '<div class="chat-empty-title">ПРЯМАЯ СВЯЗЬ СО ЗРИТЕЛЯМИ</div>' +
+                  '<div class="chat-empty-sub">Сообщения трансляции появятся здесь автоматически в реальном времени</div>' +
+                '</div>' +
+                '<div class="chat-feed"></div>' +
+              '</div>';
+            chatFeedEl = chatPanelEl.querySelector('.chat-feed');
+            chatEmptyEl = chatPanelEl.querySelector('.chat-empty-state');
+            chatHeadBadgesEl = chatPanelEl.querySelector('.chat-badges');
+          }
+          uiLayer.appendChild(chatPanelEl);
+        }
+        if (chatHeadBadgesEl) {
+          chatHeadBadgesEl.innerHTML =
+            (chatCfg.twitch_channel ? '<span class="c-pill tw">TW</span>' : '') +
+            (chatCfg.youtube_url ? '<span class="c-pill yt">YT</span>' : '') +
+            (chatCfg.vk_channel ? '<span class="c-pill vk">VK</span>' : '');
+        }
+      }
+      syncTwitchConnection();
+      syncVkVideoConnection();
+    }
+
+    function extractTwitchNick(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const m = s.match(/twitch\.tv\/([A-Za-z0-9_]{2,30})/i);
+      return m ? m[1].toLowerCase() : s.replace(/^@/, '').split('/')[0].trim().toLowerCase();
+    }
+
+    function parseTwitchEmotesToParts(text, emotesTag) {
+      if (!emotesTag) return [{ t: 'text', v: text }];
+      const chars = Array.from(text), ranges = [];
+      for (const grp of emotesTag.split('/')) {
+        const [id, posList] = grp.split(':');
+        if (!id || !posList) continue;
+        for (const pair of posList.split(',')) {
+          const [a, b] = pair.split('-').map(Number);
+          if (!isNaN(a) && !isNaN(b)) ranges.push({ start: a, end: b, id });
+        }
+      }
+      if (!ranges.length) return [{ t: 'text', v: text }];
+      ranges.sort((x, y) => x.start - y.start);
+      const parts = [];
+      let cur = 0;
+      for (const r of ranges) {
+        if (r.start > cur) parts.push({ t: 'text', v: chars.slice(cur, r.start).join('') });
+        const alt = chars.slice(r.start, r.end + 1).join('');
+        parts.push({ t: 'emote', url: 'https://static-cdn.jtvnw.net/emoticons/v2/' + r.id + '/default/dark/2.0', alt });
+        cur = r.end + 1;
+      }
+      if (cur < chars.length) parts.push({ t: 'text', v: chars.slice(cur).join('') });
+      return parts;
+    }
+
+    function syncTwitchConnection() {
+      const chatCfg = sceneLayouts.chat || {};
+      const chan = chatCfg.mode === 'builtin' ? extractTwitchNick(chatCfg.twitch_channel) : '';
+      if (chan === activeTwitchChan && twitchWs && twitchWs.readyState <= 1) return;
+      if (twitchWs) { try { twitchWs.onclose = null; twitchWs.close(); } catch (_) {} twitchWs = null; }
+      activeTwitchChan = chan;
+      if (!chan) return;
+      try {
+        const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+        twitchWs = ws;
+        ws.onopen = () => {
+          ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+          ws.send('PASS SCHMOOPIIE');
+          ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 89999));
+          ws.send('JOIN #' + chan);
+        };
+        ws.onmessage = (ev) => {
+          for (const line of String(ev.data || '').split('\r\n')) {
+            if (!line) continue;
+            if (line.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); continue; }
+            if (!line.includes('PRIVMSG #')) continue;
+            let tags = {}, rest = line;
+            if (rest.startsWith('@')) {
+              const sp = rest.indexOf(' ');
+              for (const kv of rest.slice(1, sp).split(';')) { const eq = kv.indexOf('='); if (eq > 0) tags[kv.slice(0, eq)] = kv.slice(eq + 1); }
+              rest = rest.slice(sp + 1);
+            }
+            const m = rest.match(/^:([^!]+)!.*PRIVMSG #\S+ :(.*)$/);
+            if (!m) continue;
+            const rawText = m[2].replace(/^\u0001ACTION (.*)\u0001$/, '$1');
+            pushChatMessage({ id: tags.id || ('tw_' + Date.now()), platform: 'twitch', author: tags['display-name'] || m[1] || 'Twitch', color: tags.color || '#B784FF', text: rawText, parts: parseTwitchEmotesToParts(rawText, tags.emotes || '') });
+          }
+        };
+        ws.onclose = () => { if (activeTwitchChan === chan) setTimeout(syncTwitchConnection, 3500); };
+      } catch (_) {}
+    }
+
+    function syncVkVideoConnection() {
+      const chatCfg = sceneLayouts.chat || {};
+      const rawVk = chatCfg.mode === 'builtin' ? String(chatCfg.vk_channel || '').trim() : '';
+      if (rawVk === activeVkChan && vkWs && vkWs.readyState <= 1) return;
+      if (vkWs) { try { vkWs.onclose = null; vkWs.close(); } catch (_) {} vkWs = null; }
+      activeVkChan = rawVk;
+      if (!rawVk || !sock) return;
+      sock.emit('resolve_vklive_chat', { channel: rawVk }, (res) => {
+        if (!res || !res.ok || !res.data || activeVkChan !== rawVk) return;
+        const info = res.data;
+        try {
+          const ws = new WebSocket(info.wsUrl);
+          vkWs = ws;
+          ws.onopen = () => ws.send(JSON.stringify({ id: 1, connect: { token: info.wsToken || '', name: 'js' } }));
+          ws.onmessage = (ev) => {
+            const raw = String(ev.data || '').trim();
+            if (raw === '{}') { try { ws.send('{}'); } catch (_) {} return; }
+            for (const line of raw.split('\n')) {
+              if (!line) continue;
+              let pkt = null; try { pkt = JSON.parse(line); } catch (_) { continue; }
+              if (pkt.id === 1) { ws.send(JSON.stringify({ id: 2, subscribe: { channel: info.publicChannel } })); continue; }
+              const pubData = pkt?.push?.pub?.data;
+              if (!pubData || pubData.type !== 'message' || !pubData.data) continue;
+              const md = pubData.data, authorObj = md.author || md.user || {}, parts = [];
+              let plain = '';
+              for (const b of (Array.isArray(md.data) ? md.data : [])) {
+                if (b.type === 'text' && b.content) { try { const p = JSON.parse(b.content); if (p && p[0]) { parts.push({ t: 'text', v: p[0] }); plain += p[0]; } } catch (_) {} }
+                else if (b.type === 'smile') { const u = b.mediumUrl || b.smallUrl || b.largeUrl || ''; if (u) parts.push({ t: 'emote', url: u, alt: b.name || '' }); }
+                else if (b.type === 'mention' && (b.displayName || b.nick)) { const mn = '@' + (b.displayName || b.nick) + ' '; parts.push({ t: 'text', v: mn }); plain += mn; }
+              }
+              if (!parts.length) continue;
+              const VK_COLORS = ['#60A5FA', '#34D399', '#FBBF24', '#F87171', '#A78BFA', '#F472B6'];
+              pushChatMessage({ id: 'vk_' + (md.id || Date.now()), platform: 'vk', author: authorObj.displayName || authorObj.nick || 'VK Live', color: VK_COLORS[Math.abs(Number(authorObj.nickColor || authorObj.id || 0)) % VK_COLORS.length], text: plain, parts });
+            }
+          };
+          ws.onclose = () => { if (activeVkChan === rawVk) setTimeout(syncVkVideoConnection, 4500); };
+        } catch (_) {}
+      });
+    }
+
+    // Живой апдейтер таймера Перерыва / часов эфира
+    setInterval(() => {
+      const tm = document.getElementById('deckBreakTimer');
+      const card = document.getElementById('deckBreakClockCard');
+      const lbl = document.getElementById('deckBreakClockLbl');
+      if (tm) {
+        const until = Number(sceneLayouts.scenes?.break?.break_until_ms) || 0;
+        if (until > Date.now()) {
+          const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+          tm.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+          if (card) card.classList.remove('is-live-clock');
+          if (lbl) lbl.textContent = 'ДО ЭФИРА';
+        } else {
+          tm.textContent = formatClockNow();
+          if (card) card.classList.add('is-live-clock');
+          if (lbl) lbl.textContent = 'ВРЕМЯ ЭФИРА';
+        }
+      }
+    }, 500);
+
+    // Плавная ротация карточек Студии (Топ-5 <-> Состав текущего стола) каждые 9 секунд
+    setInterval(() => {
+      if (sceneKey !== 'comm' || !lowerDeckEl) return;
+      const slides = buildStudioSlides();
+      if (slides.length > 1) {
+        deckSlideIndex = (deckSlideIndex + 1) % slides.length;
+        renderLowerDeckContent();
+      }
+    }, 9000);
+
+    const apiBase = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api');
+    async function refreshStandingsAndMeta() {
+      if (!tournamentId) return;
+      try {
+        const [stResp, gResp] = await Promise.all([
+          fetch(apiBase + '/tournaments/' + encodeURIComponent(tournamentId) + '/standings'),
+          fetch(apiBase + '/tournaments/' + encodeURIComponent(tournamentId) + '/games')
+        ]);
+        if (stResp.ok) {
+          const stJson = await stResp.json();
+          confirmedGamesCount = Number(stJson.confirmed_games_count) || 0;
+          finalsActive = Boolean(stJson.finals_active);
+          finalMultiplier = Number(stJson.final_multiplier) || 1;
+          if (stJson.total_tables) totalTablesCount = Number(stJson.total_tables) || 1;
+          const arr = Array.isArray(stJson) ? stJson : (Array.isArray(stJson.standings) ? stJson.standings : []);
+          standingsTop = arr.filter(p => Number(p.games_played || 0) > 0 && !p.is_eliminated_after_cutoff);
+          if (!standingsTop.length) standingsTop = arr.filter(p => Number(p.games_played || 0) > 0);
+        }
+        if (gResp.ok) {
+          const games = await gResp.json();
+          const tGames = (Array.isArray(games) ? games : []).filter(g => Number(g.table_number || 1) === tableNum);
+          if (tGames.length) {
+            const active = tGames.find(g => g.status === 'in_progress') || tGames.find(g => g.status !== 'finished') || tGames[tGames.length - 1];
+            if (active && active.game_number) currentGameNum = Number(active.game_number) || 1;
+          }
+        }
+        // Подгружаем рассадку текущей партии стола, чтобы в Игре 1 плашки Студии и Перерыва сразу показывали всех 10 игроков с фото!
+        if (currentGameNum > 0) {
+          const curGameResp = await fetch(apiBase + '/games/by-number/' + encodeURIComponent(tournamentId) + '/' + currentGameNum + '?table=' + tableNum);
+          if (curGameResp.ok) {
+            const gd = await curGameResp.json();
+            if (gd && Array.isArray(gd.seating)) currentSeating = gd.seating;
+          }
+        }
+        renderSceneChrome();
+      } catch (_) {}
+    }
+
+    async function loadInitial() {
+      if (!tournamentId) { renderSceneChrome(); return; }
+      try {
+        const resp = await fetch(apiBase + '/tournaments/' + encodeURIComponent(tournamentId));
+        if (resp.ok) {
+          const t = await resp.json();
+          tournamentName = t.name || 'ПРЯМОЙ ЭФИР';
+          totalGamesCount = Number(t.total_games) || 0;
+          totalTablesCount = Number(t.total_tables) || 1;
+          const ov = t.overlay_settings || {};
+          document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
+          applyPalette(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
+          logoUrl = (ov.logo_url || '').trim();
+          if (t.scene_layouts && typeof t.scene_layouts === 'object') {
+            sceneLayouts = {
+              ...sceneLayouts,
+              ...t.scene_layouts,
+              chat: { ...sceneLayouts.chat, ...(t.scene_layouts.chat || {}) },
+              scenes: { ...DEFAULT_SCENES, ...(t.scene_layouts.scenes || {}) }
+            };
+          }
+          loadLogoAndPalette(logoUrl);
+        }
+      } catch (_) {}
+      renderSceneChrome();
+      refreshStandingsAndMeta();
+    }
+    setInterval(refreshStandingsAndMeta, 20000);
+
+    const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
+    const sock = io(socketUrl, { transports: ['websocket', 'polling'] });
+    sock.on('connect', () => { if (tournamentId) sock.emit('join_scene_overlay', { tournamentId }); syncVkVideoConnection(); });
+    sock.on('scene_layouts_updated', (p = {}) => {
+      if (p.tournamentId && p.tournamentId !== tournamentId) return;
+      if (p.tournament_name) tournamentName = p.tournament_name;
+      if (p.scene_layouts) {
+        sceneLayouts = {
+          ...sceneLayouts,
+          ...p.scene_layouts,
+          chat: { ...sceneLayouts.chat, ...(p.scene_layouts.chat || {}) },
+          scenes: { ...DEFAULT_SCENES, ...(p.scene_layouts.scenes || {}) }
+        };
+        renderSceneChrome();
+      }
+    });
+    sock.on('overlay_theme_updated', (p = {}) => { if (!p.tournamentId || p.tournamentId === tournamentId) loadInitial(); });
+    sock.on('tournament_meta_updated', (p = {}) => {
+      if (p.tournamentId && p.tournamentId !== tournamentId) return;
+      if (p.nextGameNumber && (!p.table || Number(p.table) === tableNum)) currentGameNum = Number(p.nextGameNumber) || currentGameNum;
+      refreshStandingsAndMeta();
+    });
+    sock.on('live_chat_message', (msg) => { if ((sceneLayouts.chat?.mode || 'builtin') === 'builtin') pushChatMessage(msg); });
+
+    loadInitial();
+    requestAnimationFrame(renderSurroundFrame);
+  })();
+  </script>
+</body>
+</html>

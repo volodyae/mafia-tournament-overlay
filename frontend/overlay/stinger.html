@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>MafLegend Broadcast Stinger 30FPS v31</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@600;700;800&family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Inter:wght@600;700;800&family=Oswald:wght@500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Tektur:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent-a: #C41E3A;
+    --accent-b: #E5A93C;
+    --accent-a-rgb: 196, 30, 58;
+    --accent-b-rgb: 229, 169, 60;
+    --font-display: 'Oswald', sans-serif;
+  }
+  body[data-font="bebas"]  { --font-display: 'Sofia Sans Extra Condensed', 'Oswald', sans-serif; }
+  body[data-font="fira"]   { --font-display: 'Fira Sans Extra Condensed', 'Oswald', sans-serif; }
+  body[data-font="alumni"] { --font-display: 'Alumni Sans', 'Oswald', sans-serif; }
+  body[data-font="tektur"] { --font-display: 'Tektur', 'Oswald', sans-serif; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: transparent !important;
+    pointer-events: none; user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  .stage { position: fixed; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; }
+  .stage.is-active { opacity: 1; visibility: visible; }
+
+  .blade {
+    position: absolute; top: -22vh; bottom: -22vh; left: -65vw; width: 230vw;
+    will-change: transform; transform: translate3d(-120%, 0, 0) skewX(-14deg);
+    backface-visibility: hidden;
+  }
+  .blade-lead {
+    background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-a-rgb), 0.96) 14%, rgba(var(--accent-a-rgb), 0.85) 86%, transparent 100%);
+  }
+  .blade-core {
+    background:
+      radial-gradient(52% 58% at 50% 50%, rgba(var(--accent-b-rgb), 0.14) 0%, rgba(6,8,13,0) 70%),
+      radial-gradient(38% 44% at 32% 62%, rgba(var(--accent-a-rgb), 0.16) 0%, rgba(6,8,13,0) 72%),
+      linear-gradient(135deg, #05070B 0%, #0C1019 50%, #05070B 100%);
+    border-left: 3px solid var(--accent-b);
+    border-right: 3px solid var(--accent-a);
+    box-shadow: 0 0 90px rgba(0,0,0,0.95);
+  }
+  .blade-sheen {
+    width: 18vw; left: -24vw;
+    background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-b-rgb), 0.82) 40%, rgba(255,255,255,0.92) 50%, rgba(var(--accent-b-rgb), 0) 100%);
+  }
+
+  .center-lockup {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1.4vh; opacity: 0; will-change: transform, opacity; z-index: 6;
+  }
+  .st-logo-wrap {
+    position: relative; display: none; align-items: center; justify-content: center;
+    margin-bottom: 0.4vh;
+  }
+  .st-logo {
+    max-height: 11.2vh; max-width: 18vw; object-fit: contain;
+    filter: drop-shadow(0 12px 32px rgba(0,0,0,0.92));
+  }
+  .st-kicker {
+    display: inline-flex; align-items: center; gap: 0.7vw;
+    font-family: 'Inter', sans-serif; font-size: 0.92vw; font-weight: 700;
+    letter-spacing: 0.28em; color: var(--accent-b); text-transform: uppercase;
+  }
+  .st-kicker::before, .st-kicker::after {
+    content: ''; width: 2.2vw; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(var(--accent-b-rgb), 0.75));
+  }
+  .st-kicker::after {
+    background: linear-gradient(90deg, rgba(var(--accent-b-rgb), 0.75), transparent);
+  }
+  .st-title {
+    font-family: var(--font-display); font-size: 4.35vw; font-weight: 700;
+    letter-spacing: 0.045em; line-height: 1.02; color: #FFFFFF;
+    text-transform: uppercase; text-align: center; padding: 0 5vw;
+    text-shadow: 0 14px 40px rgba(0,0,0,0.92);
+  }
+  .st-bar {
+    width: 15vw; height: 2px; margin-top: 0.4vh;
+    background: linear-gradient(90deg, transparent 0%, var(--accent-a) 28%, var(--accent-b) 50%, var(--accent-a) 72%, transparent 100%);
+  }
+
+  /* Сверхплавный 30 FPS затвор День <-> Ночь */
+  .dn-wing-top, .dn-wing-bot {
+    position: absolute; left: 0; right: 0; height: 52.5vh;
+    background: linear-gradient(180deg, #05070B 0%, #0B0F18 100%);
+    will-change: transform; backface-visibility: hidden;
+  }
+  .dn-wing-top {
+    top: 0; border-bottom: 2px solid rgba(var(--accent-b-rgb), 0.88);
+    box-shadow: 0 14px 38px rgba(0,0,0,0.85);
+    transform: translate3d(0, -104%, 0);
+  }
+  .dn-wing-bot {
+    bottom: 0; border-top: 2px solid rgba(var(--accent-a-rgb), 0.88);
+    box-shadow: 0 -14px 38px rgba(0,0,0,0.85);
+    transform: translate3d(0, 104%, 0);
+  }
+</style>
+</head>
+<body data-font="oswald">
+  <div class="stage" id="majorStage">
+    <div class="blade blade-lead" id="bCrimson"></div>
+    <div class="blade blade-core" id="bCore"></div>
+    <div class="blade blade-sheen" id="bGold"></div>
+    <div class="center-lockup" id="bLockup">
+      <div class="st-logo-wrap" id="stLogoWrap"><img class="st-logo" id="stLogo" alt=""></div>
+      <div class="st-kicker" id="stKicker">ПРЯМАЯ ТРАНСЛЯЦИЯ</div>
+      <div class="st-title" id="stTitle">ТУРНИР</div>
+      <div class="st-bar"></div>
+    </div>
+  </div>
+  <div class="stage" id="dnStage">
+    <div class="dn-wing-top" id="dnTop"></div>
+    <div class="dn-wing-bot" id="dnBot"></div>
+  </div>
+  <script src="/config.js"></script>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script>
+  (function() {
+    const params = new URLSearchParams(location.search);
+    const tournamentId = params.get('tournament') || '';
+    const tableNum = parseInt(params.get('table'), 10) || 1;
+    const majorStage = document.getElementById('majorStage');
+    const dnStage = document.getElementById('dnStage');
+    const bCrimson = document.getElementById('bCrimson');
+    const bCore = document.getElementById('bCore');
+    const bGold = document.getElementById('bGold');
+    const bLockup = document.getElementById('bLockup');
+    const dnTop = document.getElementById('dnTop');
+    const dnBot = document.getElementById('dnBot');
+    const stTitle = document.getElementById('stTitle');
+    const stKicker = document.getElementById('stKicker');
+    const stLogo = document.getElementById('stLogo');
+    const stLogoWrap = document.getElementById('stLogoWrap');
+
+    let cachedName = '', cachedLogo = '', cachedTotalTables = 1, autoPalette = true, hideTimer = null, activeAnims = [];
+    const apiBase = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api');
+    const FONT_MAP = { oswald: 'oswald', bebas: 'bebas', fira: 'fira', alumni: 'alumni', tektur: 'tektur', montserrat: 'fira', russo: 'alumni' };
+
+    function parseHex(hex, fb) {
+      const m = String(hex || '').trim().match(/^#?([0-9a-f]{6})$/i);
+      if (!m) return fb;
+      const n = parseInt(m[1], 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, hex: '#' + m[1].toUpperCase() };
+    }
+
+    function setColors(hexA, hexB) {
+      const a = parseHex(hexA, { r: 196, g: 30, b: 58, hex: '#C41E3A' });
+      const b = parseHex(hexB, { r: 229, g: 169, b: 60, hex: '#E5A93C' });
+      const root = document.documentElement;
+      root.style.setProperty('--accent-a', a.hex);
+      root.style.setProperty('--accent-a-rgb', a.r + ', ' + a.g + ', ' + a.b);
+      root.style.setProperty('--accent-b', b.hex);
+      root.style.setProperty('--accent-b-rgb', b.r + ', ' + b.g + ', ' + b.b);
+    }
+
+    function extractPaletteFromLogo(url) {
+      if (!url || !autoPalette) return;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 56; c.height = 56;
+          const cx = c.getContext('2d', { willReadFrequently: true });
+          cx.drawImage(img, 0, 0, 56, 56);
+          const d = cx.getImageData(0, 0, 56, 56).data;
+          const buckets = new Map();
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 110) continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            const lum = (mx + mn) / 510, sat = mx === 0 ? 0 : (mx - mn) / mx;
+            if (lum < 0.13 || lum > 0.91 || sat < 0.22) continue;
+            const k = (Math.round(r / 28) * 28) + ',' + (Math.round(g / 28) * 28) + ',' + (Math.round(b / 28) * 28);
+            buckets.set(k, (buckets.get(k) || 0) + (1 + sat * 1.5));
+          }
+          const arr = Array.from(buckets.entries()).map(([k, sc]) => {
+            const [r, g, b] = k.split(',').map(v => Math.min(255, Number(v)));
+            return { sc, r, g, b, hex: '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('') };
+          }).sort((x, y) => y.sc - x.sc);
+          if (arr.length > 0) {
+            const first = arr[0];
+            const second = arr.find(x => Math.hypot(x.r - first.r, x.g - first.g, x.b - first.b) > 70) || arr[1];
+            if (second) setColors(first.hex, second.hex);
+          }
+        } catch (_) {}
+      };
+      img.src = url;
+    }
+
+    async function loadBrand() {
+      if (!tournamentId) return;
+      try {
+        const r = await fetch(apiBase + '/tournaments/' + encodeURIComponent(tournamentId));
+        if (!r.ok) return;
+        const t = await r.json();
+        if (t && t.name) cachedName = t.name;
+        if (t && t.total_tables) cachedTotalTables = Math.max(1, Number(t.total_tables) || 1);
+        const ov = (t && t.overlay_settings) || {};
+        document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
+        setColors(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
+        autoPalette = !(t && t.scene_layouts && t.scene_layouts.auto_logo_palette === false);
+        if (ov.logo_url) {
+          cachedLogo = ov.logo_url;
+          extractPaletteFromLogo(cachedLogo);
+        }
+      } catch (_) {}
+    }
+    loadBrand();
+
+    function cancelAll() {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      activeAnims.forEach(a => { try { a.cancel(); } catch (_) {} });
+      activeAnims = [];
+      majorStage.classList.remove('is-active');
+      dnStage.classList.remove('is-active');
+    }
+
+    function snap30Fps(ms, defMs) {
+      const step = 1000 / 30;
+      return Math.round((Number(ms) || defMs) / step) * step;
+    }
+
+    function playStinger(pkt = {}) {
+      cancelAll();
+      // Нативная калибровка 30 FPS: кривая без рывков, широкое плато перекрытия вокруг точки склейки 0.50
+      const smoothCurve = 'cubic-bezier(0.32, 0.0, 0.22, 1)';
+      if (pkt.style === 'day_night') {
+        const dur = Math.max(333, Math.min(2000, snap30Fps(pkt.durationMs, 600)));
+        dnStage.classList.add('is-active');
+        activeAnims.push(
+          dnTop.animate([
+            { transform: 'translate3d(0, -104%, 0)', offset: 0 },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.333, easing: smoothCurve },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.667 },
+            { transform: 'translate3d(0, -104%, 0)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' }),
+          dnBot.animate([
+            { transform: 'translate3d(0, 104%, 0)', offset: 0 },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.333, easing: smoothCurve },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.667 },
+            { transform: 'translate3d(0, 104%, 0)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' })
+        );
+        hideTimer = setTimeout(cancelAll, dur + 67);
+        return;
+      }
+
+      const dur = Math.max(800, Math.min(3400, snap30Fps(pkt.durationMs, 1200)));
+      const passed = (pkt.title && !/^maflegend$/i.test(pkt.title.trim())) ? pkt.title.trim() : '';
+      stTitle.textContent = passed || cachedName || 'ПРЯМОЙ ЭФИР';
+      let subText = pkt.subtitle || (cachedTotalTables > 1 ? ('СТОЛ ' + tableNum + ' · ПРЯМАЯ ТРАНСЛЯЦИЯ') : 'ПРЯМАЯ ТРАНСЛЯЦИЯ');
+      if (cachedTotalTables <= 1) subText = subText.replace(/\s*·\s*СТОЛ\s+\d+/gi, '').trim();
+      stKicker.textContent = subText || 'ПРЯМАЯ ТРАНСЛЯЦИЯ';
+      const logo = pkt.logoUrl || cachedLogo || '';
+      if (logo) {
+        stLogo.src = logo;
+        stLogoWrap.style.display = 'flex';
+        stLogo.onerror = () => { stLogoWrap.style.display = 'none'; };
+      } else {
+        stLogoWrap.style.display = 'none';
+      }
+
+      majorStage.classList.add('is-active');
+      activeAnims.push(
+        bCrimson.animate([
+          { transform: 'translate3d(-120%, 0, 0) skewX(-14deg)', offset: 0 },
+          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.28, easing: smoothCurve },
+          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.70 },
+          { transform: 'translate3d(120%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
+        ], { duration: dur, fill: 'forwards' }),
+        bCore.animate([
+          { transform: 'translate3d(-122%, 0, 0) skewX(-14deg)', offset: 0 },
+          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.32, easing: smoothCurve },
+          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.68 },
+          { transform: 'translate3d(122%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
+        ], { duration: dur, fill: 'forwards' }),
+        bGold.animate([
+          { transform: 'translate3d(-45vw, 0, 0) skewX(-14deg)', offset: 0 },
+          { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 0.56, easing: 'ease-out' },
+          { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 1 }
+        ], { duration: dur, fill: 'forwards' }),
+        bLockup.animate([
+          { opacity: 0, transform: 'translate3d(0, 12px, 0) scale(0.97)', offset: 0 },
+          { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.985)', offset: 0.22 },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', offset: 0.35, easing: 'ease-out' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1.012)', offset: 0.65 },
+          { opacity: 0, transform: 'translate3d(0, -8px, 0) scale(1.025)', offset: 0.80, easing: 'ease-in' },
+          { opacity: 0, transform: 'translate3d(0, -8px, 0) scale(1.025)', offset: 1 }
+        ], { duration: dur, fill: 'forwards' })
+      );
+      hideTimer = setTimeout(cancelAll, dur + 67);
+    }
+
+    const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
+    const sock = io(socketUrl, { transports: ['websocket', 'polling'] });
+    sock.on('connect', () => { if (tournamentId) sock.emit('join_scene_overlay', { tournamentId }); });
+    sock.on('overlay_theme_updated', (p = {}) => { if (!p.tournamentId || p.tournamentId === tournamentId) loadBrand(); });
+    sock.on('scene_layouts_updated', (p = {}) => { if (!p.tournamentId || p.tournamentId === tournamentId) loadBrand(); });
+    sock.on('stinger_play', (pkt = {}) => {
+      if (tournamentId && pkt.tournamentId && pkt.tournamentId !== tournamentId) return;
+      if (pkt.table && Number(pkt.table) !== tableNum) return;
+      playStinger(pkt);
+    });
+  })();
+  </script>
+</body>
+</html>

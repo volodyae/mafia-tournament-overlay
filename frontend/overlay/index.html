@@ -612,26 +612,53 @@
         }
         .player-role-strip-inner.strip-sheriff { background: linear-gradient(90deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%); }
 
+        .player-media::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0) 100%);
+            transform: translate3d(0, 115%, 0);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .player-card.role-changed {
+            animation: roleCardPulse 0.66s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .player-card.role-changed .player-media::after {
+            animation: rolePortraitScan 0.66s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes roleCardPulse {
+            0%   { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+            28%  { transform: translate3d(0, -10px, 0) scale(1.032); filter: brightness(1.22); }
+            100% { transform: translate3d(0, 0, 0) scale(1); filter: brightness(1); }
+        }
+        @keyframes rolePortraitScan {
+            0%   { transform: translate3d(0, 110%, 0); opacity: 0; }
+            22%  { opacity: 0.92; }
+            100% { transform: translate3d(0, -115%, 0); opacity: 0; }
+        }
         .player-role-strip::after {
             content: '';
             position: absolute;
             top: 0; bottom: 0;
             left: -120%;
-            width: 75%;
-            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.52) 50%, transparent 100%);
+            width: 82%;
+            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.78) 50%, transparent 100%);
             pointer-events: none;
             z-index: 4;
         }
         .player-card.role-changed .player-role-strip::after,
         .player-card.card-dealt .player-role-strip::after {
-            animation: metalSheen 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: metalSheen 0.73s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        @keyframes metalSheen { from { left: -90%; } to { left: 145%; } }
+        @keyframes metalSheen { from { left: -95%; } to { left: 150%; } }
         @keyframes badgeShutter {
-            from { clip-path: inset(100% 0 0 0); transform: translateY(8px); }
-            to { clip-path: inset(0 0 0 0); transform: translateY(0); }
+            0%   { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.68); }
+            60%  { opacity: 1; transform: translate3d(0, 2px, 0) scale(1.08); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
-        .role-badge.badge-changed { animation: badgeShutter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .role-badge.badge-changed { animation: badgeShutter 0.50s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
         .player-info { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
         .player-info-gradient {
@@ -896,7 +923,36 @@
         .results-hero .leader-placeholder svg { width: 200px; height: 200px; }
 
         /* Центрированная стеклянная табличка героя строго по оси портрета */
+        @keyframes heroCaptionReveal {
+            from { opacity: 0; transform: translate3d(-50%, 22px, 0) scale(0.96); }
+            to   { opacity: 1; transform: translate3d(-50%, 0, 0) scale(1); }
+        }
+        @keyframes logoBadgeIn {
+            from { opacity: 0; transform: translate3d(14px, 0, 0) scale(0.92); }
+            to   { opacity: 0.96; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes mvpRowSheen {
+            0%   { transform: translate3d(-120%, 0, 0) skewX(-18deg); opacity: 0; }
+            25%  { opacity: 0.85; }
+            100% { transform: translate3d(240%, 0, 0) skewX(-18deg); opacity: 0; }
+        }
+        .results-brand-logo {
+            animation: logoBadgeIn 0.60s 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .bcast-head {
+            animation: titleShutter 0.50s 0.08s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .bcast-row.is-mvp-row::after,
+        .bcast-row.is-top-1::after {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0; left: 0; width: 36%;
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.22) 50%, transparent 100%);
+            pointer-events: none;
+            animation: mvpRowSheen 1.1s 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
         .results-hero-caption {
+            animation: heroCaptionReveal 0.63s 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
             position: absolute;
             left: 50%;
             bottom: 72px;
@@ -1315,6 +1371,49 @@
         .bcast-row.is-top-1 .bcast-total { color: var(--sheriff-main); font-size: 31px; }
         .bcast-row.is-top-2 .bcast-total { color: #E2E8F0; font-size: 29px; }
         .bcast-row.is-top-3 .bcast-total { color: #F2B279; font-size: 29px; }
+        /* Night split layout: keeps top headers inside 70% table frame and removes vignette over commentator cam */
+        body.is-night-split .overlay-vignette,
+        body.is-night-split .overlay-background-gradient {
+            display: none !important;
+        }
+        body.is-night-split .info-block-left {
+    top: var(--ns-top, 44px) !important;
+    left: var(--ns-left, 56px) !important;
+    transform: scale(0.84) !important;
+    transform-origin: top left !important;
+}
+body.is-night-split .info-block-right {
+    top: var(--ns-top, 44px) !important;
+    right: var(--ns-right, 578px) !important;
+    transform: scale(0.82) !important;
+    transform-origin: top right !important;
+}
+body.is-night-split .bottom-panel {
+    padding: 0 34px 16px !important;
+}
+        /* В сцене НОЧЬ экраны Итогов Игры и Турнирного Рейтинга строго вписаны в рамку игрового стола (не перекрывая Комментаторов и Чат)! */
+        body.is-night-split .results-overlay {
+            left: var(--ns-box-left, 35px) !important;
+            top: var(--ns-box-top, 24px) !important;
+            right: auto !important;
+            bottom: auto !important;
+            width: var(--ns-box-w, 1356px) !important;
+            height: var(--ns-box-h, 762px) !important;
+            clip-path: var(--ns-clip, polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px));
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+        }
+        body.is-night-split .results-overlay.active .results-content {
+            position: absolute !important;
+            left: 50% !important;
+            top: 50% !important;
+            transform: translate(-50%, -50%) scale(var(--ns-res-scale, 0.706)) !important;
+            transform-origin: center center !important;
+        }
+        body.is-night-split .results-overlay .results-watermark {
+            font-size: 124px;
+            left: -10px;
+            bottom: -18px;
+        }
     </style>
 </head>
 <body data-font="oswald" data-don="same" data-card="classic" data-grid="clean" data-header="clean" data-res-bg="glass_arena">
@@ -1396,6 +1495,44 @@
     const tournamentId = urlParams.get('tournament');
     const gameNumber = parseInt(urlParams.get('game'), 10);
     const currentTableNumber = Math.max(1, parseInt(urlParams.get('table'), 10) || 1);
+    const overlayLayoutMode = (urlParams.get('layout') || '').trim().toLowerCase();
+    function syncNightSplitBounds(sceneLayoutsObj) {
+    if (overlayLayoutMode !== 'night_split') return;
+    const nightSlots = sceneLayoutsObj?.scenes?.night?.slots || [];
+    const tSlot = nightSlots.find(s => s && s.role === 'table_cam' && s.enabled !== false) || { x: 0.018, y: 0.022, w: 0.706, h: 0.706 };
+    const boxX = Math.round(tSlot.x * 1920);
+    const boxY = Math.round(tSlot.y * 1080);
+    const boxW = Math.round(tSlot.w * 1920);
+    const boxH = Math.round(tSlot.h * 1080);
+    const cut1080 = Math.max(0, Math.round((Number(sceneLayoutsObj?.cut_radius ?? 14)) * (1920 / 2560)));
+    const resScale = Math.min(boxW / 1810, boxH / 988).toFixed(4);
+    const padX = 24, padY = 18;
+    const leftPx = boxX + padX;
+    const topPx = boxY + padY;
+    const rightPx = Math.round((1 - (tSlot.x + tSlot.w)) * 1920 + padX);
+    const root = document.documentElement;
+    root.style.setProperty('--ns-left', leftPx + 'px');
+    root.style.setProperty('--ns-top', topPx + 'px');
+    root.style.setProperty('--ns-right', rightPx + 'px');
+    root.style.setProperty('--ns-box-left', boxX + 'px');
+    root.style.setProperty('--ns-box-top', boxY + 'px');
+    root.style.setProperty('--ns-box-w', boxW + 'px');
+    root.style.setProperty('--ns-box-h', boxH + 'px');
+    root.style.setProperty('--ns-res-scale', resScale);
+    root.style.setProperty('--ns-clip', cut1080 > 0
+        ? ('polygon(' + cut1080 + 'px 0, 100% 0, 100% calc(100% - ' + cut1080 + 'px), calc(100% - ' + cut1080 + 'px) 100%, 0 100%, 0 ' + cut1080 + 'px)')
+        : 'none');
+}
+if (overlayLayoutMode === 'night_split') {
+    document.body.classList.add('is-night-split');
+    syncNightSplitBounds(null);
+    if (tournamentId) {
+        fetch(((window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api')) + '/tournaments/' + encodeURIComponent(tournamentId))
+            .then(r => r.ok ? r.json() : null)
+            .then(t => { if (t && t.scene_layouts) syncNightSplitBounds(t.scene_layouts); })
+            .catch(() => {});
+    }
+}
 
     if (!tournamentId || !gameNumber) {
         document.body.innerHTML = '<div style="color:#fff;font-family:sans-serif;text-align:center;padding:60px;font-size:22px;">Не указаны параметры tournament и game в URL</div>';
@@ -1741,6 +1878,18 @@
         }).join('');
 
         prevSeatState = nextSeatState;
+        requestAnimationFrame(() => {
+            const changedCards = bottomPanel.querySelectorAll('.player-card.role-changed');
+            if (changedCards.length) {
+                setTimeout(() => {
+                    changedCards.forEach(c => {
+                        c.classList.remove('role-changed');
+                        const b = c.querySelector('.role-badge.badge-changed');
+                        if (b) b.classList.remove('badge-changed');
+                    });
+                }, 900);
+            }
+        });
         renderBestMove();
         renderNominees();
         renderRounds();
@@ -1928,9 +2077,11 @@
         return s;
     }
 
-    function animateScoreCounters() {
-        const els = document.querySelectorAll('[data-count-to]');
-        const duration = 520;
+    function animateScoreCounters(scopeEl) {
+        const rootEl = scopeEl || document;
+        const els = rootEl.querySelectorAll('[data-count-to]');
+        if (!els.length) return;
+        const duration = 800; // ровно 24 кадра при 30 FPS
         const start = performance.now();
         function tick(now) {
             const p = Math.min(1, (now - start) / duration);
@@ -1943,6 +2094,7 @@
         }
         requestAnimationFrame(tick);
     }
+    const animateAllNumbers = animateScoreCounters;
 
     function getBrandLogoHtml() {
         const url = currentSettings?.logo_url ? String(currentSettings.logo_url).trim() : '';
@@ -2162,8 +2314,15 @@
                     '</div>' +
                 '</div>';
 
-            overlay.classList.add('active');
-            animateAllNumbers(overlay);
+            const container = document.querySelector('.overlay-container');
+            if (container) {
+                container.classList.add('hidden');
+                container.classList.remove('visible');
+            }
+            overlay.classList.add('active', 'fade-in');
+            overlay.classList.remove('fade-out');
+            animateScoreCounters(overlay);
+            setTimeout(() => overlay.classList.remove('fade-in'), 650);
         } catch (error) {
             console.error('Standings render error:', error);
         }
@@ -2188,10 +2347,16 @@
             positions.forEach(pos => {
                 const card = document.querySelector('.player-card[data-position="' + pos + '"]');
                 if (!card) return;
+                const badge = card.querySelector('.role-badge');
                 card.classList.remove('role-changed');
+                if (badge) badge.classList.remove('badge-changed');
                 void card.offsetWidth;
                 card.classList.add('role-changed');
-                setTimeout(() => card.classList.remove('role-changed'), 850);
+                if (badge) badge.classList.add('badge-changed');
+                setTimeout(() => {
+                    card.classList.remove('role-changed');
+                    if (badge) badge.classList.remove('badge-changed');
+                }, 850);
             });
         });
     }
@@ -2208,6 +2373,11 @@
             const overlay = document.getElementById('resultsOverlay');
             if (overlay && overlay.classList.contains('active')) return;
             loadGameData();
+        });
+
+        socket.on('scene_layouts_updated', payload => {
+            if (!payload || String(payload.tournamentId) !== String(tournamentId)) return;
+            if (payload.scene_layouts) syncNightSplitBounds(payload.scene_layouts);
         });
 
         socket.on('overlay_theme_updated', payload => {

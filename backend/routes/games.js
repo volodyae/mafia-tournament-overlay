@@ -1203,6 +1203,9 @@ router.post('/:id/result-confirm', ...requireGameWrite, async (req, res) => {
     // Уведомляем через socket
     if (io) {
       io.to(`game_${gameId}`).emit('game_scores_confirmed', { gameId, tournamentId });
+      if (tournamentId) {
+        io.to(`scene_t_${tournamentId}`).emit('tournament_meta_updated', { tournamentId, gameId });
+      }
     }
 
     res.json({ success: true });

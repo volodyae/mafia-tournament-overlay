@@ -393,26 +393,12 @@ function renderOverlayLink() {
   if (btn) btn.title = 'Скопировать ссылку на оверлей\n' + overlayLinkUrl;
 }
 
-// Копирование с запасным способом (буфер обмена недоступен на http:// по IP)
-async function copyText(text) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch (e) {}
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.setAttribute('readonly', '');
-  ta.style.position = 'fixed';
-  ta.style.top = '-1000px';
-  document.body.appendChild(ta);
-  ta.select();
-  ta.setSelectionRange(0, text.length);
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch (e) {}
-  ta.remove();
-  return ok;
+// Копирование через единый UI.copyToClipboard (работает на HTTP IP и внутри модальных окон)
+async function copyText(text, anchorEl) {
+  if (window.UI && typeof UI.copyToClipboard === 'function') {
+    return UI.copyToClipboard(text, anchorEl);
+  }
+  return false;
 }
 
 // === Рассадка + роли ===
@@ -711,8 +697,13 @@ async function applyRolesInstant() {
 
   try {
     await API.assignRoles(gameIdFromData(), roles);
-    socket.emit('game_updated', { gameId: gameIdFromData() });
-    socket.emit('roles_changed', { gameId: gameIdFromData(), positions: changedPositions });
+    if (Array.isArray(gameData.seating)) {
+      for (const r of roles) {
+        const st = gameData.seating.find(s => Number(s.position) === Number(r.position));
+        if (st) { st.role = r.role; st.team = r.team; }
+      }
+    }
+    socket.emit('game_updated', { gameId: gameIdFromData(), changedRolePositions: changedPositions });
   } catch (error) {
     UI.showToast('Ошибка назначения ролей', 'error');
     console.error(error);

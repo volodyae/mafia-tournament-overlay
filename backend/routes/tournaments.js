@@ -39,6 +39,33 @@ router.get('/', requireAuth, async (req, res) => {
   }
 });
 
+// Сохранить конфигурацию конструктора 4 ТВ-сцен и мгновенно обновить эфирные подложки в OBS
+router.put('/:id/scene-layouts', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  try {
+    const layouts = req.body?.scene_layouts;
+    if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts)) {
+      return res.status(400).json({ error: 'Некорректный объект scene_layouts' });
+    }
+    const upd = await pool.query(
+      'UPDATE tournaments SET scene_layouts = $1::jsonb WHERE id = $2 RETURNING id, name, total_games, total_tables, overlay_settings, scene_layouts',
+      [JSON.stringify(layouts), req.params.id]
+    );
+    if (upd.rows.length === 0) return res.status(404).json({ error: 'Турнир не найден' });
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('scene_layouts_updated', {
+        tournamentId: req.params.id,
+        tournament_name: upd.rows[0].name,
+        scene_layouts: upd.rows[0].scene_layouts
+      });
+    }
+    res.json(upd.rows[0]);
+  } catch (error) {
+    console.error('Error saving scene_layouts:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Получить турнир по ID (вместе с флагом наличия результатов и статистикой отбора)
 router.get('/:id', async (req, res) => {
   try {

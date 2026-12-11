@@ -1,460 +1,354 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OBS Bridge</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #09090B;
-            color: #F9FAFB;
-            padding: 40px;
-            line-height: 1.6;
-        }
-        h1 { font-size: 24px; margin-bottom: 24px; }
-        .status-block {
-            background: #121215;
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 16px;
-        }
-        .status-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 12px;
-        }
-        .status-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: #6B7280;
-            flex-shrink: 0;
-        }
-        .status-dot.ok { background: #10B981; box-shadow: 0 0 8px rgba(16,185,129,0.5); }
-        .status-dot.err { background: #EF4444; }
-        .label { color: #9CA3AF; font-size: 14px; min-width: 140px; }
-        .value { font-weight: 600; }
-        .form-row {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 12px;
-            align-items: center;
-        }
-        input {
-            flex: 1;
-            padding: 10px 12px;
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 8px;
-            background: #020617;
-            color: #F9FAFB;
-            font-size: 14px;
-        }
-        button {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 8px;
-            background: #FAFAFA;
-            color: #09090B;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        button:hover { background: #E4E4E7; }
-        .log {
-            background: #121215;
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 12px;
-            padding: 16px;
-            max-height: 300px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 13px;
-            color: #9CA3AF;
-        }
-        .log-entry { margin-bottom: 4px; }
-        .log-entry.ok { color: #10B981; }
-        .log-entry.err { color: #EF4444; }
-        .log-entry.cmd { color: #F59E0B; }
-        .scenes-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 12px;
-        }
-        .scene-tag {
-            padding: 6px 12px;
-            background: #1F2937;
-            border-radius: 6px;
-            font-size: 13px;
-        }
-        .scene-tag.active { background: #10B981; color: #111827; font-weight: 600; }
-        /* Мобильная адаптация */
-@media (max-width: 768px) {
-    body {
-        padding: 16px;
-    }
-
-    h1 {
-        font-size: 20px;
-    }
-
-    .status-block {
-        padding: 14px;
-    }
-
-    .form-row {
-        flex-direction: column;
-    }
-
-    .form-row input {
-        width: 100%;
-    }
-
-    .form-row button {
-        width: 100%;
-    }
-
-    .status-row {
-        flex-wrap: wrap;
-    }
-
-    .label {
-        min-width: 100px;
-        font-size: 13px;
-    }
-
-    .value {
-        font-size: 14px;
-    }
-
-    .scenes-list {
-        gap: 6px;
-    }
-
-    .scene-tag {
-        font-size: 12px;
-        padding: 5px 10px;
-    }
-
-    .log {
-        font-size: 11px;
-        max-height: 200px;
-        padding: 12px;
-    }
-}
-
-@media (max-width: 400px) {
-    body {
-        padding: 12px;
-    }
-
-    h1 {
-        font-size: 18px;
-    }
-
-    .status-block {
-        padding: 10px;
-        border-radius: 8px;
-    }
-
-    .label {
-        min-width: 80px;
-        font-size: 12px;
-    }
-
-    .value {
-        font-size: 13px;
-    }
-
-    input {
-        padding: 8px 10px;
-        font-size: 13px;
-    }
-
-    button {
-        padding: 8px 16px;
-        font-size: 13px;
-    }
-}
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MafLegend OBS Dock v28</title>
+<style>
+  :root { --bg:#0D0E12; --card:#14161D; --line:#232734; --tx:#F2F4F8; --tx2:#8B92A5; --ok:#22C55E; --err:#EF4444; --acc:#C41E3A; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; }
+  body { background:var(--bg); color:var(--tx); padding:10px; font-size:12px; user-select:none; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .title { font-weight:700; font-size:12.5px; letter-spacing:0.01em; }
+  .pill { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:rgba(255,255,255,0.06); color:var(--tx2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
+  .pill.ok { background:rgba(34,197,94,0.16); color:#4ADE80; border:1px solid rgba(34,197,94,0.34); }
+  .pill.err { background:rgba(239,68,68,0.16); color:#FCA5A5; border:1px solid rgba(239,68,68,0.34); }
+  .grid { display:grid; grid-template-columns:1fr 92px auto; gap:6px; }
+  input { width:100%; height:28px; background:#090A0E; border:1px solid var(--line); border-radius:6px; color:var(--tx); padding:0 8px; font-size:11.5px; }
+  input:focus { outline:none; border-color:var(--acc); }
+  button { height:28px; padding:0 10px; border-radius:6px; border:1px solid #D93854; background:var(--acc); color:#fff; font-weight:600; font-size:11.5px; cursor:pointer; white-space:nowrap; }
+  button:hover { filter:brightness(1.08); }
+  .meta { font-size:11px; color:var(--tx2); display:flex; justify-content:space-between; gap:6px; }
+  .log { font-family:ui-monospace,Consolas,monospace; font-size:10.5px; color:var(--tx2); background:#090A0E; border:1px solid var(--line); border-radius:6px; padding:6px 8px; max-height:76px; overflow-y:auto; line-height:1.4; }
+</style>
 </head>
 <body>
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
-    <h1 style="margin:0;">OBS Bridge</h1>
-    <a href="/admin/index.html" style="color:#A1A1AA; text-decoration:none; font-size:14px;">← Назад в админку</a>
-</div>
-
-    <p style="color:#9CA3AF; margin-bottom:24px; margin-top:0;">
-        Эта страница должна быть открыта на компьютере, где запущен OBS.
-        Она связывает сервер (Render) с OBS через WebSocket.
-    </p>
-
-    <!-- Сервер -->
-    <div class="status-block">
-        <h3 style="margin-bottom:12px;">Сервер</h3>
-        <div class="status-row">
-            <div class="status-dot" id="serverDot"></div>
-            <span class="label">Статус:</span>
-            <span class="value" id="serverStatus">Отключен</span>
-        </div>
-        <div class="status-row">
-            <span class="label">Аккаунт:</span>
-            <span class="value" id="authUserStatus">Не авторизован</span>
-            <button id="bridgeLogoutBtn" style="display:none; padding:4px 10px; font-size:12px; background:#374151;">Сменить</button>
-        </div>
-        <div class="form-row" id="bridgeLoginRow" style="display:none; margin-top:8px; margin-bottom:0;">
-            <input type="text" id="bridgeLoginUser" placeholder="Логин ведущего">
-            <input type="password" id="bridgeLoginPass" placeholder="Пароль">
-            <button id="bridgeLoginBtn">Войти</button>
-        </div>
+  <div class="card">
+    <div class="row">
+      <span class="title">MafLegend OBS Dock v28</span>
+      <span class="pill" id="obsPill">OBS: ожидание</span>
     </div>
-
-    <!-- OBS -->
-    <div class="status-block">
-        <h3 style="margin-bottom:12px;">OBS WebSocket</h3>
-        <div class="form-row">
-            <input type="text" id="obsUrl" placeholder="ws://localhost:4455" value="ws://localhost:4455">
-            <input type="text" id="obsPass" placeholder="Пароль (если есть)" value="">
-            <button id="obsConnectBtn">Подключить</button>
-        </div>
-        <div class="status-row">
-            <div class="status-dot" id="obsDot"></div>
-            <span class="label">Статус:</span>
-            <span class="value" id="obsStatus">Отключен</span>
-        </div>
-        <div class="status-row">
-            <span class="label">Текущая сцена:</span>
-            <span class="value" id="currentScene">—</span>
-        </div>
-        <div class="scenes-list" id="scenesList"></div>
+    <div class="meta">
+      <span id="srvStatus">Сервер: подключение...</span>
+      <span id="canvasInfo">—</span>
     </div>
+    <div class="grid">
+      <input type="text" id="wsUrlInp" value="ws://127.0.0.1:4455" title="Адрес OBS WebSocket">
+      <input type="password" id="wsPassInp" placeholder="Пароль WS" title="Пароль из OBS -> Сервис -> Настройки WebSocket">
+      <button type="button" id="reconnectBtn">Подключить</button>
+    </div>
+    <div class="log" id="logBox">Мост v28 загружен...</div>
+  </div>
 
-    <!-- Лог -->
-    <h3 style="margin-bottom:12px;">Лог событий</h3>
-    <div class="log" id="logBox"></div>
+  <script src="/config.js"></script>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js@5.0.5/dist/obs-ws.min.js"></script>
+  <script>
+  (function() {
+    const params = new URLSearchParams(location.search);
+    const urlToken = params.get('token');
+    if (urlToken) localStorage.setItem('obs_bridge_token', urlToken);
+    const token = urlToken || localStorage.getItem('obs_bridge_token') || localStorage.getItem('auth_token') || '';
 
-    <script src="/config.js"></script>
-    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/obs-websocket-js@5/dist/obs-ws.min.js"></script>
-    <script>
+    const obsPill = document.getElementById('obsPill');
+    const srvStatus = document.getElementById('srvStatus');
+    const canvasInfo = document.getElementById('canvasInfo');
+    const wsUrlInp = document.getElementById('wsUrlInp');
+    const wsPassInp = document.getElementById('wsPassInp');
     const logBox = document.getElementById('logBox');
 
-    function log(msg, type = '') {
-        const el = document.createElement('div');
-        el.className = 'log-entry ' + type;
-        el.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-        logBox.prepend(el);
-        if (logBox.children.length > 200) logBox.lastChild.remove();
+    function log(msg) {
+      const t = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      logBox.textContent = '[' + t + '] ' + msg + '\n' + logBox.textContent.slice(0, 700);
     }
 
-    // ========== СЕРВЕР (Socket.io) ==========
-    const serverDot = document.getElementById('serverDot');
-    const serverStatusEl = document.getElementById('serverStatus');
+    let legacyPass = '';
+    try {
+      const oldCfg = JSON.parse(localStorage.getItem('ml_obs_dock_cfg') || '{}');
+      legacyPass = oldCfg.password || oldCfg.pass || '';
+    } catch (_) {}
 
-    const socketUrl = window.OVERLAY_CONFIG?.SOCKET_URL || window.location.origin;
-    const apiBase = window.OVERLAY_CONFIG?.API_URL || (window.location.origin + '/api');
-    const authUserStatusEl = document.getElementById('authUserStatus');
-    const bridgeLoginRow = document.getElementById('bridgeLoginRow');
-    const bridgeLogoutBtn = document.getElementById('bridgeLogoutBtn');
+    wsUrlInp.value = localStorage.getItem('ml_obs_ws_url_v27') || 'ws://127.0.0.1:4455';
+    wsPassInp.value = localStorage.getItem('ml_obs_ws_pass') || legacyPass || '';
 
-    function escapeHtml(s) {
-        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    if (!token) {
+      srvStatus.textContent = 'Нет токена (скопируйте URL Док-панели заново)';
+      obsPill.className = 'pill err';
+      obsPill.textContent = 'Нет токена';
     }
 
-    function updateAuthUI(username) {
-        if (username) {
-            authUserStatusEl.textContent = username;
-            authUserStatusEl.style.color = '#10B981';
-            bridgeLoginRow.style.display = 'none';
-            bridgeLogoutBtn.style.display = 'inline-block';
-        } else {
-            authUserStatusEl.textContent = 'Войдите для привязки OBS к аккаунту';
-            authUserStatusEl.style.color = '#F59E0B';
-            bridgeLoginRow.style.display = 'flex';
-            bridgeLogoutBtn.style.display = 'none';
-        }
-    }
-
-    const socket = io(socketUrl, {
-        auth: { token: localStorage.getItem('auth_token') || '' }
+    const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
+    const serverSocket = io(socketUrl, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 1200
     });
 
-    function registerBridge() {
-        const token = localStorage.getItem('auth_token');
-        if (!token) {
-            updateAuthUI(null);
-            return;
-        }
-        socket.emit('authenticate', { token }, (authRes) => {
-            if (!authRes || !authRes.ok) {
-                updateAuthUI(null);
-                log('Требуется вход в аккаунт для OBS Bridge', 'err');
-                return;
-            }
-            updateAuthUI(authRes.user.username);
-            socket.emit('obs_bridge_register', {}, (regRes) => {
-                if (regRes && regRes.ok) {
-                    log('OBS Bridge привязан к аккаунту: ' + regRes.username, 'ok');
-                    if (obsConnected) sendSceneList();
-                }
-            });
-        });
-    }
-
-    socket.on('obs_auth_required', () => updateAuthUI(null));
-
-    document.getElementById('bridgeLoginBtn').addEventListener('click', async () => {
-        const username = document.getElementById('bridgeLoginUser').value.trim();
-        const password = document.getElementById('bridgeLoginPass').value;
-        if (!username || !password) return;
-        try {
-            const resp = await fetch(apiBase + '/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || 'Ошибка входа');
-            localStorage.setItem('auth_token', data.token);
-            localStorage.setItem('auth_user', JSON.stringify(data.user));
-            document.getElementById('bridgeLoginPass').value = '';
-            log('Вход выполнен: ' + data.user.username, 'ok');
-            registerBridge();
-        } catch (err) {
-            log('Ошибка входа: ' + err.message, 'err');
-        }
-    });
-
-    bridgeLogoutBtn.addEventListener('click', () => {
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('auth_user');
-        updateAuthUI(null);
-    });
-
-    socket.on('connect', () => {
-        serverDot.classList.add('ok');
-        serverDot.classList.remove('err');
-        serverStatusEl.textContent = 'Подключен';
-        log('Подключен к серверу', 'ok');
-        registerBridge();
-    });
-
-    socket.on('disconnect', () => {
-        serverDot.classList.remove('ok');
-        serverDot.classList.add('err');
-        serverStatusEl.textContent = 'Отключен';
-        log('Отключен от сервера', 'err');
-    });
-
-    // Получаем команды от админки
-    socket.on('obs_command', async (data) => {
-        log(`Команда: ${data.action} ${data.sceneName || ''}`, 'cmd');
-
-        if (data.action === 'switch_scene' && data.sceneName) {
-            await switchScene(data.sceneName);
-        } else if (data.action === 'get_scenes') {
-            await sendSceneList();
-        }
-    });
-
-    // ========== OBS ==========
-    let obs = null;
+    const obs = new OBSWebSocket();
     let obsConnected = false;
-    let scenes = [];
-    let currentScene = '';
+    let connectBusy = false;
+    let reconnectTimer = null;
+    let detectedCutTransition = null;
 
-    const obsDot = document.getElementById('obsDot');
-    const obsStatusEl = document.getElementById('obsStatus');
-    const currentSceneEl = document.getElementById('currentScene');
-    const scenesListEl = document.getElementById('scenesList');
+    let telemetry = {
+      obsConnected: false,
+      currentScene: null,
+      scenes: [],
+      inputs: [],
+      audioInputs: [],
+      videoSettings: null,
+      cutTransitionName: null,
+      streaming: false,
+      recording: false,
+      lastError: null,
+      bridgeVersion: 28
+    };
 
-    document.getElementById('obsConnectBtn').addEventListener('click', connectOBS);
+    function pushStatus() {
+      if (serverSocket.connected) {
+        serverSocket.emit('obs_bridge_register', telemetry);
+        serverSocket.emit('obs_status', telemetry);
+      }
+    }
 
-    async function connectOBS() {
-        const url = document.getElementById('obsUrl').value.trim();
-        const pass = document.getElementById('obsPass').value.trim();
-
+    // Безопасное мгновенное переключение сцены без ошибки "No scene transition was found" на русском OBS
+    async function switchSceneInstant(sceneName) {
+      if (!sceneName) return;
+      if (!detectedCutTransition) {
         try {
-            if (obs) { try { await obs.disconnect(); } catch(e) {} }
-
-            obs = new OBSWebSocket();
-            await obs.connect(url, pass || undefined);
-            obsConnected = true;
-
-            obsDot.classList.add('ok');
-            obsDot.classList.remove('err');
-            obsStatusEl.textContent = 'Подключен';
-            log('Подключен к OBS', 'ok');
-
-            await sendSceneList();
-
-            obs.on('CurrentProgramSceneChanged', (data) => {
-                currentScene = data.sceneName;
-                currentSceneEl.textContent = currentScene;
-                renderScenes();
-                socket.emit('obs_scene_changed', { sceneName: currentScene, scenes });
-                log(`Сцена изменена: ${currentScene}`, 'ok');
-            });
-
-            obs.on('ConnectionClosed', () => {
-                obsConnected = false;
-                obsDot.classList.remove('ok');
-                obsDot.classList.add('err');
-                obsStatusEl.textContent = 'Отключен';
-                currentSceneEl.textContent = '—';
-                scenesListEl.innerHTML = '';
-                log('OBS отключен', 'err');
-                socket.emit('obs_status', { connected: false });
-            });
-
-        } catch (err) {
-            obsDot.classList.add('err');
-            obsDot.classList.remove('ok');
-            obsStatusEl.textContent = 'Ошибка';
-            log('Ошибка подключения к OBS: ' + err.message, 'err');
-        }
-    }
-
-    async function sendSceneList() {
-        if (!obs || !obsConnected) return;
+          const trList = await obs.call('GetSceneTransitionList');
+          const transitions = Array.isArray(trList.transitions) ? trList.transitions : [];
+          const cutObj = transitions.find(t => t.transitionKind === 'cut_transition')
+            || transitions.find(t => /^(cut|обрезка)$/i.test(t.transitionName || ''));
+          if (cutObj && cutObj.transitionName) {
+            detectedCutTransition = cutObj.transitionName;
+            telemetry.cutTransitionName = detectedCutTransition;
+          }
+        } catch (_) {}
+      }
+      if (detectedCutTransition) {
         try {
-            const result = await obs.call('GetSceneList');
-            scenes = result.scenes.map(s => s.sceneName).reverse();
-            currentScene = result.currentProgramSceneName;
-            currentSceneEl.textContent = currentScene;
-            renderScenes();
-            socket.emit('obs_status', { connected: true, scenes, currentScene });
-        } catch (err) {
-            log('Ошибка получения сцен: ' + err.message, 'err');
-        }
+          await obs.call('SetCurrentSceneTransition', { transitionName: detectedCutTransition });
+        } catch (_) {}
+      }
+      await obs.call('SetCurrentProgramScene', { sceneName });
     }
 
-    async function switchScene(sceneName) {
-        if (!obs || !obsConnected) {
-            log('OBS не подключен, невозможно переключить сцену', 'err');
-            return;
-        }
+    async function refreshObsTelemetry() {
+      if (!obsConnected) return telemetry;
+      try {
+        const [vid, scList, inList, grpList, st, trList] = await Promise.all([
+          obs.call('GetVideoSettings'),
+          obs.call('GetSceneList'),
+          obs.call('GetInputList'),
+          obs.call('GetGroupList').catch(() => ({ groups: [] })),
+          obs.call('GetStreamStatus').catch(() => ({ outputActive: false })),
+          obs.call('GetSceneTransitionList').catch(() => ({ transitions: [] }))
+        ]);
+
+        const transitions = Array.isArray(trList.transitions) ? trList.transitions : [];
+        const cutObj = transitions.find(t => t.transitionKind === 'cut_transition')
+          || transitions.find(t => /^(cut|обрезка)$/i.test(t.transitionName || ''));
+        if (cutObj && cutObj.transitionName) detectedCutTransition = cutObj.transitionName;
+
+        const scenes = (scList.scenes || []).map(s => s.sceneName);
+        const rawInputs = Array.isArray(inList.inputs) ? inList.inputs : [];
+        const groups = Array.isArray(grpList.groups) ? grpList.groups : [];
+
+        const audioKinds = /wasapi|pulse|coreaudio|alsa|jack|audio|capture|ffmpeg|vlc|media|dshow|srt/i;
+        const audioInputs = rawInputs
+          .filter(i => audioKinds.test(i.inputKind || '') && !/^ML_(BG|Frame|Players|Stinger)/i.test(i.inputName || ''))
+          .map(i => i.inputName);
+
+        const allNames = [];
+        const pushUnique = (name) => {
+          if (name && !/^ML_(BG|Frame|Players|Stinger)/i.test(name) && !/^ML — /i.test(name) && !allNames.includes(name)) {
+            allNames.push(name);
+          }
+        };
+        rawInputs.forEach(i => pushUnique(i.inputName));
+        groups.forEach(g => pushUnique(g));
+        scenes.forEach(s => pushUnique(s));
+
+        telemetry = {
+          obsConnected: true,
+          currentScene: scList.currentProgramSceneName || null,
+          scenes,
+          inputs: allNames,
+          audioInputs,
+          videoSettings: {
+            baseWidth: Number(vid.baseWidth) || 1920,
+            baseHeight: Number(vid.baseHeight) || 1080,
+            outputWidth: Number(vid.outputWidth) || 1920,
+            outputHeight: Number(vid.outputHeight) || 1080
+          },
+          cutTransitionName: detectedCutTransition,
+          streaming: Boolean(st.outputActive),
+          recording: false,
+          lastError: null,
+          bridgeVersion: 28
+        };
+
+        canvasInfo.textContent = telemetry.videoSettings.baseWidth + '×' + telemetry.videoSettings.baseHeight;
+        obsPill.className = 'pill ok';
+        obsPill.textContent = 'OBS ✓ ' + (telemetry.currentScene || '');
+        pushStatus();
+      } catch (err) {
+        log('Ошибка опроса: ' + (err.message || err));
+      }
+      return telemetry;
+    }
+
+    obs.on('ConnectionClosed', () => {
+      obsConnected = false;
+      telemetry.obsConnected = false;
+      obsPill.className = 'pill err';
+      obsPill.textContent = 'OBS отключён';
+      pushStatus();
+      if (!reconnectTimer) reconnectTimer = setTimeout(() => { reconnectTimer = null; connectObs(); }, 2500);
+    });
+
+    obs.on('CurrentProgramSceneChanged', (ev) => {
+      telemetry.currentScene = ev.sceneName || null;
+      obsPill.textContent = 'OBS ✓ ' + (telemetry.currentScene || '');
+      serverSocket.emit('obs_telemetry_patch', { currentScene: telemetry.currentScene, obsConnected: true });
+    });
+
+    obs.on('SceneListChanged', () => refreshObsTelemetry());
+    obs.on('InputCreated', () => refreshObsTelemetry());
+    obs.on('InputRemoved', () => refreshObsTelemetry());
+
+    async function connectObs() {
+      if (connectBusy) return;
+      connectBusy = true;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+
+      const primaryUrl = (wsUrlInp.value || 'ws://127.0.0.1:4455').trim();
+      const pass = wsPassInp.value || '';
+      localStorage.setItem('ml_obs_ws_url_v27', primaryUrl);
+      localStorage.setItem('ml_obs_ws_pass', pass);
+
+      try { await obs.disconnect(); } catch (_) {}
+
+      const candidates = [primaryUrl];
+      if (primaryUrl !== 'ws://127.0.0.1:4455') candidates.push('ws://127.0.0.1:4455');
+      if (primaryUrl !== 'ws://localhost:4455') candidates.push('ws://localhost:4455');
+
+      let lastErr = null;
+      for (const candidate of candidates) {
         try {
-            await obs.call('SetCurrentProgramScene', { sceneName });
-            log(`Сцена переключена: ${sceneName}`, 'ok');
+          await obs.connect(candidate, pass || undefined);
+          obsConnected = true;
+          wsUrlInp.value = candidate;
+          localStorage.setItem('ml_obs_ws_url_v27', candidate);
+          log('✓ Подключён к OBS (' + candidate + ')');
+          await refreshObsTelemetry();
+          connectBusy = false;
+          return;
         } catch (err) {
-            log('Ошибка переключения: ' + err.message, 'err');
+          lastErr = err;
+          const msg = String(err && (err.message || err.code || err));
+          if (/auth|password|4009/i.test(msg)) break;
         }
+      }
+
+      obsConnected = false;
+      const errText = String(lastErr && (lastErr.message || lastErr)) || 'Не удалось подключиться';
+      telemetry.obsConnected = false;
+      telemetry.lastError = errText;
+      obsPill.className = 'pill err';
+
+      if (/auth|password|4009/i.test(errText)) {
+        obsPill.textContent = 'Нужен пароль WS';
+        log('⚠ Введите пароль WebSocket в поле выше и нажмите «Подключить».');
+      } else {
+        obsPill.textContent = 'Порт 4455 закрыт';
+        log('Нет ответа от OBS на порту 4455: ' + errText);
+        reconnectTimer = setTimeout(() => { reconnectTimer = null; connectObs(); }, 3000);
+      }
+      pushStatus();
+      connectBusy = false;
     }
 
-    function renderScenes() {
-        scenesListEl.innerHTML = scenes.map(s =>
-            `<div class="scene-tag ${s === currentScene ? 'active' : ''}">${escapeHtml(s)}</div>`
-        ).join('');
-    }
+    serverSocket.on('connect', () => {
+      srvStatus.textContent = 'Сервер: онлайн';
+      serverSocket.emit('authenticate', token, () => pushStatus());
+    });
 
-    // Автоподключение к OBS при загрузке
-    setTimeout(() => connectOBS(), 1000);
-    </script>
+    serverSocket.on('disconnect', () => {
+      srvStatus.textContent = 'Сервер: реконнект...';
+    });
+
+    serverSocket.on('obs_execute', async (cmd = {}) => {
+      if (!obsConnected) return;
+      try {
+        if (cmd.action === 'switch_scene' && cmd.sceneName) {
+          if (cmd.instantCut) await switchSceneInstant(cmd.sceneName);
+          else await obs.call('SetCurrentProgramScene', { sceneName: cmd.sceneName });
+        } else if (cmd.action === 'set_mute' && cmd.inputName) {
+          await obs.call('SetInputMute', { inputName: cmd.inputName, inputMuted: Boolean(cmd.muted) });
+        } else if (cmd.action === 'batch' && Array.isArray(cmd.steps)) {
+          for (const s of cmd.steps) {
+            try {
+              if (s.type === 'mute' && s.inputName) {
+                await obs.call('SetInputMute', { inputName: s.inputName, inputMuted: Boolean(s.muted) });
+              } else if (s.type === 'volume_db' && s.inputName && typeof s.db === 'number') {
+                await obs.call('SetInputVolume', { inputName: s.inputName, inputVolumeDb: s.db });
+              } else if (s.type === 'scene' && s.sceneName) {
+                if (s.instantCut) await switchSceneInstant(s.sceneName);
+                else await obs.call('SetCurrentProgramScene', { sceneName: s.sceneName });
+              } else if (s.requestType) {
+                await obs.call(s.requestType, s.requestData || {});
+              }
+            } catch (stepErr) {
+              log('Шаг пропущен: ' + (stepErr.message || stepErr));
+            }
+          }
+        }
+      } catch (err) {
+        log('Ошибка команды: ' + (err.message || err));
+      }
+    });
+
+    serverSocket.on('obs_rpc_exec', async (payload = {}, reply) => {
+      try {
+        const method = payload.method;
+        if (method === 'get_full_telemetry') {
+          const snap = await refreshObsTelemetry();
+          return reply({ ok: true, data: snap });
+        }
+        if (!obsConnected) return reply({ ok: false, error: telemetry.lastError || 'OBS WebSocket не подключён' });
+        if (method === 'obs_call') {
+          const res = await obs.call(payload.requestType, payload.requestData || {});
+          return reply({ ok: true, data: res });
+        }
+        if (method === 'obs_batch') {
+          const steps = Array.isArray(payload.steps) ? payload.steps : [];
+          const results = [];
+          for (const st of steps) {
+            try {
+              const r = await obs.call(st.requestType, st.requestData || {});
+              results.push({ ok: true, data: r });
+            } catch (stepErr) {
+              if (st.ignoreError) results.push({ ok: false, error: stepErr.message || String(stepErr) });
+              else throw stepErr;
+            }
+          }
+          await refreshObsTelemetry();
+          return reply({ ok: true, data: results });
+        }
+        return reply({ ok: false, error: 'Неизвестный метод: ' + method });
+      } catch (err) {
+        return reply({ ok: false, error: err.message || String(err) });
+      }
+    });
+
+    document.getElementById('reconnectBtn').addEventListener('click', () => connectObs());
+    wsPassInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') connectObs(); });
+    connectObs();
+  })();
+  </script>
 </body>
 </html>

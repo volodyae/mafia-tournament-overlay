@@ -4,16 +4,16 @@ const crypto = require('crypto');
 let JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   if (process.env.NODE_ENV === 'production') {
-    console.error('❌ FATAL: JWT_SECRET environment variable is required in production!');
+    console.error('FATAL: JWT_SECRET environment variable is required in production!');
     process.exit(1);
   }
   JWT_SECRET = crypto.randomBytes(32).toString('hex');
-  console.warn('⚠️ JWT_SECRET not set in .env — generated temporary random secret for local session');
+  console.warn('JWT_SECRET not set in .env — generated temporary random secret for local session');
 }
 
 const TOKEN_EXPIRY = '24h';
+const OBS_DOCK_TOKEN_EXPIRY = '365d';
 
-// Генерация токена
 function generateToken(user) {
   return jwt.sign(
     { id: user.id, username: user.username, role: user.role },
@@ -22,7 +22,14 @@ function generateToken(user) {
   );
 }
 
-// Проверка JWT строки и активной подписки пользователя в БД (для Socket.IO и др.)
+function generateObsDockToken(user) {
+  return jwt.sign(
+    { id: user.id, username: user.username, role: user.role, scope: 'obs_dock' },
+    JWT_SECRET,
+    { expiresIn: OBS_DOCK_TOKEN_EXPIRY }
+  );
+}
+
 async function verifyActiveUserToken(token) {
   if (!token) return null;
   try {
@@ -38,13 +45,12 @@ async function verifyActiveUserToken(token) {
     if (user.role !== 'superadmin' && user.subscription_until && new Date(user.subscription_until) < new Date()) {
       return null;
     }
-    return { id: user.id, username: user.username, role: user.role };
+    return { id: user.id, username: user.username, role: user.role, scope: decoded.scope || 'full' };
   } catch {
     return null;
   }
 }
 
-// Проверка доступа пользователя к конкретному турниру
 async function hasTournamentAccess(user, tournamentId) {
   if (!user || !tournamentId) return false;
   if (user.role === 'superadmin') return true;
@@ -54,7 +60,7 @@ async function hasTournamentAccess(user, tournamentId) {
     'SELECT owner_id FROM tournaments WHERE id = $1',
     [tournamentId]
   );
-  if (result.rows.length === 0) return null; // турнир не найден
+  if (result.rows.length === 0) return null;
   if (result.rows[0].owner_id === user.id) return true;
 
   const access = await pool.query(
@@ -64,7 +70,6 @@ async function hasTournamentAccess(user, tournamentId) {
   return access.rows.length > 0;
 }
 
-// Проверка доступа пользователя к конкретной игре
 async function hasGameAccess(user, gameId) {
   if (!user || !gameId) return false;
   if (user.role === 'superadmin') return true;
@@ -74,11 +79,10 @@ async function hasGameAccess(user, gameId) {
     'SELECT tournament_id FROM games WHERE id = $1',
     [gameId]
   );
-  if (gameRes.rows.length === 0) return null; // игра не найдена
+  if (gameRes.rows.length === 0) return null;
   return hasTournamentAccess(user, gameRes.rows[0].tournament_id);
 }
 
-// Middleware: проверка авторизации
 function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ')
@@ -91,14 +95,16 @@ function requireAuth(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.scope === 'obs_dock') {
+      return res.status(403).json({ error: 'Токен предназначен только для OBS Dock' });
+    }
     req.user = decoded;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({ error: 'Недействительный токен' });
   }
 }
 
-// Middleware: только суперадмин
 function requireSuperadmin(req, res, next) {
   if (!req.user || req.user.role !== 'superadmin') {
     return res.status(403).json({ error: 'Доступ запрещён' });
@@ -106,7 +112,6 @@ function requireSuperadmin(req, res, next) {
   next();
 }
 
-// Middleware: проверка активной подписки
 async function requireActiveSubscription(req, res, next) {
   if (req.user.role === 'superadmin') {
     return next();
@@ -124,11 +129,9 @@ async function requireActiveSubscription(req, res, next) {
     }
 
     const user = result.rows[0];
-
     if (!user.is_active) {
       return res.status(403).json({ error: 'Аккаунт деактивирован' });
     }
-
     if (user.subscription_until && new Date(user.subscription_until) < new Date()) {
       return res.status(403).json({ error: 'Подписка истекла' });
     }
@@ -140,7 +143,6 @@ async function requireActiveSubscription(req, res, next) {
   }
 }
 
-// Middleware: проверка доступа к турниру (владелец, выданный доступ или суперадмин)
 async function requireTournamentOwner(req, res, next) {
   if (req.user.role === 'superadmin') {
     return next();
@@ -166,7 +168,6 @@ async function requireTournamentOwner(req, res, next) {
   }
 }
 
-// Middleware: проверка доступа к игре через её турнир
 async function requireGameTournamentAccess(req, res, next) {
   if (req.user.role === 'superadmin') {
     return next();
@@ -204,6 +205,7 @@ async function requireGameTournamentAccess(req, res, next) {
 module.exports = {
   JWT_SECRET,
   generateToken,
+  generateObsDockToken,
   verifyActiveUserToken,
   hasTournamentAccess,
   hasGameAccess,

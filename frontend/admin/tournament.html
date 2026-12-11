@@ -45,6 +45,10 @@
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         <span>Настройки</span>
                     </button>
+                    <button class="btn btn-secondary" type="button" data-open-scene-studio="1" title="Конструктор 4 ТВ-сцен (День, Ночь, Студия, Перерыв) для 1080p / 2K / 4K">
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="15" y1="11" x2="22" y2="11"/></svg>
+                        <span>ТВ-сцены</span>
+                    </button>
                     <button class="btn btn-secondary" id="openOverlayThemeBtn">
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                         <span>Кастомизация оверлея</span>
@@ -444,10 +448,10 @@
         </div>
     </div>
 
-    <script src="js/ui.js"></script>
+    <script src="js/ui.js?v=28"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js"></script>
-    <script src="js/tournament.js"></script>
+    <script src="js/api.js?v=28"></script>
+    <script src="js/tournament.js?v=28"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const user = API.getUser();
@@ -533,6 +537,8 @@
     });
     </script>
     <script src="js/importModal.js"></script>
-    <script src="js/audioLibraryModal.js"></script>
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <script src="js/audioLibraryModal.js?v=28"></script>
+    <script src="js/sceneStudioModal.js?v=30"></script>
 </body>
 </html>

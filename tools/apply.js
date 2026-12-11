@@ -3,73 +3,67 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const ROOT = path.resolve(__dirname, '..');
-const raw = fs.readFileSync(0, 'utf8');
-if (!raw.trim()) {
-  console.error('Empty patch payload on stdin');
+const root = process.cwd();
+const raw = fs.readFileSync(0, 'utf8').trim();
+if (!raw) process.exit(0);
+
+const parsed = JSON.parse(raw);
+const ops = Array.isArray(parsed)
+  ? parsed
+  : (parsed.operations || parsed.ops || parsed.files || []);
+
+if (!ops.length) {
+  console.error('apply.js error: 0 operations received.');
   process.exit(1);
 }
 
-const spec = JSON.parse(raw);
-const staged = new Map();
-
-function readCurrent(relPath) {
-  if (staged.has(relPath)) return staged.get(relPath);
-  const abs = path.join(ROOT, relPath);
-  if (!fs.existsSync(abs)) throw new Error(`File not found: ${relPath}`);
-  return fs.readFileSync(abs, 'utf8');
-}
-
-for (const op of (spec.ops || [])) {
-  const rel = op.file;
-  if (!rel || rel.includes('..')) throw new Error(`Invalid file path: ${rel}`);
-
-  if (op.action === 'write') {
-    staged.set(rel, op.content);
-  } else if (op.action === 'replace') {
-    const src = readCurrent(rel);
-    const normSrc = src.replace(/\r\n/g, '\n');
-    const find = op.find.replace(/\r\n/g, '\n');
-    const replace = op.replace.replace(/\r\n/g, '\n');
-    const idx = normSrc.indexOf(find);
-    if (idx === -1) {
-      throw new Error(`Anchor not found in ${rel} [${op.label || 'unnamed'}]`);
-    }
-    const secondIdx = normSrc.indexOf(find, idx + find.length);
-    if (secondIdx !== -1 && !op.allowMultiple) {
-      throw new Error(`Ambiguous anchor (matches >1 times) in ${rel} [${op.label || 'unnamed'}]`);
-    }
-    const updated = op.allowMultiple
-      ? normSrc.split(find).join(replace)
-      : normSrc.slice(0, idx) + replace + normSrc.slice(idx + find.length);
-    staged.set(rel, updated);
-  } else {
-    throw new Error(`Unknown op action: ${op.action}`);
+const backups = new Map();
+function remember(rel) {
+  const abs = path.join(root, rel);
+  if (!backups.has(rel)) {
+    backups.set(rel, fs.existsSync(abs) ? fs.readFileSync(abs) : null);
   }
 }
 
-// Проверяем синтаксис всех JS-файлов во временных файлах ДО перезаписи оригиналов
-const tmpFiles = [];
 try {
-  for (const [rel, content] of staged.entries()) {
-    if (rel.endsWith('.js')) {
-      const tmp = path.join('/tmp', `maflegend_check_${ process.pid }_${ path.basename(rel) }`);
-      fs.writeFileSync(tmp, content, 'utf8');
-      tmpFiles.push(tmp);
-      execFileSync(process.execPath, ['--check', tmp], { stdio: 'inherit' });
+  for (const op of ops) {
+    const abs = path.join(root, op.file);
+    if (op.action === 'replace') {
+      if (!fs.existsSync(abs)) throw new Error('File not found: ' + op.file);
+      const cur = fs.readFileSync(abs, 'utf8');
+      if (!cur.includes(op.find)) {
+        throw new Error('Anchor not found in ' + op.file + ' [' + (op.label || 'replace') + ']');
+      }
     }
   }
-} finally {
-  for (const t of tmpFiles) {
-    try { fs.unlinkSync(t); } catch (_) {}
-  }
-}
 
-// Атомарно записываем все проверенные файлы
-for (const [rel, content] of staged.entries()) {
-  const abs = path.join(ROOT, rel);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, content, 'utf8');
-  console.log(`✓ Applied: ${rel}`);
+  const jsToCheck = new Set();
+  for (const op of ops) {
+    const abs = path.join(root, op.file);
+    remember(op.file);
+    if (op.action === 'write') {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, op.content, 'utf8');
+    } else if (op.action === 'replace') {
+      const cur = fs.readFileSync(abs, 'utf8');
+      fs.writeFileSync(abs, cur.replace(op.find, op.replace), 'utf8');
+    }
+    if (op.file.endsWith('.js')) jsToCheck.add(abs);
+  }
+
+  for (const jsAbs of jsToCheck) {
+    execFileSync(process.execPath, ['--check', jsAbs], { stdio: 'pipe' });
+  }
+  console.log('Patch transaction complete (' + ops.length + ' operation(s)).');
+} catch (err) {
+  for (const [rel, buf] of backups.entries()) {
+    const abs = path.join(root, rel);
+    if (buf === null) {
+      if (fs.existsSync(abs)) fs.unlinkSync(abs);
+    } else {
+      fs.writeFileSync(abs, buf);
+    }
+  }
+  console.error('Rolled back patch:', err.message);
+  process.exit(1);
 }
-console.log(`✅ Patch transaction complete (${staged.size} file(s)).`);

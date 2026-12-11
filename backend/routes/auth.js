@@ -5,6 +5,7 @@ const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 const {
   generateToken,
+  generateObsDockToken,
   requireAuth,
   requireSuperadmin
 } = require('../middleware/auth');
@@ -253,6 +254,16 @@ router.delete('/users/:id', requireAuth, requireSuperadmin, async (req, res) => 
     res.json({ success: true, deleted: result.rows[0] });
   } catch (error) {
     console.error('Delete user error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/auth/obs-dock-token — 365d OBS Dock token
+router.get('/obs-dock-token', requireAuth, async (req, res) => {
+  try {
+    const token = generateObsDockToken(req.user);
+    res.json({ token });
+  } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });

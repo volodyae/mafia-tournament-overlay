@@ -262,12 +262,12 @@
     </script>
 </div>
 
-    <script src="js/ui.js"></script>
+    <script src="js/ui.js?v=28"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js"></script>
-    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
-    <script src="js/game.js"></script>
-    <script src="js/audioLibraryModal.js"></script>
+    <script src="js/api.js?v=28"></script>
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <script src="js/game.js?v=28"></script>
+    <script src="js/audioLibraryModal.js?v=28"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const user = API.getUser();
@@ -337,7 +337,6 @@
         }
     });
     </script>
-<script src="https://cdn.jsdelivr.net/npm/obs-websocket-js@5/dist/obs-ws.min.js"></script>
 <script>
 // ============================================================
 //  ПАНЕЛЬ УПРАВЛЕНИЯ: Таймер + Музыка + OBS
@@ -776,197 +775,10 @@ const MusicPlayer = (() => {
     return api;
 })();
 
-// ================== OBS WEBSOCKET ==================
-
-const isLocalNetwork = window.location.hostname === 'localhost'
-    || window.location.hostname === '127.0.0.1'
-    || window.location.hostname.startsWith('192.168.')
-    || window.location.hostname.startsWith('10.')
-    || window.location.hostname.startsWith('172.');
-
-function waitForSocket(callback) {
-    if (window.gameSocket && window.gameSocket.connected) {
-        callback(window.gameSocket);
-    } else {
-        const check = setInterval(() => {
-            if (window.gameSocket && window.gameSocket.connected) {
-                clearInterval(check);
-                callback(window.gameSocket);
-            }
-        }, 300);
-        // Таймаут 15 секунд
-        setTimeout(() => clearInterval(check), 15000);
-    }
-}
-
-const OBSManager = (() => {
-    let obsScenes = [];
-    let obsCurrentScene = '';
-    let obsConnected = false;
-    let localObs = null;
-
-    const statusDot = document.getElementById('obsStatus');
-    const connectBtn = document.getElementById('obsConnectBtn');
-    const obsSectionEl = document.getElementById('obsSection');
-
-    function setStatus(status) {
-        statusDot.classList.remove('connected', 'error');
-        if (status === 'connected') {
-            statusDot.classList.add('connected');
-            statusDot.title = 'OBS подключен';
-            connectBtn.textContent = 'OBS ✓';
-        } else if (status === 'error') {
-            statusDot.classList.add('error');
-            statusDot.title = 'Ошибка подключения';
-            connectBtn.textContent = 'OBS ✗';
-        } else {
-            statusDot.title = 'OBS отключен';
-            connectBtn.textContent = 'OBS';
-        }
-    }
-
-    function renderSceneButtons() {
-        const scenesBar = document.getElementById('obsScenesBar') || obsSectionEl;
-        obsSectionEl.querySelectorAll('.obs-scene-btn').forEach(b => b.remove());
-        scenesBar.querySelectorAll('.obs-scene-btn').forEach(b => b.remove());
-
-        if (!obsScenes || obsScenes.length === 0) {
-            if (scenesBar.id === 'obsScenesBar') scenesBar.style.display = 'none';
-            return;
-        }
-        if (scenesBar.id === 'obsScenesBar') scenesBar.style.display = 'flex';
-
-        let activeBtn = null;
-        obsScenes.forEach(scene => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'obs-scene-btn';
-            const isActive = obsCurrentScene && String(scene).trim() === String(obsCurrentScene).trim();
-            if (isActive) {
-                btn.classList.add('active-scene');
-                activeBtn = btn;
-            }
-            btn.textContent = scene;
-            btn.addEventListener('click', () => doSwitchScene(scene));
-            scenesBar.appendChild(btn);
-        });
-
-        if (activeBtn && scenesBar.scrollWidth > scenesBar.clientWidth) {
-            requestAnimationFrame(() => {
-                activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-            });
-        }
-    }
-
-    function doSwitchScene(sceneName) {
-        if (isLocalNetwork && localObs) {
-            localObs.call('SetCurrentProgramScene', { sceneName }).catch(err => {
-                UI.showToast('Ошибка переключения сцены', 'error');
-            });
-        } else if (window.gameSocket) {
-            window.gameSocket.emit('obs_command', { action: 'switch_scene', sceneName });
-        }
-    }
-
-    // === Режим моста (Render) ===
-    function setupBridgeMode() {
-        waitForSocket((sock) => {
-            sock.emit('obs_command', { action: 'get_scenes' });
-
-            sock.on('obs_status', (data) => {
-                obsConnected = data.connected;
-                if (data.connected) {
-                    setStatus('connected');
-                    obsScenes = data.scenes || [];
-                    obsCurrentScene = data.currentScene || '';
-                    renderSceneButtons();
-                } else {
-                    setStatus('disconnected');
-                    obsScenes = [];
-                    renderSceneButtons();
-                }
-            });
-
-            sock.on('obs_scene_changed', (data) => {
-                obsCurrentScene = data.sceneName;
-                obsScenes = data.scenes || obsScenes;
-                renderSceneButtons();
-            });
-        });
-
-        connectBtn.addEventListener('click', () => {
-            if (window.gameSocket) {
-                window.gameSocket.emit('obs_command', { action: 'get_scenes' });
-                UI.showToast('Запрос состояния OBS отправлен');
-            } else {
-                UI.showToast('Сокет не подключен', 'error');
-            }
-        });
-    }
-
-    // === Режим прямого подключения (локалка) ===
-    async function setupLocalMode() {
-        const savedObs = JSON.parse(localStorage.getItem('obs_settings') || '{}');
-        let obsUrl = savedObs.url || 'ws://192.168.0.121:4455';
-        let obsPassword = savedObs.password || '';
-
-        async function connectLocal(url, password) {
-            try {
-                if (localObs) { try { await localObs.disconnect(); } catch(e) {} }
-
-                localObs = new OBSWebSocket();
-                await localObs.connect(url, password || undefined);
-                obsConnected = true;
-                setStatus('connected');
-
-                const { scenes: sceneList, currentProgramSceneName } = await localObs.call('GetSceneList');
-                obsScenes = sceneList.map(s => s.sceneName).reverse();
-                obsCurrentScene = currentProgramSceneName;
-                renderSceneButtons();
-
-                localObs.on('CurrentProgramSceneChanged', (data) => {
-                    obsCurrentScene = data.sceneName;
-                    renderSceneButtons();
-                });
-
-                localObs.on('ConnectionClosed', () => {
-                    obsConnected = false;
-                    setStatus('disconnected');
-                    obsScenes = [];
-                    renderSceneButtons();
-                });
-
-            } catch (err) {
-                console.error('OBS connect error:', err);
-                setStatus('error');
-                UI.showToast('Ошибка подключения к OBS: ' + err.message, 'error');
-            }
-        }
-
-        connectBtn.addEventListener('click', async () => {
-            const url = prompt('OBS WebSocket адрес:', obsUrl);
-            if (!url) return;
-            obsUrl = url;
-            const pass = prompt('OBS пароль (оставьте пустым):', obsPassword);
-            obsPassword = pass || '';
-            localStorage.setItem('obs_settings', JSON.stringify({ url: obsUrl, password: obsPassword }));
-            await connectLocal(obsUrl, obsPassword);
-        });
-
-        if (savedObs.url) {
-            await connectLocal(savedObs.url, savedObs.password || '');
-        }
-    }
-
-    if (isLocalNetwork) {
-        setupLocalMode();
-    } else {
-        setupBridgeMode();
-    }
-
-    return { doSwitchScene };
-})();
+// OBS Studio Dock & Day/Night Autopilot вынесен в модульный js/obsAutopilot.js?v=30
 </script>
+<script src="js/sceneStudioModal.js?v=30"></script>
+<script src="js/obsAutopilot.js?v=30"></script>
 
 <script>
   (function syncFixedTopbarSpacer() {

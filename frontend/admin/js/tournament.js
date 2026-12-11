@@ -1,3 +1,42 @@
+
+function mlSmartPlayerMatch(nickname, rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q) return 1;
+    const EN = "\x60qwertyuiop[]asdfghjkl;'zxcvbnm,./~QWERTYUIOP{}ASDFGHJKL:\\x22ZXCVBNM<>?";
+    const RU = "ёйцукенгшщзхъфывапролджэячсмитьбю.ЁЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ,";
+    let toRu = '', toEn = '';
+    for (const ch of q) {
+        const iEn = EN.indexOf(ch);
+        const iRu = RU.indexOf(ch);
+        toRu += iEn >= 0 ? RU[iEn] : ch;
+        toEn += iRu >= 0 ? EN[iRu] : ch;
+    }
+    const skel = (str) => {
+        const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'h','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ы':'i','э':'e','ю':'yu','я':'ya'};
+        let s = String(str || '').toLowerCase().replace(/toxic/g,'токсик').replace(/phoenix/g,'феникс').replace(/sh/g,'ш').replace(/ch/g,'ч').replace(/ph/g,'ф').replace(/ck/g,'к').replace(/x/g,'кс').replace(/c/g,'к').replace(/w/g,'в').replace(/q/g,'к').replace(/y/g,'и');
+        let o = '';
+        for (const c of s) { if (map[c] !== undefined) o += map[c]; else if (/[a-z0-9]/.test(c)) o += c; }
+        return o.replace(/([a-z])\1+/g, '$1');
+    };
+    const nLow = String(nickname || '').toLowerCase().replace(/ё/g, 'е');
+    const cands = [q.toLowerCase().replace(/ё/g, 'е'), toRu.toLowerCase().replace(/ё/g, 'е'), toEn.toLowerCase()];
+    for (const c of cands) {
+        if (!c) continue;
+        if (nLow === c) return 100;
+        if (nLow.startsWith(c)) return 92;
+        if (nLow.includes(c)) return 85;
+    }
+    const nSk = skel(nickname);
+    if (nSk) {
+        for (const c of [q, toRu, toEn]) {
+            const cSk = skel(c);
+            if (cSk.length >= 2 && nSk.startsWith(cSk)) return 78;
+            if (cSk.length >= 2 && nSk.includes(cSk)) return 70;
+        }
+    }
+    return 0;
+}
+
 // c:\mafia-overlay\frontend\admin\js\tournament.js
 let tournamentId = null;
 let tournament = null;
@@ -187,13 +226,9 @@ function renderTableTabs() {
             copyBtn.onclick = async () => {
                 const base = window.OVERLAY_CONFIG?.BASE_URL || window.location.origin;
                 const url = `${base}/overlay/index.html?tournament=${tournamentId}&table=${selectedAdminTable}&game=1`;
-                try {
-                    await navigator.clipboard.writeText(url);
-                } catch {
-                    const ta = document.createElement('textarea');
-                    ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-                }
-                UI.showToast(`Скопирована ссылка OBS для Стола №${selectedAdminTable}!`);
+                const ok = await UI.copyToClipboard(url, copyBtn);
+                if (ok) UI.showToast(`Скопирована ссылка OBS для Стола №${selectedAdminTable}`);
+                else window.prompt('Скопируйте ссылку:', url);
             };
         } else {
             copyBtn.style.display = 'none';
@@ -289,10 +324,11 @@ async function populateAvailablePlayersBySearch(query) {
     let availablePlayers = allPlayers.filter(p => !inTournament.has(p.id));
 
     if (q) {
-        availablePlayers = availablePlayers.filter(p =>
-            (p.nickname && p.nickname.toLowerCase().includes(q)) ||
-            (p.id && p.id.toLowerCase().includes(q))
-        );
+        availablePlayers = availablePlayers
+            .map(p => ({ p, sc: Math.max(mlSmartPlayerMatch(p.nickname, query), (p.id && p.id.toLowerCase().includes(q)) ? 50 : 0) }))
+            .filter(x => x.sc > 0)
+            .sort((a, b) => b.sc - a.sc)
+            .map(x => x.p);
     }
 
     availablePlayers = availablePlayers.slice(0, 20);
@@ -739,6 +775,54 @@ document.addEventListener('DOMContentLoaded', () => {
       logoFileInput.value = '';
     }
   });
+
+  // Кнопка выбора из ранее загруженных логотипов турниров
+  if (logoUrlInput && logoUrlInput.parentElement && !document.getElementById('ovPickSavedLogoBtn')) {
+    const pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'btn btn-secondary';
+    pickBtn.id = 'ovPickSavedLogoBtn';
+    pickBtn.style.cssText = 'height:30px; padding:0 10px; font-size:12px;';
+    pickBtn.textContent = 'Из загруженных';
+    logoUrlInput.parentElement.insertBefore(pickBtn, clearLogoBtn || logoUrlInput);
+
+    let galBox = null;
+    pickBtn.addEventListener('click', async () => {
+      if (galBox && galBox.style.display !== 'none') { galBox.style.display = 'none'; return; }
+      if (!galBox) {
+        galBox = document.createElement('div');
+        galBox.id = 'mlLogoLibraryWrap';
+        galBox.style.cssText = 'margin-top:8px; padding:8px; background:#0D0F16; border:1px solid #262B3B; border-radius:8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:8px; width:100%; max-height:170px; overflow-y:auto;';
+        logoUrlInput.closest('.cust-row')?.insertAdjacentElement('afterend', galBox);
+      }
+      galBox.style.display = 'grid';
+      galBox.innerHTML = '<span style="font-size:11px;color:#94A3B8;grid-column:1/-1;">Загрузка сохранённых логотипов...</span>';
+      try {
+        const data = await API.request('/upload/logos');
+        const list = Array.isArray(data?.logos) ? data.logos : [];
+        if (!list.length) {
+          galBox.innerHTML = '<span style="font-size:11px;color:#94A3B8;grid-column:1/-1;">Пока нет сохранённых логотипов</span>';
+          return;
+        }
+        galBox.innerHTML = list.map(item =>
+          '<button type="button" data-lurl="' + UI.escapeHtml(item.logo_url) + '" title="' + UI.escapeHtml(item.label || '') + '" style="background:#151823;border:1px solid #2A3042;border-radius:6px;padding:6px;height:56px;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
+            '<img src="' + UI.escapeHtml(item.logo_url) + '" style="max-width:100%;max-height:42px;object-fit:contain;">' +
+          '</button>'
+        ).join('');
+        galBox.querySelectorAll('[data-lurl]').forEach(b => {
+          b.onclick = () => {
+            state.logo_url = b.dataset.lurl;
+            logoUrlInput.value = state.logo_url;
+            renderLogoPreview(state.logo_url);
+            galBox.style.display = 'none';
+            UI.showToast('Выбран сохранённый логотип');
+          };
+        });
+      } catch (e) {
+        galBox.innerHTML = '<span style="font-size:11px;color:#F87171;grid-column:1/-1;">Ошибка: ' + UI.escapeHtml(e.message) + '</span>';
+      }
+    });
+  }
 
   clearLogoBtn?.addEventListener('click', () => {
     state.logo_url = '';

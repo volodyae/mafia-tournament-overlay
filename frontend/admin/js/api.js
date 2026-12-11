@@ -141,6 +141,12 @@ const API = {
   },
 
   // ===== Турниры =====
+  async updateTournamentSceneLayouts(tournamentId, sceneLayouts) {
+    return this.request(`/tournaments/${tournamentId}/scene-layouts`, {
+      method: 'PUT',
+      body: JSON.stringify({ scene_layouts: sceneLayouts })
+    });
+  },
   async getAudioTracks() {
     return this.request('/audio');
   },

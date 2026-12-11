@@ -1,13 +1,13 @@
 const { verifyActiveUserToken, hasGameAccess } = require('../middleware/auth');
+const pool = require('../config/database');
+const { updateTournamentYoutubeWatch, resolveVkVideoLiveBootstrap } = require('../utils/liveChatPoller');
 
-module.exports = (io) => {
-  // OBS-мосты, изолированные по user.id (чтобы разные клиенты управляли только своим OBS)
-  const obsBridgesByUser = new Map();
+const obsBridgesByUser = new Map();
+const obsLastStatusByUser = new Map();
 
-  // При подключении проверяем JWT (если передан из админки или OBS-моста).
-  // Оверлей в OBS подключается без токена в режиме "только чтение" (join_game).
+function setupGameEvents(io) {
   io.use(async (socket, next) => {
-    const token = socket.handshake.auth?.token || null;
+    const token = socket.handshake.auth && socket.handshake.auth.token;
     if (token) {
       socket.user = await verifyActiveUserToken(token);
     } else {
@@ -18,175 +18,259 @@ module.exports = (io) => {
 
   async function canWriteGame(socket, gameId) {
     if (!socket.user || !gameId) return false;
-    try {
-      const allowed = await hasGameAccess(socket.user, gameId);
-      return allowed === true;
-    } catch {
-      return false;
-    }
+    return hasGameAccess(socket.user, gameId);
   }
 
   io.on('connection', (socket) => {
-    const roleTag = socket.user ? `user:${socket.user.username}` : 'readonly/overlay';
-    console.log(`✅ Client connected: ${socket.id} (${roleTag})`);
-
-    let currentGameRoom = null;
-
     if (socket.user) {
-      socket.join(`user_admin_${socket.user.id}`);
+      socket.join('user_admin_' + socket.user.id);
+      const cached = obsLastStatusByUser.get(socket.user.id);
+      if (cached) socket.emit('obs_status', cached);
     }
 
-    // Позволяем OBS-мосту авторизоваться после ввода логина/пароля без перезагрузки страницы
-    socket.on('authenticate', async (data, cb) => {
-      const user = await verifyActiveUserToken(data?.token);
-      if (!user) {
-        if (typeof cb === 'function') cb({ ok: false, error: 'Недействительный токен или подписка истекла' });
-        return;
-      }
+    socket.on('authenticate', async (token, ack) => {
+      const user = await verifyActiveUserToken(token);
       socket.user = user;
-      socket.join(`user_admin_${user.id}`);
-      if (typeof cb === 'function') cb({ ok: true, user });
+      if (user) {
+        socket.join('user_admin_' + user.id);
+        const cached = obsLastStatusByUser.get(user.id);
+        if (cached) socket.emit('obs_status', cached);
+      }
+      if (typeof ack === 'function') ack({ ok: Boolean(user) });
     });
 
-    // Подключение к комнате игры (разрешено всем, включая оверлей в OBS)
     socket.on('join_game', (gameId) => {
-      if (!gameId) return;
-      if (currentGameRoom) {
-        socket.leave(currentGameRoom);
-      }
-
-      const roomName = `game_${gameId}`;
-      socket.join(roomName);
-      currentGameRoom = roomName;
-      console.log(`📺 Client ${socket.id} joined game ${gameId}`);
-
-      socket.emit('joined_game', { gameId, roomName });
+      if (typeof gameId !== 'string' || !gameId) return;
+      socket.join('game_' + gameId);
     });
 
-    // 🔁 Управляющие события игры (ТОЛЬКО для авторизованных ведущих с доступом к турниру)
-    socket.on('game_updated', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'full_update', data });
+    socket.on('join_scene_overlay', async (payload = {}) => {
+      const tid = String(payload.tournamentId || '').trim();
+      if (!tid) return;
+      socket.join('scene_t_' + tid);
+      try {
+        const r = await pool.query('SELECT scene_layouts FROM tournaments WHERE id = $1', [tid]);
+        const ytUrl = r.rows[0]?.scene_layouts?.chat?.youtube_url || '';
+        updateTournamentYoutubeWatch(io, tid, ytUrl);
+      } catch (_) {}
     });
 
-    socket.on('roles_updated', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'roles_updated', data });
-    });
-
-    socket.on('roles_changed', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('roles_changed', {
-        gameId: data.gameId,
-        positions: data.positions || []
-      });
-    });
-
-    socket.on('best_move_set', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'best_move_set', data });
-    });
-
-    socket.on('nominees_updated', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'nominees_updated', data });
-    });
-
-    socket.on('round_added', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'round_added', data });
-    });
-
-    socket.on('player_eliminated', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_updated', { type: 'player_eliminated', data });
-    });
-
-    socket.on('game_scores_confirmed', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('game_scores_confirmed', {
-        gameId: data.gameId,
-        tournamentId: data.tournamentId
-      });
-    });
-
-    socket.on('show_tournament_standings', async (data) => {
-      if (!data || !data.gameId || !data.tournamentId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('show_tournament_standings', {
-        gameId: data.gameId,
-        tournamentId: data.tournamentId
-      });
-    });
-
-    socket.on('hide_results_overlay', async (data) => {
-      if (!data || !data.gameId) return;
-      if (!(await canWriteGame(socket, data.gameId))) return;
-      io.to(`game_${data.gameId}`).emit('hide_results_overlay', { gameId: data.gameId });
-    });
-
-    socket.on('switch_overlay_game', async (data) => {
-      if (!data || !data.currentGameId || !data.nextGameNumber) return;
-      if (!(await canWriteGame(socket, data.currentGameId))) return;
-      io.to(`game_${data.currentGameId}`).emit('switch_overlay_game', {
-        tournamentId: data.tournamentId,
-        currentGameId: data.currentGameId,
-        nextGameNumber: data.nextGameNumber
-      });
-    });
-
-    // ========== OBS BRIDGE (изолированный по пользователю) ==========
-
-    socket.on('obs_bridge_register', (payload, cb) => {
-      if (!socket.user) {
-        if (typeof cb === 'function') cb({ ok: false, error: 'Требуется вход в аккаунт' });
-        socket.emit('obs_auth_required');
-        return;
-      }
-      obsBridgesByUser.set(socket.user.id, socket.id);
-      console.log(`🔗 OBS Bridge registered for ${socket.user.username}: ${socket.id}`);
-      if (typeof cb === 'function') cb({ ok: true, username: socket.user.username });
-    });
-
-    socket.on('obs_command', (data) => {
-      if (!socket.user) return;
-      const bridgeId = obsBridgesByUser.get(socket.user.id);
-      if (bridgeId) {
-        io.to(bridgeId).emit('obs_command', data);
-      } else {
-        socket.emit('obs_status', { connected: false });
+    socket.on('resolve_vklive_chat', async (payload = {}, ack) => {
+      try {
+        const info = await resolveVkVideoLiveBootstrap(payload.channel || '');
+        if (typeof ack === 'function') ack({ ok: Boolean(info), data: info });
+      } catch (err) {
+        if (typeof ack === 'function') ack({ ok: false, error: err.message });
       }
     });
 
-    socket.on('obs_status', (data) => {
+    socket.on('sync_youtube_chat_watch', (payload = {}) => {
       if (!socket.user) return;
-      if (obsBridgesByUser.get(socket.user.id) !== socket.id) return;
-      socket.to(`user_admin_${socket.user.id}`).emit('obs_status', data);
+      const tid = String(payload.tournamentId || '').trim();
+      if (!tid) return;
+      updateTournamentYoutubeWatch(io, tid, payload.youtubeUrl || '');
     });
 
-    socket.on('obs_scene_changed', (data) => {
+    socket.on('send_test_chat', (payload = {}) => {
       if (!socket.user) return;
-      if (obsBridgesByUser.get(socket.user.id) !== socket.id) return;
-      socket.to(`user_admin_${socket.user.id}`).emit('obs_scene_changed', data);
+      const tid = String(payload.tournamentId || '').trim();
+      if (!tid) return;
+      const samplePlatforms = ['twitch', 'youtube', 'vk'];
+      const p = samplePlatforms[Math.floor(Math.random() * samplePlatforms.length)];
+      const txt = payload.text || 'Чистейший эфир 60 FPS! Шериф вскрывается с проверкой 7 красная!';
+      io.to('scene_t_' + tid).emit('live_chat_message', {
+        id: 'test_' + Date.now() + '_' + Math.random(),
+        platform: p,
+        author: payload.author || (p === 'vk' ? 'VK_Зритель' : (p === 'youtube' ? 'MafLegend_YT' : 'TwitchCaster')),
+        color: p === 'vk' ? '#3B82F6' : (p === 'youtube' ? '#FF5A52' : '#B784FF'),
+        text: txt,
+        parts: [{ t: 'text', v: txt }],
+        ts: Date.now()
+      });
     });
 
-    // ========== /OBS BRIDGE ==========
+    socket.on('trigger_stinger', (payload = {}) => {
+      if (!socket.user) return;
+      const tid = String(payload.tournamentId || '').trim();
+      const packet = {
+        tournamentId: tid,
+        table: Number(payload.table) || 1,
+        style: payload.style === 'day_night' ? 'day_night' : 'major',
+        durationMs: Number(payload.durationMs) || (payload.style === 'day_night' ? 560 : 1500),
+        cutMs: Number(payload.cutMs) || (payload.style === 'day_night' ? 250 : 700),
+        title: String(payload.title || '').slice(0, 90),
+        subtitle: String(payload.subtitle || '').slice(0, 60),
+        logoUrl: String(payload.logoUrl || '').slice(0, 500),
+        ts: Date.now()
+      };
+      if (tid) io.to('scene_t_' + tid).emit('stinger_play', packet);
+      io.to('user_admin_' + socket.user.id).emit('stinger_play', packet);
+    });
+
+    // ================== ЖИВЫЕ СОБЫТИЯ ОВЕРЛЕЯ ИГРЫ В РЕАЛЬНОМ ВРЕМЕНИ ==================
+    socket.on('game_updated', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('game_updated', data);
+      io.to('game_' + data.gameId).emit('overlay_update', { type: 'full_reload', gameId: data.gameId });
+    });
+
+    socket.on('roles_changed', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('roles_changed', data);
+      io.to('game_' + data.gameId).emit('game_updated', data);
+    });
+
+    socket.on('switch_overlay_game', async (data = {}) => {
+      const gid = data.currentGameId || data.gameId;
+      if (!(await canWriteGame(socket, gid))) return;
+      io.to('game_' + gid).emit('switch_overlay_game', data);
+      if (data.tournamentId) {
+        io.to('scene_t_' + data.tournamentId).emit('tournament_meta_updated', {
+          tournamentId: data.tournamentId,
+          nextGameNumber: data.nextGameNumber || null,
+          table: data.table || null
+        });
+      }
+    });
+
+    socket.on('hide_results_overlay', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('hide_results_overlay', data);
+    });
+
+    socket.on('show_tournament_standings', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('show_tournament_standings', data);
+    });
+
+    socket.on('round_added', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('game_updated', data);
+    });
+
+    socket.on('player_status_changed', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('game_updated', data);
+    });
+
+    socket.on('best_move_declared', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('game_updated', data);
+    });
+
+    socket.on('scores_updated', async (data = {}) => {
+      if (!(await canWriteGame(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('game_updated', data);
+    });
+
+    // ================== МОСТ OBS STUDIO DOCK (v28/v29) ==================
+    socket.on('obs_bridge_register', (info = {}) => {
+      if (!socket.user) return;
+      const uid = socket.user.id;
+      socket.isObsBridge = true;
+      if (!obsBridgesByUser.has(uid)) obsBridgesByUser.set(uid, new Set());
+      obsBridgesByUser.get(uid).add(socket.id);
+
+      const snapshot = {
+        bridgeOnline: true,
+        obsConnected: Boolean(info.obsConnected),
+        currentScene: info.currentScene || null,
+        scenes: Array.isArray(info.scenes) ? info.scenes : [],
+        inputs: Array.isArray(info.inputs) ? info.inputs : [],
+        audioInputs: Array.isArray(info.audioInputs) ? info.audioInputs : [],
+        videoSettings: info.videoSettings || null,
+        cutTransitionName: info.cutTransitionName || null,
+        streaming: Boolean(info.streaming),
+        recording: Boolean(info.recording),
+        lastError: info.lastError || null,
+        bridgeVersion: info.bridgeVersion || 28,
+        updatedAt: Date.now()
+      };
+      obsLastStatusByUser.set(uid, snapshot);
+      io.to('user_admin_' + uid).emit('obs_status', snapshot);
+    });
+
+    socket.on('obs_status', (state = {}) => {
+      if (!socket.user) return;
+      const uid = socket.user.id;
+      const prev = obsLastStatusByUser.get(uid) || {};
+      const next = { ...prev, ...state, bridgeOnline: true, obsConnected: Boolean(state.obsConnected), updatedAt: Date.now() };
+      obsLastStatusByUser.set(uid, next);
+      io.to('user_admin_' + uid).emit('obs_status', next);
+    });
+
+    socket.on('obs_telemetry_patch', (patch = {}) => {
+      if (!socket.user) return;
+      const uid = socket.user.id;
+      const prev = obsLastStatusByUser.get(uid) || { bridgeOnline: true };
+      const next = { ...prev, ...patch, bridgeOnline: true, updatedAt: Date.now() };
+      obsLastStatusByUser.set(uid, next);
+      io.to('user_admin_' + uid).emit('obs_status', next);
+      io.to('user_admin_' + uid).emit('obs_telemetry', next);
+    });
+
+    socket.on('obs_command', (cmd = {}) => {
+      if (!socket.user) return;
+      io.to('user_admin_' + socket.user.id).emit('obs_execute', cmd);
+    });
+
+    socket.on('obs_rpc', (payload = {}, ack) => {
+      const reqId = payload && payload.reqId ? payload.reqId : null;
+      const replyBoth = (resObj) => {
+        if (typeof ack === 'function') ack(resObj);
+        if (reqId) socket.emit('obs_rpc_result', { reqId, ...resObj });
+      };
+
+      if (!socket.user) return replyBoth({ ok: false, error: 'Не авторизован' });
+      const uid = socket.user.id;
+      if (payload && payload.method === 'ping_status') {
+        const cached = obsLastStatusByUser.get(uid) || { bridgeOnline: false, obsConnected: false };
+        socket.emit('obs_status', cached);
+        return replyBoth({ ok: true, data: cached });
+      }
+
+      const bridges = obsBridgesByUser.get(uid);
+      if (!bridges || bridges.size === 0) {
+        return replyBoth({ ok: false, error: 'Док-панель OBS не открыта в OBS Studio' });
+      }
+      const bridgeSocketId = Array.from(bridges)[bridges.size - 1];
+      const bridgeSock = io.sockets.sockets.get(bridgeSocketId);
+      if (!bridgeSock) {
+        bridges.delete(bridgeSocketId);
+        return replyBoth({ ok: false, error: 'Связь с Док-панелью OBS потеряна' });
+      }
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        replyBoth({ ok: false, error: 'OBS не ответил вовремя (проверьте панель OBS Bridge)' });
+      }, 8000);
+
+      bridgeSock.emit('obs_rpc_exec', payload, (bridgeRes) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        replyBoth(bridgeRes || { ok: false, error: 'Пустой ответ от OBS Bridge' });
+      });
+    });
 
     socket.on('disconnect', () => {
-      if (socket.user && obsBridgesByUser.get(socket.user.id) === socket.id) {
-        obsBridgesByUser.delete(socket.user.id);
-        console.log(`🔗 OBS Bridge disconnected for ${socket.user.username}`);
-        io.to(`user_admin_${socket.user.id}`).emit('obs_status', { connected: false });
+      if (socket.isObsBridge && socket.user) {
+        const uid = socket.user.id;
+        const set = obsBridgesByUser.get(uid);
+        if (set) {
+          set.delete(socket.id);
+          if (set.size === 0) {
+            obsBridgesByUser.delete(uid);
+            const offlineSnap = { bridgeOnline: false, obsConnected: false, updatedAt: Date.now() };
+            obsLastStatusByUser.set(uid, offlineSnap);
+            io.to('user_admin_' + uid).emit('obs_status', offlineSnap);
+          }
+        }
       }
-      console.log(`❌ Client disconnected: ${socket.id}`);
     });
   });
-};
+}
+
+module.exports = setupGameEvents;
