@@ -265,7 +265,7 @@
 
   function badgeForMatch(type) {
     if (type === 'exact') return '<span class="ml-imp-badge ml-badge-exact">В базе (точно)</span>';
-    if (type === 'alias') return '<span class="ml-imp-badge ml-badge-exact">В базе (алиас)</span>';
+    if (type === 'alias' || type === 'homoglyph') return '<span class="ml-imp-badge ml-badge-exact">В базе (алиас)</span>';
     if (type === 'phonetic' || type === 'fuzzy') return '<span class="ml-imp-badge ml-badge-phonetic">Фонетика RU/EN</span>';
     return '<span class="ml-imp-badge ml-badge-new">Новый игрок</span>';
   }
@@ -325,7 +325,10 @@
       </div>
     ` : '';
 
-    const optionsHtml = ['<option value="">+ Создать как нового игрока</option>']
+    const optionsHtml = [
+      '<option value="">+ Создать как нового игрока</option>',
+      '<option value="__skip__">✕ Пропустить (не импортировать)</option>'
+    ]
       .concat(allDbPlayers.map(p => `<option value="${esc(p.id)}">${esc(p.nickname)}${p.photo_url ? ' (есть фото)' : ''}</option>`))
       .join('');
 
@@ -388,9 +391,11 @@
       sel.addEventListener('change', () => {
         const row = sel.closest('tr');
         const statusCell = row.querySelector('.ml-match-status');
-        statusCell.innerHTML = sel.value
-          ? '<span class="ml-imp-badge ml-badge-exact">Привязан вручную (запомним)</span>'
-          : '<span class="ml-imp-badge ml-badge-new">Новый игрок</span>';
+        statusCell.innerHTML = sel.value === '__skip__'
+          ? '<span class="ml-imp-badge" style="background:rgba(255,69,58,0.14);color:#ff6961;">Пропущен</span>'
+          : (sel.value
+              ? '<span class="ml-imp-badge ml-badge-exact">Привязан вручную (запомним)</span>'
+              : '<span class="ml-imp-badge ml-badge-new">Новый игрок</span>');
       });
     });
 

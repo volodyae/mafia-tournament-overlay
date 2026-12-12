@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/database');
-const { requireAuth, requireActiveSubscription, canAccessTournament } = require('../middleware/auth');
+const { requireAuth, requireActiveSubscription, hasTournamentAccess } = require('../middleware/auth');
 const { parseExternalTournamentInput } = require('../utils/externalImporters');
 const { matchImportedPlayers, normalizeExact, stripEmojiAndNoise } = require('../utils/nickMatcher');
 
@@ -68,7 +68,7 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
 
     if (mode === 'into_existing') {
       if (!tournamentId) throw new Error('Не указан целевой турнир');
-      const allowed = await canAccessTournament(req.user, tournamentId);
+      const allowed = await hasTournamentAccess(req.user, tournamentId);
       if (!allowed) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'Нет прав на изменение этого турнира' });
@@ -131,6 +131,7 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
     let savedAliasesCount = 0;
 
     for (const item of player_mappings) {
+      if (item.skip || item.matched_player_id === '__skip__') continue;
       let finalPlayerId = item.matched_player_id || null;
       const impClean = stripEmojiAndNoise(item.imported_nickname || '');
 

@@ -244,6 +244,21 @@ function matchImportedPlayers(importedEntries, dbPlayers, dbAliases = []) {
       usedIds.add(m.id);
       return { ...entry, clean_nickname: cleanNick, match_type: 'homoglyph', confidence: 0.96, matched_player: { id: m.id, nickname: m.nickname, photo_url: m.photo_url } };
     }
+    // Если в нике указан город/клуб в скобках, например «Toxic (Брест)» или «Nemo (НЛ)» — сверяем базовый ник без скобок!
+    const baseWithoutParens = cleanNick.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+    if (baseWithoutParens && baseWithoutParens !== cleanNick) {
+      const baseEx = normalizeExact(baseWithoutParens);
+      const baseHg = toCyrHomoglyphKey(baseWithoutParens);
+      const basePh = toPhoneticSkeleton(baseWithoutParens);
+      const mBase = (baseEx && exactMap.get(baseEx))
+        || (baseEx && aliasMap.get(baseEx))
+        || (baseHg && baseHg.length >= 2 && homoglyphMap.get(baseHg))
+        || (basePh && basePh.length >= 2 && phoneticBuckets.get(basePh)?.[0]);
+      if (mBase) {
+        usedIds.add(mBase.id);
+        return { ...entry, clean_nickname: cleanNick, match_type: 'alias', confidence: 0.97, matched_player: { id: mBase.id, nickname: mBase.nickname, photo_url: mBase.photo_url } };
+      }
+    }
     if (ph && ph.length >= 2 && phoneticBuckets.has(ph)) {
       const candidates = phoneticBuckets.get(ph);
       const chosen = candidates.find(c => !usedIds.has(c.id)) || candidates[0];

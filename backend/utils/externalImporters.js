@@ -266,10 +266,10 @@ async function importFromMafiaUniverseGamesHtml(rawHtml) {
     if (!linkMatch) continue;
     const headerText = decodeHtmlEntities(linkMatch[1].replace(/<[^>]+>/g, ''));
 
-    const gMatch = headerText.match(/(?:тур|игра|раунд|game|round)\s*№?\s*(\d+)/i);
-    const tMatch = headerText.match(/(?:стол|table)\s*№?\s*(\d+)/i);
-    const gameNum = gMatch ? parseInt(gMatch[1], 10) : 1;
-    const tableNum = tMatch ? parseInt(tMatch[1], 10) : 1;
+    const gMatch = headerText.match(/(?:(?:тур|игра|раунд|game|round)\s*[№#]?\s*(\d+)|\b(\d+)(?:-?й)?\s+(?:тур|раунд|игра)\b)/i);
+    const tMatch = headerText.match(/(?:(?:стол|table)\s*[№#]?\s*(\d+)|\b(\d+)\s+стол\b)/i);
+    const gameNum = gMatch ? parseInt(gMatch[1] || gMatch[2], 10) : (seatingGames.length + 1);
+    const tableNum = tMatch ? parseInt(tMatch[1] || tMatch[2], 10) : 1;
     if (gameNum > maxGame) maxGame = gameNum;
     if (tableNum > maxTable) maxTable = tableNum;
 
@@ -346,15 +346,20 @@ function parsePastedText(rawText) {
   let maxGame = 0;
   let maxTable = 1;
 
-  const STOP_LINES = /^(?:mafiauniverse|игроки|клубы|турниры|серии\/лиги|рейтинги|федерации|магазин|результаты игр|турнирные таблицы|игры|общая информация|участники|без группировки по турам|поиск игрока|сменить тему|профиль игрока|мой клуб|мои заказы|выход|оферта|политика конфиденциальности)$/i;
-  const headerGameRx = /(?:игра|тур|раунд|game|round)\s*№?\s*(\d+)/i;
-  const headerTableRx = /(?:стол|table)\s*№?\s*(\d+)/i;
+  const STOP_LINES = /^(?:mafiauniverse|игроки|клубы|турниры|серии\/лиги|рейтинги|федерации|магазин|результаты игр|турнирные таблицы|игры|общая информация|участники|без группировки по турам|поиск игрока|сменить тему|переключить тему|профиль игрока|мой клуб|мои заказы|выход|войти|регистрация|оферта|политика конфиденциальности|договор оферты|пользовательское соглашение|контакты|назад|закрыть|× закрыть|финал|отбор|подтвержден|игрок|команда|слот|место|роли|баллы|доп|штраф|сумма)$/i;
+  const JUNK_CONTAINS_RX = /(?:^ип\s+[а-яёa-z]|^инн\s*:|^огрнип|^огрн|^унп\s*:|@mafiauniverse|https?:\/\/|оставаясь на сайте|использованием cookies|без них ничего не работает|подпиской mu\+|трансляции по столам|статистика побед|даты проведения|стоимость участия|система оценки|адрес проведения|количество игроков|адрес в соц)/i;
+  const ROLE_HEADER_SKIP_NEXT = /^(?:клуб организатор|организатор турнира|главный судья|главный судья турнира|судья стола|ведущий)$/i;
+  const headerGameRx = /(?:(?:игра|тур|раунд|game|round)\s*[№#]?\s*(\d+)|\b(\d+)(?:-?й)?\s+(?:тур|раунд|игра)\b)/i;
+  const headerTableRx = /(?:(?:стол|table)\s*[№#]?\s*(\d+)|\b(\d+)\s+стол\b)/i;
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (STOP_LINES.test(line)) continue;
+    const line = lines[i].replace(/^[×x]\s+/i, '').trim();
+    if (!line || STOP_LINES.test(line)) continue;
+    if (JUNK_CONTAINS_RX.test(line)) continue;
+    if (/^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i.test(line)) continue;
+    if (ROLE_HEADER_SKIP_NEXT.test(line)) { i += 1; continue; }
     if (/^©\s*\d{4}/i.test(line)) continue;
-    if (/^\d{2}-\d{2}-\d{4}\s+\d{2}:\d{2}$/.test(line)) continue;
+    if (/^\d{2}[.-]\d{2}[.-]\d{4}(?:\s+\d{2}:\d{2})?$/.test(line)) continue;
 
     const titleMatch = line.match(/^(?:результаты\s+игр|участники)\s+(.+)$/i);
     if (titleMatch && !detectedTitle) {
@@ -365,11 +370,13 @@ function parsePastedText(rawText) {
     const gMatch = line.match(headerGameRx);
     const tMatch = line.match(headerTableRx);
 
-    // Заголовок вида "Тур 1 стол 1" или "Игра 2 Стол 3"
-    if ((gMatch || tMatch) && line.length < 48 && !/^\d+[.)\t]\s*\S+/.test(line)) {
-      // Если это одиночный заголовок "Тур 1", а следом идёт "Тур 1 стол 1" — просто обновим curGame
-      if (gMatch) curGame = parseInt(gMatch[1], 10);
-      if (tMatch) curTable = parseInt(tMatch[1], 10);
+    // Заголовок вида "Тур 1 стол 1", "1 тур", "Игра #2 Стол 3"
+    if ((gMatch || tMatch) && line.length < 64 && !/^\d+[.)\t]\s*\S+/.test(line)) {
+      const gNum = gMatch ? parseInt(gMatch[1] || gMatch[2], 10) : null;
+      const tNum = tMatch ? parseInt(tMatch[1] || tMatch[2], 10) : null;
+      if (gNum) curGame = gNum;
+      else if (tNum && curGame === null) curGame = 1;
+      if (tNum) curTable = tNum;
       if (curGame > maxGame) maxGame = curGame;
       if (curTable > maxTable) maxTable = curTable;
       continue;
