@@ -1496,14 +1496,30 @@ function vcNomineesRow(n) {
 function vcState(n) {
   const gid = gameIdFromData();
   const ids = vcNominees(n);
-  const key = gid + '|' + n + '|' + ids.join(',');
-  if (!voteState || voteState.key !== key) {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem('vote_' + gid) || 'null'); } catch (e) {}
-    voteState = (saved && saved.key === key)
-      ? saved
-      : { key, stage: 'main', candidates: ids, counts: ids.map(() => null), raise: null };
+  const exactKey = gid + '|' + n + '|' + ids.join(',');
+  if (!voteState) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('vote_' + gid) || 'null');
+      if (saved && saved.round === n) voteState = saved;
+    } catch (e) {}
   }
+  if (voteState) {
+    if (voteState.key === exactKey) return voteState;
+    // Если идёт переголосование или подъём, серверный список выставленных уже сужен до candidates — не сбрасываем стейт!
+    if ((voteState.stage === 'revote' || voteState.stage === 'raise') && voteState.round === n) {
+      const candKey = (voteState.candidates || []).join(',');
+      if (ids.join(',') === candKey) return voteState;
+    }
+  }
+  voteState = {
+    key: exactKey,
+    round: n,
+    stage: 'main',
+    baseNominees: ids.slice(),
+    candidates: ids.slice(),
+    counts: ids.map(() => null),
+    raise: null
+  };
   return voteState;
 }
 
@@ -1656,28 +1672,49 @@ async function vcAction(act, el) {
     case 'vc-revote': {
       const res = vcResult(st, alive);
       if (!res || res.type !== 'revote') return;
+      if (!Array.isArray(st.baseNominees) || !st.baseNominees.length) {
+        st.baseNominees = vcNominees(n);
+      }
+      st.round = n;
       st.stage = 'revote';
-      st.candidates = res.ids;
+      st.candidates = res.ids.slice();
       st.counts = res.ids.map(() => null);
-      break;
+      vcStore();
+      currentNominees = st.candidates.map(pid => ({ player_id: pid, nickname: vcNickById(pid) }));
+      await updateNomineesOnServer();
+      return;
     }
     case 'vc-to-raise': {
       const res = vcResult(st, alive);
       if (!res || res.type !== 'raise') return;
+      if (!Array.isArray(st.baseNominees) || !st.baseNominees.length) {
+        st.baseNominees = vcNominees(n);
+      }
+      st.round = n;
       st.stage = 'raise';
-      st.candidates = res.ids;
+      st.candidates = res.ids.slice();
       st.counts = [];
       st.raise = null;
-      break;
+      vcStore();
+      currentNominees = st.candidates.map(pid => ({ player_id: pid, nickname: vcNickById(pid) }));
+      await updateNomineesOnServer();
+      return;
     }
     case 'vc-raise':
       st.raise = v;
       break;
-    case 'vc-reset':
+    case 'vc-reset': {
+      const restoreIds = (st && Array.isArray(st.baseNominees) && st.baseNominees.length) ? st.baseNominees.slice() : null;
       localStorage.removeItem('vote_' + gid);
       voteState = null;
+      if (restoreIds && restoreIds.join(',') !== vcNominees(n).join(',')) {
+        currentNominees = restoreIds.map(pid => ({ player_id: pid, nickname: vcNickById(pid) }));
+        await updateNomineesOnServer();
+        return;
+      }
       renderPhasePanel();
       return;
+    }
     case 'vc-confirm': {
       let ids;
       if (st.stage === 'raise') {

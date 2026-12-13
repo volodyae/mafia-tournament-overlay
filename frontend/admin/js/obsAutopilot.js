@@ -1,4 +1,4 @@
-// Единый пульт эфира OBS (game.html) — настраиваемая длительность 60fps стингеров, настоящее имя турнира + фоновая музыка OBS
+// Единый пульт эфира OBS (game.html и OBS Dock ML) — 30 FPS стингеры, синхронизация аудио из БД турнира + отключение мониторинга стола в колонках комментаторов ночью
 (function() {
   if (!document.body || !document.body.classList.contains('game-page')) return;
 
@@ -23,9 +23,10 @@
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       return {
         profile: PROFILES[raw.profile] ? raw.profile : 'stream_commentators',
-        nightDelaySec: typeof raw.nightDelaySec === 'number' ? raw.nightDelaySec : 1.5,
+        nightDelaySec: typeof raw.nightDelaySec === 'number' ? raw.nightDelaySec : 0,
         tableAudioInput: raw.tableAudioInput || '',
         judgeMicInput: raw.judgeMicInput || '',
+        monitorTableOnDay: raw.monitorTableOnDay !== false,
         useStingers: raw.useStingers !== false,
         majorStingerMs: Number(raw.majorStingerMs) || 1200,
         dnStingerMs: Number(raw.dnStingerMs) || 600,
@@ -33,7 +34,7 @@
         sceneMap: raw.sceneMap || {}
       };
     } catch (_) {
-      return { profile: 'stream_commentators', nightDelaySec: 1.5, tableAudioInput: '', judgeMicInput: '', useStingers: true, majorStingerMs: 1200, dnStingerMs: 600, paperMode: false, sceneMap: {} };
+      return { profile: 'stream_commentators', nightDelaySec: 0, tableAudioInput: '', judgeMicInput: '', monitorTableOnDay: true, useStingers: true, majorStingerMs: 1200, dnStingerMs: 600, paperMode: false, sceneMap: {} };
     }
   }
 
@@ -44,30 +45,94 @@
   }
 
   const urlParams = new URLSearchParams(location.search);
-  const tournamentId = urlParams.get('tournament') || '';
+  let tournamentId = urlParams.get('tournament') || '';
   const tableNum = Math.max(1, parseInt(urlParams.get('table'), 10) || 1);
 
-  // Надёжно подгружаем реальное название и логотип турнира из API, чтобы стингер на game.html всегда выводил имя турнира!
   let realTournamentTitle = '';
   let realTournamentLogo = '';
   let realTournamentTables = 1;
-  if (tournamentId && window.API && typeof window.API.getTournament === 'function') {
-    window.API.getTournament(tournamentId).then(t => {
-      if (t && t.name) realTournamentTitle = t.name;
-      if (t && t.total_tables) realTournamentTables = Math.max(1, Number(t.total_tables) || 1);
-      if (t && t.overlay_settings) {
-        if (t.overlay_settings.logo_url) realTournamentLogo = t.overlay_settings.logo_url;
+  let serverSources = {};
+
+  function applyServerSceneLayouts(sl) {
+    if (!sl || typeof sl !== 'object') return;
+    let changed = false;
+    if (sl.profile && PROFILES[sl.profile] && cfg.profile !== sl.profile) {
+      cfg.profile = sl.profile;
+      changed = true;
+    }
+    if (sl.stinger) {
+      if (sl.stinger.major_ms) cfg.majorStingerMs = Number(sl.stinger.major_ms) || 1200;
+      if (sl.stinger.dn_ms) cfg.dnStingerMs = Number(sl.stinger.dn_ms) || 600;
+    }
+    if (sl.sources && typeof sl.sources === 'object') {
+      serverSources = { ...serverSources, ...sl.sources };
+      if (sl.sources.table_audio && cfg.tableAudioInput !== sl.sources.table_audio) {
+        cfg.tableAudioInput = sl.sources.table_audio;
+        changed = true;
       }
-      if (t && t.scene_layouts && t.scene_layouts.stinger) {
-        if (t.scene_layouts.stinger.major_ms) cfg.majorStingerMs = Number(t.scene_layouts.stinger.major_ms) || 1500;
-        if (t.scene_layouts.stinger.dn_ms) cfg.dnStingerMs = Number(t.scene_layouts.stinger.dn_ms) || 560;
+      if (sl.sources.comm_mic && cfg.judgeMicInput !== sl.sources.comm_mic) {
+        cfg.judgeMicInput = sl.sources.comm_mic;
+        changed = true;
       }
+      if (typeof sl.sources.night_delay_sec === 'number' && cfg.nightDelaySec !== sl.sources.night_delay_sec) {
+        cfg.nightDelaySec = sl.sources.night_delay_sec;
+        changed = true;
+      }
+    }
+    if (changed) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      renderStrip();
+    }
+  }
+
+  function hydrateTournamentSettings(tid) {
+    if (!tid || !window.API || typeof window.API.getTournament !== 'function') return;
+    tournamentId = tid;
+    window.API.getTournament(tid).then(t => {
+      if (!t) return;
+      if (t.name) realTournamentTitle = t.name;
+      realTournamentTables = Math.max(1, Number(t.total_tables) || 1);
+      if (t.overlay_settings && t.overlay_settings.logo_url) {
+        realTournamentLogo = t.overlay_settings.logo_url;
+      }
+      if (t.scene_layouts) applyServerSceneLayouts(t.scene_layouts);
     }).catch(() => {});
   }
 
-  let obsState = { obsConnected: false, bridgeOnline: false, currentScene: null, scenes: [], audioInputs: [] };
+  if (tournamentId) {
+    hydrateTournamentSettings(tournamentId);
+  } else {
+    const checkGameDataTimer = setInterval(() => {
+      if (window.gameData && window.gameData.tournament_id) {
+        clearInterval(checkGameDataTimer);
+        hydrateTournamentSettings(window.gameData.tournament_id);
+      }
+    }, 400);
+    setTimeout(() => clearInterval(checkGameDataTimer), 12000);
+  }
+
+  let obsState = { obsConnected: false, bridgeOnline: false, currentScene: null, scenes: [], inputs: [], audioInputs: [] };
   let activeSock = null;
   let nightTimer = null;
+
+  // Надёжный резолвер имени звукового входа стола (из настроек, из БД турнира или авто-поиском по входам OBS)
+  function resolveTableAudioName() {
+    const allKnown = [].concat(obsState.audioInputs || [], obsState.inputs || []);
+    if (cfg.tableAudioInput && (!allKnown.length || allKnown.includes(cfg.tableAudioInput))) {
+      return cfg.tableAudioInput;
+    }
+    if (serverSources.table_audio && (!allKnown.length || allKnown.includes(serverSources.table_audio))) {
+      return serverSources.table_audio;
+    }
+    if (cfg.tableAudioInput) return cfg.tableAudioInput;
+    const auto = (obsState.audioInputs || []).find(n => /стол|table|srt|зал/i.test(n) && !/фон|муз|music|комм|comm/i.test(n));
+    if (auto) {
+      cfg.tableAudioInput = auto;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      return auto;
+    }
+    return '';
+  }
 
   function applyPaperModeClass() {
     document.body.classList.toggle('ml-scoresheet-only', Boolean(cfg.paperMode));
@@ -143,6 +208,42 @@
     return null;
   }
 
+  // Формируем шаги управления звуком стола (Mute в трансляцию + отключение/включение мониторинга в колонках комментаторов)
+  function buildAudioStepsForSlot(targetKey) {
+    const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
+    const tblAudio = resolveTableAudioName();
+    const steps = [];
+
+    if (targetKey === 'night') {
+      if (prof.muteTableOnNight && tblAudio) {
+        steps.push({ type: 'mute', inputName: tblAudio, muted: true });
+        steps.push({ type: 'monitor', inputName: tblAudio, monitorType: 'OBS_MONITORING_TYPE_NONE' });
+      }
+      if (cfg.profile === 'stream_judge_mic' && cfg.judgeMicInput) {
+        steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: false });
+      }
+    } else if (targetKey === 'day') {
+      if (tblAudio) {
+        steps.push({ type: 'mute', inputName: tblAudio, muted: false });
+        if (cfg.monitorTableOnDay !== false) {
+          steps.push({ type: 'monitor', inputName: tblAudio, monitorType: 'OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT' });
+        }
+      }
+      if (cfg.profile === 'stream_judge_mic' && cfg.judgeMicInput) {
+        steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: true });
+      }
+    } else if (targetKey === 'comm' || targetKey === 'break') {
+      if (tblAudio) {
+        steps.push({ type: 'mute', inputName: tblAudio, muted: true });
+        steps.push({ type: 'monitor', inputName: tblAudio, monitorType: 'OBS_MONITORING_TYPE_NONE' });
+      }
+      if (targetKey === 'comm' && cfg.judgeMicInput) {
+        steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: false });
+      }
+    }
+    return steps;
+  }
+
   function renderStrip() {
     if (!strip) return;
     const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
@@ -191,6 +292,10 @@
     }
   }
 
+  function snap30(ms) {
+    return Math.max(200, Math.round(ms / (1000 / 30)) * (1000 / 30));
+  }
+
   function triggerSlotTransition(targetKey, btnEl) {
     if (!activeSock) return UI.showToast('Нет связи с сервером', 'error');
     if (!obsState.obsConnected) {
@@ -202,40 +307,33 @@
     const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
     const prevKey = detectActiveSlotKey();
     const targetSceneName = resolveObsSceneName(targetKey);
+    const activeTid = tournamentId || (window.gameData && window.gameData.tournament_id) || '';
 
     const execSwitch = () => {
       const isDayNightPair = (prevKey === 'day' && targetKey === 'night') || (prevKey === 'night' && targetKey === 'day');
       const stingerStyle = isDayNightPair ? 'day_night' : 'major';
       const rawDur = isDayNightPair ? (Number(cfg.dnStingerMs) || 600) : (Number(cfg.majorStingerMs) || 1200);
-      const frameMs = 1000 / 30;
-      const durMs = Math.max(300, Math.round(rawDur / frameMs) * frameMs);
-      const cutDelayMs = cfg.useStingers ? Math.round((durMs * 0.50) / frameMs) * frameMs : 0;
+      const durMs = Math.round(snap30(rawDur));
+      const cutDelayMs = cfg.useStingers ? Math.round(snap30(durMs * 0.50)) : 0;
 
-      if (cfg.useStingers) {
+      if (cfg.useStingers && activeTid) {
+        const subText = realTournamentTables > 1
+          ? (SCENE_META[targetKey].label.toUpperCase() + ' · СТОЛ ' + tableNum)
+          : SCENE_META[targetKey].label.toUpperCase();
         activeSock.emit('trigger_stinger', {
-          tournamentId,
+          tournamentId: activeTid,
           table: tableNum,
           style: stingerStyle,
           durationMs: durMs,
           cutMs: cutDelayMs,
           title: realTournamentTitle || (window.gameData && window.gameData.tournament_name) || '',
-          subtitle: SCENE_META[targetKey].label.toUpperCase() + (((window.gameData && Number(window.gameData.tournament_total_tables) > 1) || realTournamentTables > 1) ? (' · СТОЛ ' + tableNum) : ''),
+          subtitle: subText,
           logoUrl: realTournamentLogo || ''
         });
       }
 
       setTimeout(() => {
-        const steps = [];
-        if (targetKey === 'night') {
-          if (prof.muteTableOnNight && cfg.tableAudioInput) steps.push({ type: 'mute', inputName: cfg.tableAudioInput, muted: true });
-          if (cfg.profile === 'stream_judge_mic' && cfg.judgeMicInput) steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: false });
-        } else if (targetKey === 'day') {
-          if (cfg.tableAudioInput) steps.push({ type: 'mute', inputName: cfg.tableAudioInput, muted: false });
-          if (cfg.profile === 'stream_judge_mic' && cfg.judgeMicInput) steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: true });
-        } else if (targetKey === 'comm') {
-          if (cfg.tableAudioInput) steps.push({ type: 'mute', inputName: cfg.tableAudioInput, muted: true });
-          if (cfg.judgeMicInput) steps.push({ type: 'mute', inputName: cfg.judgeMicInput, muted: false });
-        }
+        const steps = buildAudioStepsForSlot(targetKey);
         steps.push({ type: 'scene', sceneName: targetSceneName, instantCut: cfg.useStingers });
         activeSock.emit('obs_command', { action: 'batch', steps });
 
@@ -281,13 +379,26 @@
     menu.querySelectorAll('[data-sc]').forEach(b => {
       b.addEventListener('click', (e) => {
         e.stopPropagation(); closePortalMenu();
-        if (obsState.obsConnected && activeSock) activeSock.emit('obs_command', { action: 'switch_scene', sceneName: b.dataset.sc });
+        if (!obsState.obsConnected || !activeSock) return;
+        const scName = b.dataset.sc;
+        let matchedSlot = null;
+        for (const k of ['day', 'night', 'comm', 'break']) {
+          if (scName === resolveObsSceneName(k)) { matchedSlot = k; break; }
+        }
+        if (matchedSlot) {
+          const steps = buildAudioStepsForSlot(matchedSlot);
+          steps.push({ type: 'scene', sceneName: scName, instantCut: false });
+          activeSock.emit('obs_command', { action: 'batch', steps });
+        } else {
+          activeSock.emit('obs_command', { action: 'switch_scene', sceneName: scName });
+        }
       });
     });
     const stBtn = menu.querySelector('[data-open-studio]');
     if (stBtn) stBtn.addEventListener('click', (e) => {
       e.stopPropagation(); closePortalMenu();
-      if (window.MafLegendSceneStudio) window.MafLegendSceneStudio.open({ tournamentId, table: tableNum });
+      const activeTid = tournamentId || (window.gameData && window.gameData.tournament_id) || '';
+      if (window.MafLegendSceneStudio) window.MafLegendSceneStudio.open({ tournamentId: activeTid, table: tableNum });
     });
     setTimeout(() => document.addEventListener('click', closePortalMenu, { once: true }), 10);
   }
@@ -300,8 +411,10 @@
       document.body.appendChild(modalBack);
       modalBack.addEventListener('click', (e) => { if (e.target === modalBack) modalBack.classList.remove('open'); });
     }
+    const resolvedTbl = resolveTableAudioName();
+    const knownAudio = Array.from(new Set([].concat(obsState.audioInputs || [], resolvedTbl ? [resolvedTbl] : [])));
     const audioOpts = '<option value="">— Не выбрано —</option>' +
-      (obsState.audioInputs || []).map(a => '<option value="' + UI.escapeHtml(a) + '">' + UI.escapeHtml(a) + '</option>').join('');
+      knownAudio.map(a => '<option value="' + UI.escapeHtml(a) + '">' + UI.escapeHtml(a) + '</option>').join('');
 
     modalBack.innerHTML =
       '<div class="ml-obs-modal">' +
@@ -322,7 +435,7 @@
           '<button type="button" class="ml-obs-topbtn" id="mlCopyDockBtn">Скопировать URL Док-панели</button>' +
         '</div>' +
         '<div class="ml-field-row">' +
-          '<span>Анимированные стингер-переходы (30 FPS Broadcast)</span>' +
+          '<span>Анимированные стингер-переходы (30 FPS)</span>' +
           '<input type="checkbox" id="mlUseStingersChk" ' + (cfg.useStingers ? 'checked' : '') + '>' +
         '</div>' +
         '<div class="ml-field-row">' +
@@ -330,7 +443,8 @@
           '<input type="number" id="mlNightDelayInp" min="0" max="5" step="0.5" value="' + cfg.nightDelaySec + '" style="width:74px;">' +
         '</div>' +
         (cfg.profile === 'stream_commentators' || cfg.profile === 'stream_judge_mic' ? (
-          '<div class="ml-field-row"><span>Звук стола (Mute ночью)</span><select id="mlTableAudSel" style="max-width:210px;">' + audioOpts + '</select></div>'
+          '<div class="ml-field-row"><span>Звук стола (Mute ночью + колонки)</span><select id="mlTableAudSel" style="max-width:210px;">' + audioOpts + '</select></div>' +
+          '<div class="ml-field-row"><span>Слышать стол в колонках Днём</span><input type="checkbox" id="mlMonTableDayChk" ' + (cfg.monitorTableOnDay !== false ? 'checked' : '') + '></div>'
         ) : '') +
         (cfg.profile === 'stream_judge_mic' ? (
           '<div class="ml-field-row"><span>Микрофон судьи (ON ночью)</span><select id="mlJudgeAudSel" style="max-width:210px;">' + audioOpts + '</select></div>'
@@ -345,9 +459,11 @@
       '</div>';
 
     const tSel = modalBack.querySelector('#mlTableAudSel');
-    if (tSel && cfg.tableAudioInput) tSel.value = cfg.tableAudioInput;
+    if (tSel && resolvedTbl) tSel.value = resolvedTbl;
     const jSel = modalBack.querySelector('#mlJudgeAudSel');
     if (jSel && cfg.judgeMicInput) jSel.value = cfg.judgeMicInput;
+    const monChk = modalBack.querySelector('#mlMonTableDayChk');
+    if (monChk) monChk.onchange = (e) => { cfg.monitorTableOnDay = e.target.checked; saveCfg(); };
 
     modalBack.querySelector('#mlObsCloseX').onclick = () => modalBack.classList.remove('open');
     modalBack.querySelectorAll('[data-prof]').forEach(b => {
@@ -376,7 +492,8 @@
 
     modalBack.querySelector('#mlOpenSceneStudioFromGame').onclick = () => {
       modalBack.classList.remove('open');
-      if (window.MafLegendSceneStudio) window.MafLegendSceneStudio.open({ tournamentId, table: tableNum });
+      const activeTid = tournamentId || (window.gameData && window.gameData.tournament_id) || '';
+      if (window.MafLegendSceneStudio) window.MafLegendSceneStudio.open({ tournamentId: activeTid, table: tableNum });
     };
 
     modalBack.classList.add('open');
@@ -403,15 +520,16 @@
     });
 
     activeSock.on('scene_layouts_updated', (p = {}) => {
-      if (p.tournamentId === tournamentId && p.scene_layouts && p.scene_layouts.stinger) {
-        if (p.scene_layouts.stinger.major_ms) cfg.majorStingerMs = Number(p.scene_layouts.stinger.major_ms) || 1600;
-        if (p.scene_layouts.stinger.dn_ms) cfg.dnStingerMs = Number(p.scene_layouts.stinger.dn_ms) || 640;
+      const activeTid = tournamentId || (window.gameData && window.gameData.tournament_id) || '';
+      if ((!activeTid || p.tournamentId === activeTid) && p.scene_layouts) {
+        applyServerSceneLayouts(p.scene_layouts);
       }
     });
 
     activeSock.on('obs_status', (st) => {
       if (!st) return;
       obsState = { ...obsState, ...st };
+      resolveTableAudioName();
       renderStrip();
     });
 

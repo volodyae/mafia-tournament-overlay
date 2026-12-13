@@ -252,6 +252,15 @@
         vk_channel: (state.chat.vk_channel || '').trim(),
         widget_url: (state.chat.widget_url || '').trim()
       },
+      sources: {
+        table_cam: state.sources.table_cam || '',
+        comm_cam: state.sources.comm_cam || '',
+        table_audio: state.sources.table_audio || '',
+        comm_mic: state.sources.comm_mic || '',
+        bg_music: state.sources.bg_music || '',
+        bg_music_db: typeof state.sources.bg_music_db === 'number' ? state.sources.bg_music_db : -24,
+        night_delay_sec: Number(state.sources.night_delay_sec) || 0
+      },
       scenes: state.scenes
     };
   }
@@ -1016,6 +1025,12 @@
           if (typeof t.scene_layouts.hide_standings === 'boolean') state.hide_standings = t.scene_layouts.hide_standings;
           if (t.scene_layouts.stinger) state.stinger = { ...state.stinger, ...t.scene_layouts.stinger };
           if (t.scene_layouts.chat) state.chat = { ...state.chat, ...t.scene_layouts.chat };
+          if (t.scene_layouts.sources && typeof t.scene_layouts.sources === 'object') {
+            Object.entries(t.scene_layouts.sources).forEach(([sk, sv]) => {
+              if (sv !== undefined && sv !== null && sv !== '') state.sources[sk] = sv;
+            });
+            saveLocalSources();
+          }
           if (t.scene_layouts.scenes) {
             state.scenes = { ...defaultScenes(state.tableNum), ...t.scene_layouts.scenes };
             // Авто-миграция старой сцены Перерыва без чата -> добавляем окно мультичата, если его там не было

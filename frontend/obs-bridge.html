@@ -289,11 +289,15 @@
           else await obs.call('SetCurrentProgramScene', { sceneName: cmd.sceneName });
         } else if (cmd.action === 'set_mute' && cmd.inputName) {
           await obs.call('SetInputMute', { inputName: cmd.inputName, inputMuted: Boolean(cmd.muted) });
+        } else if (cmd.action === 'set_monitor' && cmd.inputName && cmd.monitorType) {
+          await obs.call('SetInputAudioMonitorType', { inputName: cmd.inputName, monitorType: cmd.monitorType });
         } else if (cmd.action === 'batch' && Array.isArray(cmd.steps)) {
           for (const s of cmd.steps) {
             try {
               if (s.type === 'mute' && s.inputName) {
                 await obs.call('SetInputMute', { inputName: s.inputName, inputMuted: Boolean(s.muted) });
+              } else if (s.type === 'monitor' && s.inputName && s.monitorType) {
+                await obs.call('SetInputAudioMonitorType', { inputName: s.inputName, monitorType: s.monitorType });
               } else if (s.type === 'volume_db' && s.inputName && typeof s.db === 'number') {
                 await obs.call('SetInputVolume', { inputName: s.inputName, inputVolumeDb: s.db });
               } else if (s.type === 'scene' && s.sceneName) {
