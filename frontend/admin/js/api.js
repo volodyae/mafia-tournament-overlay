@@ -340,6 +340,32 @@ async revokeTournamentAccess(tournamentId, userId) {
     method: 'DELETE'
   });
 },
+  async getPresets() {
+    return this.request('/presets');
+  },
+  async createPreset(payload) {
+    return this.request('/presets', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+  async updatePreset(presetId, payload) {
+    return this.request(`/presets/${presetId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  },
+  async deletePreset(presetId) {
+    return this.request(`/presets/${presetId}`, {
+      method: 'DELETE'
+    });
+  },
+  async applyPresetToTournament(presetId, tournamentId, scope = 'all') {
+    return this.request(`/presets/${presetId}/apply/${tournamentId}`, {
+      method: 'POST',
+      body: JSON.stringify({ scope })
+    });
+  },
   async getCardPenalties(gameId) {
     return this.request(`/games/${gameId}/card-penalties`);
   },

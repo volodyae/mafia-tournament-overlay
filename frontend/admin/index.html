@@ -30,7 +30,11 @@
         <div class="content">
             <div class="page-header">
                 <h2>Мои турниры</h2>
-                <div style="display:flex; gap:8px; align-items:center;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button class="btn btn-secondary" id="openAccountPresetsBtn" type="button" style="display:inline-flex; align-items:center; gap:7px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                        <span>Пресеты клуба</span>
+                    </button>
                     <button class="btn btn-secondary" id="importTournamentBtn" type="button" style="display:inline-flex; align-items:center; gap:7px;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         <span>Импорт по ссылке</span>
@@ -61,6 +65,14 @@
                         <label>Название турнира:</label>
                         <input type="text" id="tournamentName" class="form-input" 
                                placeholder="Серия 4 - Кубок Мега" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Пресет эфира и оформления:</label>
+                        <select id="createPresetSelect" class="form-input">
+                            <option value="">По умолчанию (авто)</option>
+                            <option value="__none__">Чистый эталон без пресета</option>
+                        </select>
                     </div>
 
                     <div class="form-group">
@@ -214,5 +226,6 @@
     </script>
     <script src="js/importModal.js"></script>
     <script src="js/audioLibraryModal.js?v=28"></script>
+    <script src="js/presetsModal.js?v=36"></script>
 </body>
 </html>

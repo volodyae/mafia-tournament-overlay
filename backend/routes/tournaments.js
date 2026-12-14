@@ -102,8 +102,8 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { name, total_games, total_tables, scoring_system } = req.body;
-    const system = scoring_system === 'msl' ? 'msl' : 'bmf';
+    const { name, total_games, total_tables, scoring_system, preset_id } = req.body;
+    let system = scoring_system === 'msl' ? 'msl' : 'bmf';
     const totalGamesNum = parseInt(total_games, 10);
     if (!name || !totalGamesNum || totalGamesNum < 1) {
       return res.status(400).json({ error: 'name and total_games are required' });
@@ -113,11 +113,27 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     const tournamentId = uuidv4();
     const tablesCount = parseInt(total_tables, 10) || 1;
 
+    let initOverlayTheme = 'obsidian';
+    let initOverlaySettings = {};
+    let initSceneLayouts = {};
+    if (preset_id !== '__none__') {
+      const pQuery = preset_id
+        ? await client.query('SELECT * FROM account_presets WHERE id = $1 AND owner_id = $2 LIMIT 1', [preset_id, req.user.id])
+        : await client.query('SELECT * FROM account_presets WHERE owner_id = $1 AND is_default = TRUE LIMIT 1', [req.user.id]);
+      if (pQuery.rows.length) {
+        const pr = pQuery.rows[0];
+        initOverlayTheme = pr.overlay_theme || 'obsidian';
+        initOverlaySettings = pr.overlay_settings || {};
+        initSceneLayouts = pr.scene_layouts || {};
+        if (!scoring_system && pr.scoring_system) system = pr.scoring_system === 'msl' ? 'msl' : 'bmf';
+      }
+    }
+
     const tournamentResult = await client.query(
-      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
        RETURNING *`,
-      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system]
+      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts)]
     );
 
     for (let tNum = 1; tNum <= tablesCount; tNum++) {

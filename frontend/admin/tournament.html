@@ -58,6 +58,10 @@
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                         <span>Кастомизация оверлея</span>
                     </button>
+                    <button class="btn btn-secondary" id="openTournamentPresetsBtn" type="button" title="Сохранить оформление, ТВ-сцены и каналы чата в пресет клуба или применить готовый пресет">
+                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                        <span>Пресеты</span>
+                    </button>
                     <button class="btn btn-secondary" id="manageAccessBtn" style="display: none;">
                         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         <span>Доступ</span>
@@ -396,7 +400,10 @@
         </div>
 
         <div class="cust-footer">
-          <button type="button" class="btn btn-secondary" id="resetOverlayThemeBtn" style="height:34px; font-size:12.5px;">Эталон по умолчанию</button>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-secondary" id="resetOverlayThemeBtn" style="height:34px; font-size:12.5px;">Эталон по умолчанию</button>
+            <button type="button" class="btn btn-secondary" id="openPresetsFromCustomizerBtn" style="height:34px; font-size:12.5px;">Пресеты клуба</button>
+          </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="btn btn-secondary" id="cancelOverlayThemeBtn" style="height:34px; font-size:12.5px;">Закрыть</button>
             <button type="button" class="btn btn-primary" id="saveOverlayThemeBtn" style="height:34px; min-width:158px; font-size:13px;">Применить в эфир</button>
@@ -545,5 +552,6 @@
     <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
     <script src="js/audioLibraryModal.js?v=28"></script>
     <script src="js/sceneStudioModal.js?v=30"></script>
+    <script src="js/presetsModal.js?v=36"></script>
 </body>
 </html>

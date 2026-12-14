@@ -322,6 +322,13 @@
           <label>Столов</label>
           <input type="number" id="mlImpMetaTables" class="ml-imp-input" min="1" max="30" value="${Number(t.total_tables) || 1}">
         </div>
+        <div class="ml-imp-field" style="grid-column: 1 / -1;">
+          <label>Пресет оформления и ТВ-сцен</label>
+          <select id="mlImpMetaPreset" class="ml-imp-select">
+            <option value="">Основной пресет клуба (авто)</option>
+            <option value="__none__">Чистый эталон без пресета</option>
+          </select>
+        </div>
       </div>
     ` : '';
 
@@ -409,6 +416,17 @@
 
     area.style.display = 'flex';
     foot.style.display = 'flex';
+    if (currentMode === 'create' && window.API && typeof API.getPresets === 'function') {
+      const prSel = document.getElementById('mlImpMetaPreset');
+      if (prSel) {
+        API.getPresets().then(list => {
+          if (!Array.isArray(list) || !list.length) return;
+          prSel.innerHTML = '<option value="">Авто (пресет по умолчанию)</option>' +
+            list.map(pr => '<option value="' + esc(pr.id) + '"' + (pr.is_default ? ' selected' : '') + '>' + esc(pr.name) + (pr.is_default ? ' · По умолчанию' : '') + '</option>').join('') +
+            '<option value="__none__">Чистый эталон без пресета</option>';
+        }).catch(() => {});
+      }
+    }
   }
 
   async function runExecute() {
@@ -437,7 +455,8 @@
         name: document.getElementById('mlImpMetaName')?.value || currentPreview.tournament.name,
         scoring_system: document.getElementById('mlImpMetaSys')?.value || 'bmf',
         total_games: parseInt(document.getElementById('mlImpMetaGames')?.value, 10) || 5,
-        total_tables: parseInt(document.getElementById('mlImpMetaTables')?.value, 10) || 1
+        total_tables: parseInt(document.getElementById('mlImpMetaTables')?.value, 10) || 1,
+        preset_id: document.getElementById('mlImpMetaPreset')?.value || ''
       } : null;
 
       const res = await API.executeTournamentImport({

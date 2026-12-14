@@ -92,11 +92,13 @@ async function deleteTournament(tournamentId) {
 
 createTournamentForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const presetSelVal = document.getElementById('createPresetSelect')?.value || '';
     const data = {
         name: document.getElementById('tournamentName').value.trim(),
         scoring_system: document.getElementById('scoringSystem')?.value || 'bmf',
         total_games: parseInt(document.getElementById('totalGames').value, 10),
         total_tables: parseInt(document.getElementById('totalTables').value, 10),
+        preset_id: presetSelVal,
         player_ids: []
     };
 

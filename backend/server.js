@@ -42,6 +42,7 @@ const gamesRouter = require('./routes/games');
 const uploadRouter = require('./routes/upload');
 const audioRouter = require('./routes/audio');
 const importRouter = require('./routes/import');
+const presetsRouter = require('./routes/presets');
 const seriesStatsRouter = require('./routes/seriesStats');
 
 // API Routes
@@ -52,6 +53,7 @@ app.use('/api/games', gamesRouter);
 app.use('/api/upload', uploadRouter);
 app.use('/api/audio', audioRouter);
 app.use('/api/import', importRouter);
+app.use('/api/presets', presetsRouter);
 app.use('/api/series-stats', seriesStatsRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
 app.use('/audio', express.static(path.join(__dirname, '../frontend/audio'), { maxAge: '7d' }));
@@ -91,6 +93,20 @@ async function ensureLatestSchema() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
       CREATE INDEX IF NOT EXISTS idx_player_aliases_player ON player_aliases(player_id);
+
+      CREATE TABLE IF NOT EXISTS account_presets (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name VARCHAR(120) NOT NULL,
+        scoring_system VARCHAR(16) NOT NULL DEFAULT 'bmf',
+        overlay_theme VARCHAR(32) NOT NULL DEFAULT 'obsidian',
+        overlay_settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+        scene_layouts JSONB NOT NULL DEFAULT '{}'::jsonb,
+        is_default BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_account_presets_owner ON account_presets(owner_id);
       CREATE TABLE IF NOT EXISTS audio_tracks (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         filename VARCHAR(255) NOT NULL UNIQUE,
