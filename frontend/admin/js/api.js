@@ -400,6 +400,37 @@ async revokeTournamentAccess(tournamentId, userId) {
       method: 'POST'
     });
   },
+  async getPlayerPhotos(playerId) {
+    return this.request(`/players/${playerId}/photos`);
+  },
+  async addPlayerPhoto(playerId, payload) {
+    return this.request(`/players/${playerId}/photos`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+  async setPrimaryPlayerPhoto(playerId, photoId) {
+    return this.request(`/players/${playerId}/photos/${photoId}/primary`, {
+      method: 'PUT'
+    });
+  },
+  async updatePlayerPhotoLabel(playerId, photoId, label) {
+    return this.request(`/players/${playerId}/photos/${photoId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ label })
+    });
+  },
+  async deletePlayerPhoto(playerId, photoId) {
+    return this.request(`/players/${playerId}/photos/${photoId}`, {
+      method: 'DELETE'
+    });
+  },
+  async setTournamentPlayerPhoto(tournamentId, playerId, customPhotoUrl) {
+    return this.request(`/tournaments/${tournamentId}/players/${playerId}/photo`, {
+      method: 'PUT',
+      body: JSON.stringify({ custom_photo_url: customPhotoUrl || null })
+    });
+  },
   async getCardPenalties(gameId) {
     return this.request(`/games/${gameId}/card-penalties`);
   },

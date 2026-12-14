@@ -468,11 +468,17 @@ router.delete('/:id', requireAuth, requireActiveSubscription, requireTournamentO
   }
 });
 
-// Получить участников турнира (включая статус отсева is_eliminated_after_cutoff)
+// Получить участников турнира (включая статус отсева и турнирный портрет custom_photo_url)
 router.get('/:id/players', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+      `SELECT tp.id AS tournament_player_id,
+              p.id, p.nickname, p.created_at,
+              p.photo_url AS default_photo_url,
+              tp.custom_photo_url,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              (SELECT COUNT(*)::int FROM player_photos pp WHERE pp.player_id = p.id) AS photos_count,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM players p
        INNER JOIN tournament_players tp ON p.id = tp.player_id
        WHERE tp.tournament_id = $1
@@ -509,7 +515,13 @@ router.post('/:id/players', requireAuth, requireActiveSubscription, requireTourn
     }
 
     const updated = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+      `SELECT tp.id AS tournament_player_id,
+              p.id, p.nickname, p.created_at,
+              p.photo_url AS default_photo_url,
+              tp.custom_photo_url,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              (SELECT COUNT(*)::int FROM player_photos pp WHERE pp.player_id = p.id) AS photos_count,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM tournament_players tp
        INNER JOIN players p ON tp.player_id = p.id
        WHERE tp.tournament_id = $1
@@ -520,6 +532,36 @@ router.post('/:id/players', requireAuth, requireActiveSubscription, requireTourn
     res.json({ players: updated.rows });
   } catch (error) {
     console.error('Error adding players to tournament:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Выбрать персональный портрет игрока конкретно для этого турнира (или сбросить на основной портрет базы)
+router.put('/:id/players/:playerId/photo', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  try {
+    const customUrl = req.body?.custom_photo_url ? String(req.body.custom_photo_url).trim() : null;
+    const upd = await pool.query(
+      `UPDATE tournament_players
+       SET custom_photo_url = $1
+       WHERE tournament_id = $2 AND player_id = $3
+       RETURNING *`,
+      [customUrl || null, req.params.id, req.params.playerId]
+    );
+    if (!upd.rows.length) return res.status(404).json({ error: 'Участник турнира не найден' });
+
+    // Мгновенно обновляем портреты во всех открытых эфирных слоях OBS этого турнира
+    const io = req.app.get('io');
+    if (io) {
+      const gRes = await pool.query('SELECT id FROM games WHERE tournament_id = $1', [req.params.id]);
+      for (const g of gRes.rows) {
+        io.to('game_' + g.id).emit('game_updated', { gameId: g.id, tournamentId: req.params.id });
+      }
+      io.to('scene_t_' + req.params.id).emit('tournament_meta_updated', { tournamentId: req.params.id });
+    }
+
+    res.json({ success: true, custom_photo_url: upd.rows[0].custom_photo_url });
+  } catch (error) {
+    console.error('Error setting tournament player photo:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -638,7 +680,13 @@ router.delete('/:id/players/:playerId', requireAuth, requireActiveSubscription, 
     );
 
     const updated = await pool.query(
-      `SELECT tp.id AS tournament_player_id, p.*, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+      `SELECT tp.id AS tournament_player_id,
+              p.id, p.nickname, p.created_at,
+              p.photo_url AS default_photo_url,
+              tp.custom_photo_url,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              (SELECT COUNT(*)::int FROM player_photos pp WHERE pp.player_id = p.id) AS photos_count,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM tournament_players tp
        INNER JOIN players p ON tp.player_id = p.id
        WHERE tp.tournament_id = $1
@@ -705,11 +753,11 @@ router.get('/:id/standings', async (req, res) => {
 
     const result = await pool.query(
       `WITH participant_ids AS (
-         SELECT tp.player_id, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut
+         SELECT tp.player_id, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut, tp.custom_photo_url
          FROM tournament_players tp
          WHERE tp.tournament_id = $1
          UNION
-         SELECT DISTINCT gps2.player_id, FALSE AS is_cut
+         SELECT DISTINCT gps2.player_id, FALSE AS is_cut, NULL::text AS custom_photo_url
          FROM game_player_scores gps2
          INNER JOIN games g2 ON g2.id = gps2.game_id
          INNER JOIN game_results gres2 ON gres2.game_id = g2.id AND gres2.confirmed = TRUE
@@ -741,7 +789,7 @@ router.get('/:id/standings', async (req, res) => {
        SELECT
          p.id AS player_id,
          p.nickname,
-         p.photo_url,
+         COALESCE(NULLIF(pids.custom_photo_url, ''), p.photo_url) AS photo_url,
          pids.is_cut AS is_eliminated_after_cutoff,
          COUNT(DISTINCT cs.game_id)::int AS games_played,
          COALESCE(SUM(cs.total_score), 0) AS total_score,
@@ -765,7 +813,7 @@ router.get('/:id/standings', async (req, res) => {
             ELSE TRUE
           END
         )
-       GROUP BY p.id, p.nickname, p.photo_url, pids.is_cut
+       GROUP BY p.id, p.nickname, p.photo_url, pids.custom_photo_url, pids.is_cut
        ORDER BY pids.is_cut ASC,
                 (COUNT(DISTINCT cs.game_id) = 0) ASC,
                 total_score DESC,

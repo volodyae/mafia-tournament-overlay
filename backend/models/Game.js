@@ -54,14 +54,15 @@ class Game {
       const finalMultiplier = Number(tournamentResult.rows[0]?.final_multiplier) || 1;
       const resetScoresOnCutoff = Boolean(tournamentResult.rows[0]?.reset_scores_on_cutoff);
 
-      // Рассадка с информацией об игроках
+      // Рассадка с информацией об игроках (с учётом персонального портрета игрока в этом турнире)
       const seating = await pool.query(
-        `SELECT gs.*, p.nickname, p.photo_url 
+        `SELECT gs.*, p.nickname, COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url
          FROM game_seating gs
          INNER JOIN players p ON gs.player_id = p.id
+         LEFT JOIN tournament_players tp ON tp.tournament_id = $2 AND tp.player_id = p.id
          WHERE gs.game_id = $1
          ORDER BY gs.position ASC`,
-        [gameId]
+        [gameId, game.tournament_id]
       );
 
       // Круги

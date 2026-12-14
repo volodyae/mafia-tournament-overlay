@@ -62,9 +62,12 @@ function renderPlayers(playersToRender) {
             }
             <div class="player-info">
                 <h4>${safeNick}</h4>
-                <small style="color: var(--text-secondary);">ID: ${player.id.slice(0, 8)}...</small>
+                <small style="color: var(--text-secondary);">Портретов в медиатеке: ${Number(player.photos_count) || (safePhoto ? 1 : 0)}</small>
             </div>
             <div class="player-actions">
+                <button class="btn btn-secondary media-player" data-id="${player.id}" data-nick="${safeNick}" title="Медиатека портретов 3:3.25" style="height:32px;padding:0 10px;font-size:12px;">
+                    Портреты (${Number(player.photos_count) || (safePhoto ? 1 : 0)})
+                </button>
                 <button class="btn btn-secondary btn-icon edit-player" data-id="${player.id}" title="Редактировать">
                     <svg class="ic" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
@@ -77,6 +80,18 @@ function renderPlayers(playersToRender) {
     }).join('');
 
     // Добавляем обработчики
+    document.querySelectorAll('.media-player').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (window.MafLegendPlayerPhotos) {
+                window.MafLegendPlayerPhotos.open({
+                    playerId: btn.dataset.id,
+                    nickname: btn.dataset.nick,
+                    onUpdated: () => loadPlayers()
+                });
+            }
+        });
+    });
+
     document.querySelectorAll('.edit-player').forEach(btn => {
         btn.addEventListener('click', () => editPlayer(btn.dataset.id));
     });

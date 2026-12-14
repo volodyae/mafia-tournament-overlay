@@ -37,7 +37,13 @@ const storage = useCloudinary
         filename: (_req, file, cb) => {
             const prefix = file.fieldname === 'logo' ? 'logo-' : '';
             const uniqueName = prefix + Date.now() + '-' + Math.round(Math.random() * 1E9);
-            cb(null, uniqueName + path.extname(file.originalname));
+            let ext = path.extname(file.originalname || '');
+            if (!ext) {
+                if (file.mimetype === 'image/webp') ext = '.webp';
+                else if (file.mimetype === 'image/png') ext = '.png';
+                else if (file.mimetype === 'image/jpeg') ext = '.jpg';
+            }
+            cb(null, uniqueName + ext);
         }
     });
 

@@ -166,8 +166,11 @@ function renderPlayers() {
             }
             <div class="player-info" style="flex:1; min-width:0;">
                 <h4 style="font-size: 14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${UI.escapeHtml(player.nickname)}</h4>
-                ${cutoff > 0 ? `<div style="font-size:11px; margin-top:2px; color:${isCut ? '#FF6B6B' : 'var(--tx-2)'};">${isCut ? 'Выбыл после отбора' : 'В финале'}</div>` : ''}
+                ${cutoff > 0 ? `<div style="font-size:11px; margin-top:2px; color:${isCut ? '#FF6B6B' : 'var(--tx-2)'};">${isCut ? 'Выбыл после отбора' : 'В финале'}</div>` : (player.custom_photo_url ? `<div style="font-size:10.5px; margin-top:2px; color:#4ADE80;">Образ турнира</div>` : '')}
             </div>
+            <button type="button" class="btn btn-secondary btn-sm tourn-photo-btn" data-player-id="${player.id}" data-nick="${UI.escapeHtml(player.nickname)}" data-custom-url="${UI.escapeHtml(player.custom_photo_url || '')}" title="Выбрать или откадрировать портрет игрока на этот турнир" style="padding:4px 9px; font-size:11.5px; flex-shrink:0;">
+              Портрет${Number(player.photos_count) > 1 ? ` (${player.photos_count})` : ''}
+            </button>
             ${cutoff > 0 && players.length > 10 ? `
               <button type="button" class="btn btn-secondary btn-sm toggle-cutoff-btn" data-player-id="${player.id}" data-cut="${isCut ? '1' : '0'}" style="padding:4px 9px; font-size:11.5px; flex-shrink:0;">
                 ${isCut ? 'Вернуть' : 'Отсеять'}
@@ -175,6 +178,23 @@ function renderPlayers() {
             ` : ''}
         </div>`;
     }).join('');
+
+    tournamentPlayers.querySelectorAll('.tourn-photo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (window.MafLegendPlayerPhotos) {
+                window.MafLegendPlayerPhotos.open({
+                    playerId: btn.dataset.playerId,
+                    nickname: btn.dataset.nick,
+                    tournamentId,
+                    customPhotoUrl: btn.dataset.customUrl || '',
+                    onUpdated: async () => {
+                        players = await API.getTournamentPlayers(tournamentId);
+                        renderPlayers();
+                    }
+                });
+            }
+        });
+    });
 
     tournamentPlayers.querySelectorAll('.toggle-cutoff-btn').forEach(btn => {
         btn.addEventListener('click', async () => {

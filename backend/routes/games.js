@@ -1233,10 +1233,12 @@ router.get('/:id/scores', async (req, res) => {
     }
 
     const scoresRes = await pool.query(
-      `SELECT gps.*, p.nickname, p.photo_url, gs.role, gs.team
+      `SELECT gps.*, p.nickname, COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url, gs.role, gs.team
        FROM game_player_scores gps
+       INNER JOIN games g ON g.id = gps.game_id
        INNER JOIN players p ON gps.player_id = p.id
        INNER JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
+       LEFT JOIN tournament_players tp ON tp.tournament_id = g.tournament_id AND tp.player_id = p.id
        WHERE gps.game_id = $1
        ORDER BY gps.total_score DESC,
                 (CASE WHEN gs.role IN ('sheriff', 'don') THEN 0 ELSE 1 END) ASC,

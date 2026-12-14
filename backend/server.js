@@ -127,6 +127,23 @@ async function ensureLatestSchema() {
       ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS series_id UUID REFERENCES tournament_series(id) ON DELETE SET NULL;
       ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS stage_weight NUMERIC(5,2) NOT NULL DEFAULT 1.00;
       CREATE INDEX IF NOT EXISTS idx_tournaments_series ON tournaments(series_id);
+
+      CREATE TABLE IF NOT EXISTS player_photos (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        player_id UUID NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        photo_url TEXT NOT NULL,
+        label VARCHAR(100) NOT NULL DEFAULT 'Основной',
+        is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_player_photos_player ON player_photos(player_id);
+      ALTER TABLE tournament_players ADD COLUMN IF NOT EXISTS custom_photo_url TEXT;
+
+      INSERT INTO player_photos (player_id, photo_url, label, is_primary)
+      SELECT p.id, p.photo_url, 'Основной', TRUE
+      FROM players p
+      WHERE p.photo_url IS NOT NULL AND p.photo_url <> ''
+        AND NOT EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id);
       CREATE TABLE IF NOT EXISTS audio_tracks (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         filename VARCHAR(255) NOT NULL UNIQUE,
