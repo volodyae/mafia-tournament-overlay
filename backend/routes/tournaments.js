@@ -17,16 +17,18 @@ router.get('/', requireAuth, async (req, res) => {
     let result;
     if (req.user.role === 'superadmin') {
       result = await pool.query(
-        `SELECT t.*, u.username AS owner_username
+        `SELECT t.*, u.username AS owner_username, ts.name AS series_name
          FROM tournaments t
          LEFT JOIN users u ON u.id = t.owner_id
+         LEFT JOIN tournament_series ts ON ts.id = t.series_id
          ORDER BY t.created_at DESC`
       );
     } else {
       result = await pool.query(
-        `SELECT DISTINCT t.*
+        `SELECT DISTINCT t.*, ts.name AS series_name
          FROM tournaments t
          LEFT JOIN tournament_access ta ON ta.tournament_id = t.id
+         LEFT JOIN tournament_series ts ON ts.id = t.series_id
          WHERE t.owner_id = $1 OR ta.user_id = $1
          ORDER BY t.created_at DESC`,
         [req.user.id]
@@ -70,7 +72,7 @@ router.put('/:id/scene-layouts', requireAuth, requireActiveSubscription, require
 router.get('/:id', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT t.*,
+      `SELECT t.*, ts.name AS series_name,
               EXISTS (
                 SELECT 1
                 FROM games g
@@ -85,6 +87,7 @@ router.get('/:id', async (req, res) => {
                   AND (t.cutoff_after_game <= 0 OR g2.game_number <= t.cutoff_after_game)
               ) AS confirmed_qual_games
        FROM tournaments t
+       LEFT JOIN tournament_series ts ON ts.id = t.series_id
        WHERE t.id = $1`,
       [req.params.id]
     );
@@ -102,7 +105,7 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { name, total_games, total_tables, scoring_system, preset_id } = req.body;
+    const { name, total_games, total_tables, scoring_system, preset_id, series_id, stage_weight } = req.body;
     let system = scoring_system === 'msl' ? 'msl' : 'bmf';
     const totalGamesNum = parseInt(total_games, 10);
     if (!name || !totalGamesNum || totalGamesNum < 1) {
@@ -113,12 +116,25 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     const tournamentId = uuidv4();
     const tablesCount = parseInt(total_tables, 10) || 1;
 
+    let validSeriesId = null;
+    let seriesPresetId = '';
+    if (series_id && typeof series_id === 'string' && series_id.trim()) {
+      const sCheck = await client.query('SELECT id, scoring_system, preset_id FROM tournament_series WHERE id = $1 AND (owner_id = $2 OR $3 = $4)', [series_id.trim(), req.user.id, req.user.role, 'superadmin']);
+      if (sCheck.rows.length) {
+        validSeriesId = sCheck.rows[0].id;
+        seriesPresetId = sCheck.rows[0].preset_id || '';
+        if (!scoring_system && sCheck.rows[0].scoring_system) system = sCheck.rows[0].scoring_system === 'msl' ? 'msl' : 'bmf';
+      }
+    }
+    const weightNum = Math.max(0.1, Math.min(10, Math.round((Number(stage_weight) || 1) * 100) / 100));
+
     let initOverlayTheme = 'obsidian';
     let initOverlaySettings = {};
     let initSceneLayouts = {};
     if (preset_id !== '__none__') {
-      const pQuery = preset_id
-        ? await client.query('SELECT * FROM account_presets WHERE id = $1 AND owner_id = $2 LIMIT 1', [preset_id, req.user.id])
+      const effectivePresetId = preset_id || seriesPresetId || '';
+      const pQuery = effectivePresetId
+        ? await client.query('SELECT * FROM account_presets WHERE id = $1 AND owner_id = $2 LIMIT 1', [effectivePresetId, req.user.id])
         : await client.query('SELECT * FROM account_presets WHERE owner_id = $1 AND is_default = TRUE LIMIT 1', [req.user.id]);
       if (pQuery.rows.length) {
         const pr = pQuery.rows[0];
@@ -130,10 +146,10 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     }
 
     const tournamentResult = await client.query(
-      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)
+      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts, series_id, stage_weight)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11)
        RETURNING *`,
-      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts)]
+      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts), validSeriesId, weightNum]
     );
 
     for (let tNum = 1; tNum <= tablesCount; tNum++) {
@@ -192,7 +208,9 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       final_multiplier,
       reset_scores_on_cutoff,
       overlay_theme,
-      overlay_settings
+      overlay_settings,
+      series_id,
+      stage_weight
     } = req.body;
 
     let nextScoring = null;
@@ -347,6 +365,23 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       }
     }
 
+    let updateSeriesFlag = false;
+    let nextSeriesId = null;
+    if (series_id !== undefined) {
+      updateSeriesFlag = true;
+      if (series_id && String(series_id).trim()) {
+        const sChk = await client.query('SELECT id FROM tournament_series WHERE id = $1 AND (owner_id = $2 OR $3 = $4)', [String(series_id).trim(), req.user.id, req.user.role, 'superadmin']);
+        nextSeriesId = sChk.rows.length ? sChk.rows[0].id : null;
+      } else {
+        nextSeriesId = null;
+      }
+    }
+    let nextStageWeight = null;
+    if (stage_weight !== undefined && stage_weight !== null) {
+      const sw = Number(stage_weight);
+      if (Number.isFinite(sw) && sw >= 0.1 && sw <= 10) nextStageWeight = Math.round(sw * 100) / 100;
+    }
+
     const updRes = await client.query(
       `UPDATE tournaments
        SET name = COALESCE($1, name),
@@ -358,7 +393,9 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
            overlay_settings = COALESCE($7::jsonb, overlay_settings),
            cutoff_after_game = COALESCE($8, cutoff_after_game),
            final_multiplier = COALESCE($9, final_multiplier),
-           reset_scores_on_cutoff = COALESCE($10, reset_scores_on_cutoff)
+           reset_scores_on_cutoff = COALESCE($10, reset_scores_on_cutoff),
+           series_id = CASE WHEN $12::boolean THEN $13::uuid ELSE series_id END,
+           stage_weight = COALESCE($14, stage_weight)
        WHERE id = $11
        RETURNING *`,
       [
@@ -372,7 +409,10 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
         nextCutoff,
         nextMultiplier,
         nextResetScores,
-        req.params.id
+        req.params.id,
+        updateSeriesFlag,
+        nextSeriesId,
+        nextStageWeight
       ]
     );
 
@@ -381,7 +421,12 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
     }
 
     await client.query('COMMIT');
-    const updatedRow = { ...updRes.rows[0], has_results: current.has_results };
+    let seriesNameAfter = null;
+    if (updRes.rows[0].series_id) {
+      const snRes = await pool.query('SELECT name FROM tournament_series WHERE id = $1', [updRes.rows[0].series_id]);
+      if (snRes.rows.length) seriesNameAfter = snRes.rows[0].name;
+    }
+    const updatedRow = { ...updRes.rows[0], series_name: seriesNameAfter, has_results: current.has_results };
 
     if (validTheme || cleanSettings || nextName || nextTotalGames) {
       const io = req.app.get('io');

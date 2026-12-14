@@ -43,6 +43,7 @@ const uploadRouter = require('./routes/upload');
 const audioRouter = require('./routes/audio');
 const importRouter = require('./routes/import');
 const presetsRouter = require('./routes/presets');
+const seriesRouter = require('./routes/series');
 const seriesStatsRouter = require('./routes/seriesStats');
 
 // API Routes
@@ -54,6 +55,7 @@ app.use('/api/upload', uploadRouter);
 app.use('/api/audio', audioRouter);
 app.use('/api/import', importRouter);
 app.use('/api/presets', presetsRouter);
+app.use('/api/series', seriesRouter);
 app.use('/api/series-stats', seriesStatsRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads')));
 app.use('/audio', express.static(path.join(__dirname, '../frontend/audio'), { maxAge: '7d' }));
@@ -107,6 +109,24 @@ async function ensureLatestSchema() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
       CREATE INDEX IF NOT EXISTS idx_account_presets_owner ON account_presets(owner_id);
+
+      CREATE TABLE IF NOT EXISTS tournament_series (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name VARCHAR(140) NOT NULL,
+        scoring_system VARCHAR(16) NOT NULL DEFAULT 'bmf',
+        preset_id UUID REFERENCES account_presets(id) ON DELETE SET NULL,
+        qualify_top_n INTEGER NOT NULL DEFAULT 10,
+        count_best_stages INTEGER NOT NULL DEFAULT 0,
+        status VARCHAR(20) NOT NULL DEFAULT 'active',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_tournament_series_owner ON tournament_series(owner_id);
+
+      ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS series_id UUID REFERENCES tournament_series(id) ON DELETE SET NULL;
+      ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS stage_weight NUMERIC(5,2) NOT NULL DEFAULT 1.00;
+      CREATE INDEX IF NOT EXISTS idx_tournaments_series ON tournaments(series_id);
       CREATE TABLE IF NOT EXISTS audio_tracks (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         filename VARCHAR(255) NOT NULL UNIQUE,

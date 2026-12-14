@@ -366,6 +366,40 @@ async revokeTournamentAccess(tournamentId, userId) {
       body: JSON.stringify({ scope })
     });
   },
+  async getSeriesList() {
+    return this.request('/series');
+  },
+  async createSeries(payload) {
+    return this.request('/series', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+  async updateSeries(seriesId, payload) {
+    return this.request(`/series/${seriesId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  },
+  async deleteSeries(seriesId) {
+    return this.request(`/series/${seriesId}`, {
+      method: 'DELETE'
+    });
+  },
+  async getSeriesStandings(seriesId) {
+    return this.request(`/series/${seriesId}/standings`);
+  },
+  async createSeriesGrandFinal(seriesId, payload = {}) {
+    return this.request(`/series/${seriesId}/create-grand-final`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+  async syncInternalSeriesAnalytics(seriesId) {
+    return this.request(`/series/${seriesId}/sync-analytics`, {
+      method: 'POST'
+    });
+  },
   async getCardPenalties(gameId) {
     return this.request(`/games/${gameId}/card-penalties`);
   },

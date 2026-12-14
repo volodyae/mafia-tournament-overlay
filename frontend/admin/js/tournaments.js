@@ -1,4 +1,5 @@
 let tournaments = [];
+let activeSeriesFilter = 'all';
 
 const tournamentsList = document.getElementById('tournamentsList');
 const createTournamentBtn = document.getElementById('createTournamentBtn');
@@ -11,13 +12,22 @@ document.addEventListener('DOMContentLoaded', () => {
     loadTournaments();
     setupEventListeners();
     setupNumberInputs();
+    window.addEventListener('ml:series-filter-changed', (ev) => {
+        activeSeriesFilter = (ev.detail && ev.detail.seriesId) || 'all';
+        renderTournaments();
+    });
+    window.addEventListener('ml:series-updated', () => {
+        loadTournaments();
+    });
 });
 
 async function loadTournaments() {
     try {
         UI.showLoading(tournamentsList);
         tournaments = await API.getTournaments();
+        window.allLoadedTournaments = tournaments;
         renderTournaments();
+        window.dispatchEvent(new CustomEvent('ml:tournaments-loaded', { detail: tournaments }));
     } catch (error) {
         UI.showToast('Ошибка загрузки турниров', 'error');
         console.error(error);
@@ -25,14 +35,26 @@ async function loadTournaments() {
 }
 
 function renderTournaments() {
-    if (tournaments.length === 0) {
-        UI.showEmpty(tournamentsList, 'Нет турниров. Создайте первый турнир!');
+    const filtered = tournaments.filter(t => {
+        if (activeSeriesFilter === 'all') return true;
+        if (activeSeriesFilter === '__standalone__') return !t.series_id;
+        return t.series_id === activeSeriesFilter;
+    });
+
+    if (filtered.length === 0) {
+        UI.showEmpty(tournamentsList, activeSeriesFilter === 'all'
+            ? 'Нет турниров. Создайте первый турнир!'
+            : 'В выбранной серии пока нет этапов.');
         return;
     }
 
-    tournamentsList.innerHTML = tournaments.map(tournament => {
+    tournamentsList.innerHTML = filtered.map(tournament => {
         const sysLabel = tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF';
         const isActive = tournament.status === 'active';
+        const weightNum = Number(tournament.stage_weight) || 1;
+        const seriesBadge = tournament.series_name
+            ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:4px;background:rgba(245,184,65,0.13);border:1px solid rgba(245,184,65,0.34);color:#FBBF24;font-size:11px;font-weight:600;">${UI.escapeHtml(tournament.series_name)}${weightNum !== 1 ? ' · ×' + weightNum : ''}</span><span class="tc-dot">·</span>`
+            : '';
         return `
         <div class="tournament-card open-tournament" data-id="${tournament.id}">
             <div class="tc-main">
@@ -41,6 +63,7 @@ function renderTournaments() {
                     <h3>${UI.escapeHtml(tournament.name)}</h3>
                 </div>
                 <div class="tc-subline">
+                    ${seriesBadge}
                     <span class="tc-sys">${sysLabel}</span>
                     <span class="tc-dot">·</span>
                     <span>${tournament.total_games} игр</span>
@@ -85,6 +108,7 @@ async function deleteTournament(tournamentId) {
         await API.deleteTournament(tournamentId);
         UI.showToast('Турнир удалён');
         loadTournaments();
+        window.dispatchEvent(new CustomEvent('ml:series-refresh-silent'));
     } catch (error) {
         UI.showToast('Ошибка удаления турнира', 'error');
     }
@@ -93,12 +117,14 @@ async function deleteTournament(tournamentId) {
 createTournamentForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const presetSelVal = document.getElementById('createPresetSelect')?.value || '';
+    const seriesSelVal = document.getElementById('createSeriesSelect')?.value || '';
     const data = {
         name: document.getElementById('tournamentName').value.trim(),
         scoring_system: document.getElementById('scoringSystem')?.value || 'bmf',
         total_games: parseInt(document.getElementById('totalGames').value, 10),
         total_tables: parseInt(document.getElementById('totalTables').value, 10),
         preset_id: presetSelVal,
+        series_id: seriesSelVal || null,
         player_ids: []
     };
 
@@ -108,12 +134,17 @@ createTournamentForm.addEventListener('submit', async (e) => {
         createTournamentModal.classList.remove('active');
         createTournamentForm.reset();
         loadTournaments();
+        window.dispatchEvent(new CustomEvent('ml:series-refresh-silent'));
     } catch (error) {
         UI.showToast('Ошибка создания турнира', 'error');
     }
 });
 
 createTournamentBtn.addEventListener('click', () => {
+    const sSel = document.getElementById('createSeriesSelect');
+    if (sSel && activeSeriesFilter && activeSeriesFilter !== 'all' && activeSeriesFilter !== '__standalone__') {
+        sSel.value = activeSeriesFilter;
+    }
     createTournamentModal.classList.add('active');
 });
 

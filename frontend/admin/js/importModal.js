@@ -322,7 +322,13 @@
           <label>Столов</label>
           <input type="number" id="mlImpMetaTables" class="ml-imp-input" min="1" max="30" value="${Number(t.total_tables) || 1}">
         </div>
-        <div class="ml-imp-field" style="grid-column: 1 / -1;">
+        <div class="ml-imp-field" style="grid-column: span 2;">
+          <label>Серия / сезон (опционально)</label>
+          <select id="mlImpMetaSeries" class="ml-imp-select">
+            <option value="">— Отдельный турнир вне серии —</option>
+          </select>
+        </div>
+        <div class="ml-imp-field" style="grid-column: span 2;">
           <label>Пресет оформления и ТВ-сцен</label>
           <select id="mlImpMetaPreset" class="ml-imp-select">
             <option value="">Основной пресет клуба (авто)</option>
@@ -417,6 +423,14 @@
     area.style.display = 'flex';
     foot.style.display = 'flex';
     if (currentMode === 'create' && window.API && typeof API.getPresets === 'function') {
+      const srSel = document.getElementById('mlImpMetaSeries');
+      if (srSel && typeof API.getSeriesList === 'function') {
+        API.getSeriesList().then(sList => {
+          if (!Array.isArray(sList) || !sList.length) return;
+          srSel.innerHTML = '<option value="">— Отдельный турнир вне серии —</option>' +
+            sList.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+        }).catch(() => {});
+      }
       const prSel = document.getElementById('mlImpMetaPreset');
       if (prSel) {
         API.getPresets().then(list => {
@@ -456,7 +470,8 @@
         scoring_system: document.getElementById('mlImpMetaSys')?.value || 'bmf',
         total_games: parseInt(document.getElementById('mlImpMetaGames')?.value, 10) || 5,
         total_tables: parseInt(document.getElementById('mlImpMetaTables')?.value, 10) || 1,
-        preset_id: document.getElementById('mlImpMetaPreset')?.value || ''
+        preset_id: document.getElementById('mlImpMetaPreset')?.value || '',
+        series_id: document.getElementById('mlImpMetaSeries')?.value || null
       } : null;
 
       const res = await API.executeTournamentImport({

@@ -113,7 +113,12 @@ function renderTournamentHeader() {
     const cutoffBadge = cutoff > 0
       ? `<span class="tc-dot">·</span><span style="color:var(--acc); font-weight:600;">Отсев после №${cutoff}${mult > 1 ? ` · Финал ×${mult}` : ''}${resetFlag ? ' · с обнулением' : ''}</span>`
       : '';
+    const sWeight = Number(tournament.stage_weight) || 1;
+    const seriesMetaHtml = tournament.series_id && tournament.series_name
+      ? `<button type="button" onclick="window.MafLegendSeries && window.MafLegendSeries.openStandings('${tournament.series_id}')" style="background:rgba(245,184,65,0.14);border:1px solid rgba(245,184,65,0.38);color:#FBBF24;padding:1px 8px;border-radius:5px;font-size:11.5px;font-weight:600;cursor:pointer;">${UI.escapeHtml(tournament.series_name)}${sWeight !== 1 ? ` · ×${sWeight}` : ''}</button><span class="tc-dot">·</span>`
+      : '';
     tournamentMeta.innerHTML = `
+        ${seriesMetaHtml}
         <span class="tc-sys">${tournament.scoring_system === 'msl' ? 'МСЛ' : 'BMF'}</span>
         <span class="tc-dot">·</span>
         <span>${tournament.total_games} игр</span>
@@ -557,6 +562,17 @@ document.addEventListener('DOMContentLoaded', () => {
       if (cutoffInput) cutoffInput.value = parseInt(tournament.cutoff_after_game, 10) || 0;
       if (multInput) multInput.value = Number(tournament.final_multiplier) || 1;
       if (resetScoresInput) resetScoresInput.checked = Boolean(tournament.reset_scores_on_cutoff);
+      const editSeriesSel = document.getElementById('editSeriesSelect');
+      const editWeightInp = document.getElementById('editStageWeight');
+      if (editWeightInp) editWeightInp.value = Number(tournament.stage_weight) || 1;
+      if (editSeriesSel && typeof API.getSeriesList === 'function') {
+        try {
+          const sList = await API.getSeriesList();
+          editSeriesSel.innerHTML = '<option value="">— Вне серии —</option>' +
+            (Array.isArray(sList) ? sList : []).map(s => `<option value="${UI.escapeHtml(s.id)}">${UI.escapeHtml(s.name)}</option>`).join('');
+          editSeriesSel.value = tournament.series_id || '';
+        } catch (_) {}
+      }
       editModal.classList.add('active');
     });
 
@@ -571,7 +587,9 @@ document.addEventListener('DOMContentLoaded', () => {
           total_tables: parseInt(tablesInput.value, 10),
           cutoff_after_game: parseInt(cutoffInput?.value, 10) || 0,
           final_multiplier: Number(String(multInput?.value || '1').replace(',', '.')) || 1,
-          reset_scores_on_cutoff: Boolean(resetScoresInput?.checked)
+          reset_scores_on_cutoff: Boolean(resetScoresInput?.checked),
+          series_id: document.getElementById('editSeriesSelect')?.value || null,
+          stage_weight: Number(String(document.getElementById('editStageWeight')?.value || '1').replace(',', '.')) || 1
         };
         if (!sysSelect.disabled) {
           payload.scoring_system = sysSelect.value;

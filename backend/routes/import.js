@@ -112,10 +112,26 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
         }
       }
 
+      let impSeriesId = null;
+      if (tournament_meta?.series_id && String(tournament_meta.series_id).trim()) {
+        const sRes = await client.query('SELECT id, preset_id FROM tournament_series WHERE id = $1 AND (owner_id = $2 OR $3 = $4)', [String(tournament_meta.series_id).trim(), req.user.id, req.user.role, 'superadmin']);
+        if (sRes.rows.length) {
+          impSeriesId = sRes.rows[0].id;
+          if (!reqPresetId && sRes.rows[0].preset_id) {
+            const spRes = await client.query('SELECT * FROM account_presets WHERE id = $1 LIMIT 1', [sRes.rows[0].preset_id]);
+            if (spRes.rows.length) {
+              impOverlayTheme = spRes.rows[0].overlay_theme || 'obsidian';
+              impOverlaySettings = spRes.rows[0].overlay_settings || {};
+              impSceneLayouts = spRes.rows[0].scene_layouts || {};
+            }
+          }
+        }
+      }
+
       await client.query(
-        `INSERT INTO tournaments (id, name, total_games, total_tables, scoring_system, owner_id, overlay_theme, overlay_settings, scene_layouts)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)`,
-        [tournamentId, name, totalGames, totalTables, scoring, req.user.id, impOverlayTheme, JSON.stringify(impOverlaySettings), JSON.stringify(impSceneLayouts)]
+        `INSERT INTO tournaments (id, name, total_games, total_tables, scoring_system, owner_id, overlay_theme, overlay_settings, scene_layouts, series_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)`,
+        [tournamentId, name, totalGames, totalTables, scoring, req.user.id, impOverlayTheme, JSON.stringify(impOverlaySettings), JSON.stringify(impSceneLayouts), impSeriesId]
       );
     }
 
