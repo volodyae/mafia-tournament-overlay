@@ -22,10 +22,11 @@
       '.mls-pills { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }',
       '.mls-pill { height:30px; padding:0 11px; border-radius:7px; border:1px solid #242B3D; background:#151924; color:#CBD5E1; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all .14s ease; }',
       '.mls-pill:hover { border-color:#3B4663; color:#fff; }',
-      '.mls-pill.active { background:rgba(196,30,58,0.20); border-color:#C41E3A; color:#fff; }',
+      '.mls-pill.active { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; }',
+      '.mls-pill.active .mls-pill-cnt { background:rgba(9,10,13,0.14); color:#090A0D; }',
       '.mls-pill-cnt { font-size:10.5px; color:#94A3B8; background:rgba(255,255,255,0.07); padding:1px 6px; border-radius:4px; }',
-      '.mls-stand-btn { height:30px; padding:0 12px; border-radius:7px; border:1px solid rgba(245,184,65,0.42); background:rgba(245,184,65,0.13); color:#FBBF24; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }',
-      '.mls-stand-btn:hover { background:rgba(245,184,65,0.22); color:#FDE68A; }',
+      '.mls-stand-btn { height:30px; padding:0 12px; border-radius:7px; border:1px solid rgba(255,255,255,0.16); background:#161922; color:#F4F4F6; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }',
+      '.mls-stand-btn:hover { background:#1E222E; }',
       '.mls-back { position:fixed; inset:0; z-index:100045; background:rgba(0,0,0,0.80); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:16px; }',
       '.mls-back.open { display:flex; }',
       '.mls-modal { width:min(960px, 100%); max-height:92vh; background:#0D0F14; border:1px solid #242A3A; border-radius:12px; color:#F1F5F9; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 28px 70px rgba(0,0,0,0.80); }',
@@ -44,10 +45,10 @@
       '.mls-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }',
       '.mls-btn { height:32px; padding:0 11px; border-radius:6px; border:1px solid #283044; background:#171C28; color:#E2E8F0; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }',
       '.mls-btn:hover { border-color:#3E4966; color:#fff; }',
-      '.mls-btn-gold { background:rgba(245,184,65,0.16); border-color:rgba(245,184,65,0.45); color:#FBBF24; }',
-      '.mls-btn-gold:hover { background:rgba(245,184,65,0.26); color:#FEF08A; }',
-      '.mls-btn-pri { background:#C41E3A; border-color:#D42A47; color:#fff; }',
-      '.mls-btn-pri:hover { background:#D92342; }',
+      '.mls-btn-gold { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; }',
+      '.mls-btn-gold:hover { background:#FFFFFF; color:#090A0D; }',
+      '.mls-btn-pri { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; }',
+      '.mls-btn-pri:hover { background:#FFFFFF; }',
       '.mls-table-wrap { overflow-x:auto; border:1px solid #202636; border-radius:10px; background:#0B0D12; }',
       '.mls-table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }',
       '.mls-table th { text-align:left; padding:10px 10px; background:#121620; color:#94A3B8; font-size:11px; text-transform:uppercase; letter-spacing:0.05em; border-bottom:1px solid #202636; white-space:nowrap; }',
@@ -161,7 +162,7 @@
           '<div style="font-size:12px;color:#94A3B8;margin-top:4px;">Турниров в серии: <strong style="color:#E2E8F0;">' + (Number(s.tournaments_count) || 0) + '</strong> · Подтверждено игр: <strong style="color:#E2E8F0;">' + (Number(s.confirmed_games_count) || 0) + '</strong></div>' +
         '</div>' +
         '<div class="mls-actions">' +
-          '<button type="button" class="mls-btn mls-btn-gold" data-act="standings" data-id="' + esc(s.id) + '">Кубковая таблица и Финал</button>' +
+          '<button type="button" class="mls-btn mls-btn-gold" data-act="standings" data-id="' + esc(s.id) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:5px;vertical-align:-2px;"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>Таблица сезона и Финал</button>' +
           '<button type="button" class="mls-btn" data-act="sync-dossier" data-id="' + esc(s.id) + '" title="Собрать полное ТВ-досье по всем играм этой серии для показа в Студии">Обновить ТВ-досье</button>' +
           '<button type="button" class="mls-btn" data-act="delete" data-id="' + esc(s.id) + '" style="color:#FCA5A5;">Удалить</button>' +
         '</div>' +
@@ -171,7 +172,7 @@
     modalBack.innerHTML =
       '<div class="mls-modal">' +
         '<div class="mls-head">' +
-          '<div><h3>Серии турниров и сезоны клуба</h3><div class="mls-sub">Единый кубковый зачёт отборов, авто-проход в Гранд-финал и собственное ТВ-досье серии</div></div>' +
+          '<div style="display:flex;align-items:center;"><h3>Серии и сезоны</h3><span class="ml-help" tabindex="0" data-tip="Объединяйте отборочные турниры в один сезон для автоматического подсчёта кубкового рейтинга и формирования Финала.">?</span></div>' +
           '<button type="button" class="mls-close" id="mlsCloseX">&times;</button>' +
         '</div>' +
         '<div class="mls-body">' +
@@ -183,9 +184,9 @@
               '<div class="mls-field"><label>Квота в Финал (Топ-N)</label><input type="number" id="mlsNewTop" class="mls-inp" min="2" max="60" value="10"></div>' +
               '<div class="mls-field"><label>Лучших этапов в зачёт (0 = все)</label><input type="number" id="mlsNewBest" class="mls-inp" min="0" max="50" value="0"></div>' +
             '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;">' +
-              '<div class="mls-field"><label>Фирменный пресет оформления и ТВ-сцен для всех турниров серии</label><select id="mlsNewPreset" class="mls-sel">' + presetOpts + '</select></div>' +
-              '<button type="button" class="btn btn-primary" id="mlsCreateBtn" style="height:36px;white-space:nowrap;">+ Создать серию</button>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">' +
+              '<div class="mls-field" style="flex:1 1 220px;min-width:0;"><label>Шаблон оформления для турниров серии</label><select id="mlsNewPreset" class="mls-sel" style="width:100%;">' + presetOpts + '</select></div>' +
+              '<button type="button" class="btn btn-primary" id="mlsCreateBtn" style="height:38px;flex:1 0 160px;">+ Создать серию</button>' +
             '</div>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;gap:10px;">' + listHtml + '</div>' +

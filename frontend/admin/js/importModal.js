@@ -69,8 +69,8 @@
         transition: background 0.15s, border-color 0.15s;
       }
       .ml-imp-btn:hover { background: #20232a; border-color: rgba(255,255,255,0.2); }
-      .ml-imp-btn-primary { background: #f5a623; border-color: #f5a623; color: #111215; font-weight: 600; }
-      .ml-imp-btn-primary:hover { background: #ffb53a; border-color: #ffb53a; }
+      .ml-imp-btn-primary { background: #F4F4F6; border-color: #F4F4F6; color: #090A0D; font-weight: 600; }
+      .ml-imp-btn-primary:hover { background: #FFFFFF; border-color: #FFFFFF; }
       .ml-imp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .ml-imp-hint { font-size: 12px; color: #7d828c; line-height: 1.4; }
       .ml-imp-meta-grid {
@@ -190,21 +190,21 @@
     el.innerHTML = `
       <div class="modal-content">
         <div class="ml-imp-head">
-          <div>
-            <h3 id="mlImpTitle">Импорт турнира и состава</h3>
-            <div class="ml-imp-sub" id="mlImpSubtitle">Shiffer.info, MafiaUniverse.org или таблица рассадки</div>
+          <div style="display:flex;align-items:center;">
+            <h3 id="mlImpTitle">Импорт рассадки и состава</h3>
+            <span class="ml-help" tabindex="0" data-tip="Поддерживает ссылки Shiffer и MafiaUniverse, скопированный текст вкладки «Игры» (Ctrl+A -> Ctrl+C) или HTML-файл страницы.">?</span>
+            <div id="mlImpSubtitle" style="display:none;"></div>
           </div>
           <button class="close-btn" id="mlImpCloseBtn" type="button">&times;</button>
         </div>
         <div class="ml-imp-body">
           <div class="ml-imp-source-box">
             <div class="ml-imp-source-row">
-              <textarea id="mlImpInput" class="ml-imp-textarea" rows="2" placeholder="Ссылка (Shiffer / MafiaUniverse), либо скопированная страница «Игры» (Ctrl+A -> Ctrl+C), либо таблица рассадки..."></textarea>
+              <textarea id="mlImpInput" class="ml-imp-textarea" rows="2" placeholder="Вставьте ссылку на турнир или скопированный текст страницы «Игры»..."></textarea>
               <input type="file" id="mlImpFileInput" accept=".html,.htm,.txt" style="display:none;">
-              <button type="button" class="ml-imp-btn" id="mlImpFileBtn" title="Загрузить сохранённую HTML-страницу вкладки «Игры» с MafiaUniverse (.html / .txt)">HTML / Файл</button>
-              <button type="button" class="ml-imp-btn ml-imp-btn-primary" id="mlImpParseBtn">Загрузить превью</button>
+              <button type="button" class="ml-imp-btn" id="mlImpFileBtn" title="Загрузить HTML или TXT файл">Файл</button>
+              <button type="button" class="ml-imp-btn ml-imp-btn-primary" id="mlImpParseBtn">Проверить</button>
             </div>
-            <div class="ml-imp-hint">Поддерживает ссылки Shiffer.info, MafiaUniverse, выделение закрытой вкладки «Игры» (Ctrl+A / Ctrl+U) и HTML-файлы. Автоматически связывает фонетические ники (Bender / Бендер, Kёln / Кёльн, SiD / SID).</div>
           </div>
           <div id="mlImpPreviewArea" style="display:none; flex-direction:column; gap:14px;"></div>
         </div>

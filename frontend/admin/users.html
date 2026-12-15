@@ -3,64 +3,41 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Управление пользователями</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-    <link rel="stylesheet" href="css/admin.css">
+    <title>Доступы — MafLegend</title>
+    <link rel="stylesheet" href="css/admin.css?v=38">
 </head>
 <body>
     <div class="container">
-        <nav class="navbar">
-            <h1><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 6 8-6v12"/></svg></span><span>Mafia Studio</span></h1>
-            <div class="nav-links">
-                <a href="index.html" class="nav-link">Турниры</a>
-                <a href="players.html" class="nav-link">Игроки</a>
-                <a href="users.html" class="nav-link active" id="usersLink" style="display:none;">Пользователи</a>
-                <span class="nav-user-group">
-                    <span id="currentUser" class="nav-user-pill"></span>
-                    <a href="#" id="changePassLink" class="nav-link nav-icon-btn" title="Сменить пароль"><svg class="ic" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></a>
-                    <a href="#" class="nav-link nav-icon-btn" title="Выйти" onclick="API.logout(); return false;"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
-                </span>
-            </div>
-        </nav>
-
         <div class="content">
             <div class="page-header">
-                <h2>Пользователи</h2>
-                <button class="btn btn-primary" id="addUserBtn">+ Добавить</button>
+                <h2 data-i18n="users_h2">Доступы пользователей</h2>
+                <button class="btn btn-primary" id="addUserBtn" data-i18n="add_user">+ Добавить</button>
             </div>
-
-            <div id="usersList" class="tournaments-list">
-                <!-- Заполняется через JS -->
-            </div>
+            <div id="usersList" class="tournaments-list"></div>
         </div>
     </div>
 
-    <!-- Модальное окно создания/редактирования пользователя -->
     <div id="userModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3 id="userModalTitle">Добавить пользователя</h3>
+                <h3 id="userModalTitle">Новый пользователь</h3>
                 <button class="close-btn" id="closeUserModal">&times;</button>
             </div>
             <div class="modal-body">
                 <form id="userForm">
                     <input type="hidden" id="editUserId">
-
                     <div class="form-group">
-                        <label>Логин:</label>
+                        <label>Логин</label>
                         <input type="text" id="userLogin" class="form-input" placeholder="Логин" required>
                     </div>
-
                     <div class="form-group">
-                        <label id="passwordLabel">Пароль:</label>
-                        <input type="text" id="userPassword" class="form-input" placeholder="Пароль (мин. 6 символов)">
+                        <label id="passwordLabel">Пароль</label>
+                        <input type="text" id="userPassword" class="form-input" placeholder="Минимум 6 символов">
                     </div>
-
                     <div class="form-group">
-                        <label id="subscriptionLabel">Подписка (дней):</label>
-                        <input type="number" id="subscriptionDays" class="form-input" value="30" min="0" max="365" placeholder="Количество дней">
+                        <label><span id="subscriptionLabel">Подписка (дней)</span> <span class="ml-help" tabindex="0" data-tip="0 — бессрочный доступ без ограничения по дням.">?</span></label>
+                        <input type="number" id="subscriptionDays" class="form-input" value="30" min="0" max="365">
                     </div>
-
                     <div class="form-actions">
                         <button type="button" class="btn btn-secondary" id="cancelUserBtn">Отмена</button>
                         <button type="submit" class="btn btn-primary">Сохранить</button>
@@ -70,82 +47,29 @@
         </div>
     </div>
 
-    <!-- Модальное окно смены пароля -->
-    <div id="changePasswordModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Смена пароля</h3>
-                <button class="close-btn" id="closePasswordModal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form id="changePasswordForm">
-                    <div class="form-group">
-                        <label>Текущий пароль:</label>
-                        <input type="password" id="currentPassword" class="form-input" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Новый пароль:</label>
-                        <input type="password" id="newPassword" class="form-input" placeholder="Мин. 6 символов" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Повторите новый пароль:</label>
-                        <input type="password" id="confirmPassword" class="form-input" required>
-                    </div>
-                    <div class="form-actions">
-                        <button type="button" class="btn btn-secondary" id="cancelPasswordBtn">Отмена</button>
-                        <button type="submit" class="btn btn-primary">Сменить пароль</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <script src="js/ui.js"></script>
+    <script src="js/ui.js?v=38"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js"></script>
+    <script src="js/api.js?v=38"></script>
+    <script src="js/shell.js?v=38"></script>
     <script>
     let users = [];
     let editingUserId = null;
-
     const usersList = document.getElementById('usersList');
     const addUserBtn = document.getElementById('addUserBtn');
     const userModal = document.getElementById('userModal');
     const userForm = document.getElementById('userForm');
     const closeUserModal = document.getElementById('closeUserModal');
     const cancelUserBtn = document.getElementById('cancelUserBtn');
-    const usersLinkEl = document.getElementById('usersLink');
 
     document.addEventListener('DOMContentLoaded', async () => {
-        const user = API.getUser();
-        const el = document.getElementById('currentUser');
-        if (el && user) el.textContent = user.username;
-
-        // Только суперадмин видит эту страницу
         if (!API.isSuperadmin()) {
-            document.querySelector('.content').innerHTML = `
-                <div class="empty-state">
-                    <h3>Доступ запрещён</h3>
-                    <p>Эта страница доступна только администратору</p>
-                </div>`;
+            document.querySelector('.content').innerHTML = '<div class="empty-state">Раздел доступен только администратору.</div>';
             return;
         }
-
-        if (usersLinkEl) usersLinkEl.style.display = '';
-
         await loadUsers();
-        setupEventListeners();
-
-        // Кнопка смены пароля
-        const changePassLink = document.getElementById('changePassLink');
-        if (changePassLink) {
-            changePassLink.addEventListener('click', (e) => {
-                e.preventDefault();
-                document.getElementById('currentPassword').value = '';
-                document.getElementById('newPassword').value = '';
-                document.getElementById('confirmPassword').value = '';
-                document.getElementById('changePasswordModal').classList.add('active');
-            });
-        }
+        closeUserModal.addEventListener('click', () => userModal.classList.remove('active'));
+        cancelUserBtn.addEventListener('click', () => userModal.classList.remove('active'));
+        userModal.addEventListener('click', (e) => { if (e.target === userModal) userModal.classList.remove('active'); });
     });
 
     async function loadUsers() {
@@ -155,34 +79,22 @@
             renderUsers();
         } catch (error) {
             UI.showToast('Ошибка загрузки пользователей', 'error');
-            console.error(error);
         }
     }
 
     function renderUsers() {
-        if (users.length === 0) {
-            UI.showEmpty(usersList, 'Нет пользователей');
-            return;
-        }
-
+        if (!users.length) return UI.showEmpty(usersList, 'Нет пользователей');
         usersList.innerHTML = users.map(user => {
             const isSuper = user.role === 'superadmin';
             const isActive = user.is_active;
             const subDate = user.subscription_until ? new Date(user.subscription_until) : null;
             const isExpired = subDate && subDate < new Date();
-
             let statusHtml = '';
-            if (isSuper) {
-                statusHtml = '<span class="status-pill warn">Суперадмин</span>';
-            } else if (!isActive) {
-                statusHtml = '<span class="status-pill bad">Деактивирован</span>';
-            } else if (isExpired) {
-                statusHtml = '<span class="status-pill bad">Подписка истекла</span>';
-            } else if (subDate) {
-                statusHtml = `<span class="status-pill ok">До ${UI.formatDate(user.subscription_until)}</span>`;
-            } else {
-                statusHtml = '<span class="status-pill ok">Бессрочный</span>';
-            }
+            if (isSuper) statusHtml = '<span class="status-pill warn">Админ</span>';
+            else if (!isActive) statusHtml = '<span class="status-pill bad">Заблокирован</span>';
+            else if (isExpired) statusHtml = '<span class="status-pill bad">Истёк доступ</span>';
+            else if (subDate) statusHtml = `<span class="status-pill ok">До ${UI.formatDate(user.subscription_until)}</span>`;
+            else statusHtml = '<span class="status-pill ok">Бессрочный</span>';
 
             return `
                 <div class="user-row-card">
@@ -192,195 +104,98 @@
                                 <h3>${UI.escapeHtml(user.username)}</h3>
                                 ${statusHtml}
                             </div>
-                            <div class="tc-subline" style="margin-top: 2px;">
-                                <span style="color: var(--tx-2);">Создан ${UI.formatDate(user.created_at)}</span>
-                            </div>
+                            <div class="tc-subline"><span>Создан ${UI.formatDate(user.created_at)}</span></div>
                         </div>
                         ${!isSuper ? `
                         <div class="tc-right">
-                            <button class="btn btn-secondary edit-user" data-id="${user.id}">Изменить</button>
-                            <button class="btn ${isActive ? 'btn-secondary' : 'btn-success'} toggle-user" data-id="${user.id}" data-active="${isActive}">
-                                ${isActive ? 'Блок' : 'Актив.'}
-                            </button>
+                            <button class="btn btn-secondary btn-sm edit-user" data-id="${user.id}">Изменить</button>
+                            <button class="btn ${isActive ? 'btn-secondary' : 'btn-success'} btn-sm toggle-user" data-id="${user.id}" data-active="${isActive}">${isActive ? 'Блок' : 'Вкл.'}</button>
                             <button class="btn btn-ghost-danger delete-user" data-id="${user.id}" data-username="${UI.escapeHtml(user.username)}" title="Удалить">
                                 <svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                             </button>
                         </div>` : ''}
                     </div>
-                </div>
-            `;
+                </div>`;
         }).join('');
 
-        document.querySelectorAll('.edit-user').forEach(btn => {
-            btn.addEventListener('click', () => openEditUserModal(btn.dataset.id));
-        });
-
-        document.querySelectorAll('.toggle-user').forEach(btn => {
-            btn.addEventListener('click', () => toggleUser(btn.dataset.id, btn.dataset.active === 'true'));
-        });
-
-        document.querySelectorAll('.delete-user').forEach(btn => {
-            btn.addEventListener('click', () => deleteUser(btn.dataset.id, btn.dataset.username));
-        });
+        document.querySelectorAll('.edit-user').forEach(b => b.addEventListener('click', () => openEditUserModal(b.dataset.id)));
+        document.querySelectorAll('.toggle-user').forEach(b => b.addEventListener('click', () => toggleUser(b.dataset.id, b.dataset.active === 'true')));
+        document.querySelectorAll('.delete-user').forEach(b => b.addEventListener('click', () => deleteUser(b.dataset.id, b.dataset.username)));
     }
 
-    // Открыть модалку создания
     addUserBtn.addEventListener('click', () => {
         editingUserId = null;
-        document.getElementById('userModalTitle').textContent = 'Добавить пользователя';
+        document.getElementById('userModalTitle').textContent = 'Новый пользователь';
         document.getElementById('editUserId').value = '';
         document.getElementById('userLogin').value = '';
         document.getElementById('userLogin').disabled = false;
         document.getElementById('userPassword').value = '';
-        document.getElementById('userPassword').placeholder = 'Пароль (мин. 6 символов)';
-        document.getElementById('passwordLabel').textContent = 'Пароль:';
-        document.getElementById('subscriptionLabel').textContent = 'Подписка (дней, 0 — без ограничения):';
+        document.getElementById('userPassword').placeholder = 'Минимум 6 символов';
+        document.getElementById('passwordLabel').textContent = 'Пароль';
+        document.getElementById('subscriptionLabel').textContent = 'Подписка (дней)';
         document.getElementById('subscriptionDays').value = '30';
         userModal.classList.add('active');
     });
 
-    // Открыть модалку редактирования
     function openEditUserModal(userId) {
         const user = users.find(u => u.id === userId);
         if (!user) return;
-
         editingUserId = userId;
-        document.getElementById('userModalTitle').textContent = `Редактировать: ${user.username}`;
+        document.getElementById('userModalTitle').textContent = user.username;
         document.getElementById('editUserId').value = userId;
         document.getElementById('userLogin').value = user.username;
         document.getElementById('userLogin').disabled = true;
         document.getElementById('userPassword').value = '';
         document.getElementById('userPassword').placeholder = 'Оставьте пустым, чтобы не менять';
-        document.getElementById('passwordLabel').textContent = 'Новый пароль (необязательно):';
-        document.getElementById('subscriptionLabel').textContent = 'Продлить подписку (дней, 0 — не менять):';
+        document.getElementById('passwordLabel').textContent = 'Новый пароль';
+        document.getElementById('subscriptionLabel').textContent = 'Продлить подписку (дней)';
         document.getElementById('subscriptionDays').value = '0';
         userModal.classList.add('active');
     }
 
-    // Сохранение
     userForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-
         const login = document.getElementById('userLogin').value.trim();
         const password = document.getElementById('userPassword').value;
         const rawDays = parseInt(document.getElementById('subscriptionDays').value, 10);
         const days = Number.isNaN(rawDays) ? 0 : Math.max(0, rawDays);
-
-        if (editingUserId) {
-            try {
+        try {
+            if (editingUserId) {
                 const updateData = {};
                 if (days > 0) updateData.subscription_days = days;
-                if (password && password.length >= 6) {
-                    updateData.new_password = password;
-                } else if (password && password.length > 0 && password.length < 6) {
-                    UI.showToast('Пароль должен быть не менее 6 символов', 'error');
-                    return;
-                }
-
+                if (password && password.length >= 6) updateData.new_password = password;
+                else if (password && password.length > 0) return UI.showToast('Минимум 6 символов', 'error');
                 await API.updateUser(editingUserId, updateData);
-                UI.showToast('Пользователь обновлён');
-                userModal.classList.remove('active');
-                await loadUsers();
-            } catch (error) {
-                UI.showToast('Ошибка: ' + error.message, 'error');
-            }
-        } else {
-            if (!login) {
-                UI.showToast('Введите логин', 'error');
-                return;
-            }
-            if (!password || password.length < 6) {
-                UI.showToast('Пароль должен быть не менее 6 символов', 'error');
-                return;
-            }
-
-            try {
-                await API.createUser({
-                    username: login,
-                    password: password,
-                    subscription_days: days
-                });
+                UI.showToast('Сохранено');
+            } else {
+                if (!login || !password || password.length < 6) return UI.showToast('Проверьте логин и пароль (мин. 6 символов)', 'error');
+                await API.createUser({ username: login, password, subscription_days: days });
                 UI.showToast('Пользователь создан');
-                userModal.classList.remove('active');
-                await loadUsers();
-            } catch (error) {
-                UI.showToast('Ошибка: ' + error.message, 'error');
             }
+            userModal.classList.remove('active');
+            await loadUsers();
+        } catch (error) {
+            UI.showToast(error.message || 'Ошибка', 'error');
         }
     });
 
     async function toggleUser(userId, currentlyActive) {
         try {
             await API.updateUser(userId, { is_active: !currentlyActive });
-            UI.showToast(currentlyActive ? 'Пользователь деактивирован' : 'Пользователь активирован');
             await loadUsers();
         } catch (error) {
-            UI.showToast('Ошибка: ' + error.message, 'error');
+            UI.showToast(error.message || 'Ошибка', 'error');
         }
     }
 
     async function deleteUser(userId, username) {
-        if (!confirm(`Удалить пользователя "${username}"? Это действие необратимо!`)) return;
-
+        if (!confirm(`Удалить пользователя "${username}"?`)) return;
         try {
             await API.deleteUser(userId);
-            UI.showToast('Пользователь удалён');
             await loadUsers();
         } catch (error) {
-            UI.showToast('Ошибка: ' + error.message, 'error');
+            UI.showToast(error.message || 'Ошибка', 'error');
         }
-    }
-
-    // ===== СМЕНА ПАРОЛЯ =====
-
-    document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const current = document.getElementById('currentPassword').value;
-        const newPass = document.getElementById('newPassword').value;
-        const confirmPass = document.getElementById('confirmPassword').value;
-
-        if (newPass.length < 6) {
-            UI.showToast('Новый пароль должен быть не менее 6 символов', 'error');
-            return;
-        }
-
-        if (newPass !== confirmPass) {
-            UI.showToast('Пароли не совпадают', 'error');
-            return;
-        }
-
-        try {
-            await API.request('/auth/change-password', {
-                method: 'POST',
-                body: JSON.stringify({
-                    current_password: current,
-                    new_password: newPass
-                })
-            });
-            UI.showToast('Пароль успешно изменён');
-            document.getElementById('changePasswordModal').classList.remove('active');
-        } catch (error) {
-            UI.showToast('Ошибка: ' + error.message, 'error');
-        }
-    });
-
-    function setupEventListeners() {
-        closeUserModal.addEventListener('click', () => userModal.classList.remove('active'));
-        cancelUserBtn.addEventListener('click', () => userModal.classList.remove('active'));
-        userModal.addEventListener('click', (e) => { if (e.target === userModal) userModal.classList.remove('active'); });
-
-        document.getElementById('closePasswordModal').addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
-        });
-        document.getElementById('cancelPasswordBtn').addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
-        });
-        document.getElementById('changePasswordModal').addEventListener('click', (e) => {
-            if (e.target === document.getElementById('changePasswordModal')) {
-                document.getElementById('changePasswordModal').classList.remove('active');
-            }
-        });
     }
     </script>
 </body>

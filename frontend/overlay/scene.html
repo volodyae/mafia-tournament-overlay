@@ -75,10 +75,21 @@
     background: linear-gradient(180deg, var(--accent-b) 0%, var(--accent-a) 100%);
     box-shadow: 0 0 12px rgba(var(--accent-a-rgb), 0.55);
   }
+  .mh-logo-wrap { position: relative; display: none; align-items: center; justify-content: center; flex-shrink: 0; }
+  body.holiday-mode .mh-logo-wrap { margin-top: 1.3vh; margin-right: 0.45vw; }
   .mh-logo {
-    height: 4.3vh; max-width: 7.2vw; object-fit: contain; display: none; flex-shrink: 0;
+    height: 3.7vh; max-width: 7.2vw; object-fit: contain; display: block; flex-shrink: 0;
     filter: drop-shadow(0 2px 10px rgba(0,0,0,0.88));
   }
+  .scene-santa-hat { display: none; position: absolute; top: -46%; left: -12%; width: 132%; height: auto; aspect-ratio: 120 / 92; pointer-events: none; z-index: 8; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.85)); }
+  .brk-logo-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  body.holiday-mode .brk-logo-wrap { margin-top: 1.9vh; margin-right: 0.5vw; }
+  body.holiday-mode .brk-logo-wrap .brk-logo-medallion { height: 5.2vh; }
+  body.holiday-mode .mh-logo-wrap .scene-santa-hat,
+  body.holiday-mode .brk-logo-wrap .scene-santa-hat,
+  body.holiday-mode .sd-logo-wrap .scene-santa-hat { display: block; }
+  .sd-logo-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-left: 0.2cqw; }
+  body.holiday-mode .sd-logo-wrap { margin-top: 1.4cqh; margin-right: 0.5cqw; }
   .mh-title-group { display: flex; align-items: baseline; gap: 0.8vw; min-width: 0; }
   .mh-title {
     font-family: var(--font-display); font-weight: 700; font-size: 1.72vw;
@@ -705,7 +716,7 @@
   <header class="masthead" id="mastheadEl">
     <div class="mh-left">
       <span class="mh-accent-pill"></span>
-      <img class="mh-logo" id="mhLogo" alt="">
+      <div class="mh-logo-wrap" id="mhLogoWrap"><img class="mh-logo" id="mhLogo" alt=""><svg class="scene-santa-hat" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/></svg></div>
       <div class="mh-title-group">
         <span class="mh-title" id="mhTitle">ТУРНИР</span>
         <span class="mh-stage-tag" id="mhStageTag">ПРЯМОЙ ЭФИР</span>
@@ -948,6 +959,38 @@
         sCtx.restore();
       }
 
+      // Рождественский фоновый снег 30 FPS (рисуется строго ДО пробивки окон камер и под чатом!)
+      if ((window.__mlHoliday || sceneLayouts.holiday_mode) && (sceneKey === 'night' || sceneKey === 'comm' || sceneKey === 'break')) {
+        if (!window.__mlSnowFlakes) {
+          window.__mlSnowFlakes = Array.from({ length: 95 }, (_, idx) => ({
+            x: ((idx * 73.13) % 100) / 100,
+            y: ((idx * 39.71) % 100) / 100,
+            r: 1.4 + (idx % 5) * 0.85,
+            vy: 0.022 + (idx % 7) * 0.007,
+            swayAmp: 0.006 + (idx % 4) * 0.003,
+            swayFreq: 0.45 + (idx % 5) * 0.16,
+            phase: idx * 1.37,
+            alpha: 0.18 + (idx % 5) * 0.11
+          }));
+        }
+        const scaleK = W / 1920;
+        sCtx.save();
+        for (const fl of window.__mlSnowFlakes) {
+          const fy = ((fl.y + t * fl.vy) % 1.06) - 0.03;
+          const fx = (fl.x + Math.sin(t * fl.swayFreq + fl.phase) * fl.swayAmp + 1) % 1;
+          const px = fx * W, py = fy * H, pr = fl.r * scaleK;
+          const sg = sCtx.createRadialGradient(px, py, 0, px, py, pr * 2.1);
+          sg.addColorStop(0, 'rgba(255,255,255,' + fl.alpha.toFixed(2) + ')');
+          sg.addColorStop(0.55, 'rgba(226,238,255,' + (fl.alpha * 0.45).toFixed(2) + ')');
+          sg.addColorStop(1, 'rgba(255,255,255,0)');
+          sCtx.fillStyle = sg;
+          sCtx.beginPath();
+          sCtx.arc(px, py, pr * 2.1, 0, Math.PI * 2);
+          sCtx.fill();
+        }
+        sCtx.restore();
+      }
+
       // Пробиваем 100% прозрачные вырезы под камеры OBS
       const cutScale = (Number(sceneLayouts.cut_radius ?? 14)) * (W / 2560);
       sCtx.globalCompositeOperation = 'destination-out';
@@ -1055,8 +1098,8 @@
         slides.push(
           '<div class="deck-slide">' +
             '<div class="deck-brand-col">' +
-              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>ТУРНИРНЫЙ ЗАЧЁТ</span>' +
-              '<span class="deck-main-heading">ТОП-5 ЛИДЕРОВ</span>' +
+              '<span class="deck-eyebrow"><span class="deck-eyebrow-bars"><b></b><b></b><b></b></span>' + (window.__mlSceneLang === 'en' ? 'STANDINGS' : 'ТУРНИРНЫЙ ЗАЧЁТ') + '</span>' +
+              '<span class="deck-main-heading">' + (window.__mlSceneLang === 'en' ? 'TOP 5 LEADERS' : 'ТОП-5 ЛИДЕРОВ') + '</span>' +
               '<span class="deck-sub-caption">' + escapeHtml(stageLabel) + '</span>' +
             '</div>' +
             '<div class="st-leaders-grid">' +
@@ -1170,7 +1213,7 @@
                 '<span class="brk-clock-lbl" id="deckBreakClockLbl">' + (hasCountdown ? 'ДО ЭФИРА' : 'ВРЕМЯ ЭФИРА') + '</span>' +
                 '<span class="brk-clock-val" id="deckBreakTimer">' + timerText + '</span>' +
               '</div>' +
-              (logoUrl ? '<img class="brk-logo-medallion" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+              (logoUrl ? '<span class="brk-logo-wrap"><img class="brk-logo-medallion" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.parentElement.style.display=\'none\'"><svg class="scene-santa-hat" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/></svg></span>' : '') +
             '</div>' +
           '</div>';
       } else if (sceneKey === 'comm') {
@@ -1188,7 +1231,10 @@
       const chatCfg = sceneLayouts.chat || { mode: 'builtin' };
       const cutPx = Number(sceneLayouts.cut_radius ?? 14);
 
-      activeCutoutSlots = slots.filter(s => s.role !== 'chat_box' || chatCfg.mode === 'obs_source');
+      const activeProf = sceneLayouts.profile || 'stream_commentators';
+      const profSlots = activeProf === 'stream_no_comm' ? slots.filter(s => s.role !== 'comm_cam') : slots;
+      activeCutoutSlots = profSlots.filter(s => s.role !== 'chat_box' || chatCfg.mode === 'obs_source');
+      document.body.classList.toggle('holiday-mode', Boolean(window.__mlHoliday || sceneLayouts.holiday_mode));
 
       const hasMasthead = (sceneKey === 'comm' || sceneKey === 'break');
       document.body.classList.toggle('has-masthead', hasMasthead);
@@ -1204,32 +1250,35 @@
 
       document.getElementById('mhTitle').textContent = tournamentName;
       const stageTag = document.getElementById('mhStageTag');
+      const en = window.__mlSceneLang === 'en';
       if (stageTag) {
         stageTag.textContent = sceneKey === 'comm'
-          ? (finalsActive ? 'СТУДИЯ · ФИНАЛ' : 'СТУДИЯ АНАЛИТИКИ')
-          : 'ПЕРЕРЫВ В ЭФИРЕ';
+          ? (en ? (finalsActive ? 'STUDIO · FINAL' : 'BROADCAST STUDIO') : (finalsActive ? 'СТУДИЯ · ФИНАЛ' : 'СТУДИЯ АНАЛИТИКИ'))
+          : (en ? 'INTERMISSION' : 'ПЕРЕРЫВ В ЭФИРЕ');
       }
       const tPill = document.getElementById('mhTablePill');
       if (tPill) {
         if (totalTablesCount > 1) {
           tPill.style.display = 'inline-flex';
-          tPill.innerHTML = '<small>СТОЛ</small> ' + tableNum;
+          tPill.innerHTML = '<small>' + (en ? 'TABLE' : 'СТОЛ') + '</small> ' + tableNum;
         } else {
           tPill.style.display = 'none';
         }
       }
       const gPill = document.getElementById('mhGamePill');
       if (gPill) {
+        const gl = en ? 'GAME' : 'ИГРА';
         gPill.innerHTML = totalGamesCount > 0
-          ? ('<small>ИГРА</small> ' + currentGameNum + ' / ' + totalGamesCount)
-          : ('<small>ИГРА</small> ' + currentGameNum);
+          ? ('<small>' + gl + '</small> ' + currentGameNum + ' / ' + totalGamesCount)
+          : ('<small>' + gl + '</small> ' + currentGameNum);
       }
+      const mhLogoWrap = document.getElementById('mhLogoWrap');
       if (logoUrl) {
         mhLogo.src = logoUrl;
-        mhLogo.style.display = 'block';
-        mhLogo.onerror = () => { mhLogo.style.display = 'none'; };
+        if (mhLogoWrap) mhLogoWrap.style.display = 'inline-flex';
+        mhLogo.onerror = () => { if (mhLogoWrap) mhLogoWrap.style.display = 'none'; };
       } else {
-        mhLogo.style.display = 'none';
+        if (mhLogoWrap) mhLogoWrap.style.display = 'none';
       }
 
       previewMonitors.innerHTML = '';
@@ -1472,14 +1521,14 @@
           '<div class="sd-data-col">' +
             '<div class="sd-head">' +
               '<div class="sd-head-left">' +
-                '<div class="sd-head-title">ДОСЬЕ ФИНАЛИСТА</div>' +
+                '<div class="sd-head-title">' + (window.__mlSceneLang === 'en' ? 'FINALIST DOSSIER' : 'ДОСЬЕ ФИНАЛИСТА') + '</div>' +
                 '<div class="sd-head-sub">' + escapeHtml(pkt.seriesTitle || tournamentName) + ' · ОТБОРОЧНАЯ СЕРИЯ</div>' +
               '</div>' +
               '<div class="sd-head-pills">' +
                 '<div class="sd-top-pill"><b class="gold" data-sd-num="' + pl.total_points + '" data-sd-dec="2">' + pl.total_points + '</b><small>СУММА БАЛЛОВ</small></div>' +
                 '<div class="sd-top-pill"><b data-sd-num="' + pl.dop_points + '" data-sd-dec="2">' + pl.dop_points + '</b><small>ДОП. БАЛЛЫ</small></div>' +
                 '<div class="sd-top-pill"><b>' + (pl.mvp_games || 0) + '</b><small>MVP ПАРТИЙ</small></div>' +
-                (logoUrl ? '<img class="sd-brand-logo" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+                (logoUrl ? '<span class="sd-logo-wrap"><img class="sd-brand-logo" src="' + escapeHtml(logoUrl) + '" alt="" onerror="this.parentElement.style.display=\'none\'"><svg class="scene-santa-hat" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/></svg></span>' : '') +
               '</div>' +
             '</div>' +
             '<div class="sd-roles-grid">' +
@@ -1706,6 +1755,8 @@
           totalGamesCount = Number(t.total_games) || 0;
           totalTablesCount = Number(t.total_tables) || 1;
           const ov = t.overlay_settings || {};
+          window.__mlSceneLang = ov.broadcast_lang === 'en' ? 'en' : 'ru';
+          window.__mlHoliday = Boolean(ov.holiday_mode);
           document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
           applyPalette(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
           logoUrl = (ov.logo_url || '').trim();

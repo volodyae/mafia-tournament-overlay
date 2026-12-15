@@ -3,186 +3,206 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Управление турниром</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-    <link rel="stylesheet" href="css/admin.css">
-    </head>
+    <title>Турнир — MafLegend</title>
+    <link rel="stylesheet" href="css/admin.css?v=38">
+</head>
 <body>
     <div class="container">
-        <!-- Навигация -->
-        <nav class="navbar">
-            <h1><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 6 8-6v12"/></svg></span><span>Mafia Studio</span></h1>
-            <div class="nav-links">
-                <a href="index.html" class="nav-link active">Турниры</a>
-                <a href="players.html" class="nav-link">Игроки</a>
-        <a href="analytics.html" class="nav-link" id="navAnalyticsLink">Статистика серии</a>
-                <a href="#" class="nav-link" data-open-audio-lib="1">Фонотека</a>
-                <a href="users.html" class="nav-link" id="usersLink" style="display:none;">Пользователи</a>
-                <span class="nav-user-group">
-                    <span id="currentUser" class="nav-user-pill"></span>
-                    <a href="#" id="changePassLink" class="nav-link nav-icon-btn" title="Сменить пароль"><svg class="ic" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></a>
-                    <a href="#" class="nav-link nav-icon-btn" title="Выйти" onclick="API.logout(); return false;"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
-                </span>
-            </div>
-        </nav>
-
-        <!-- Главный контент -->
         <div class="content">
-            <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+            <a href="index.html" class="ml-breadcrumb">
+                <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M15 18l-6-6 6-6"/></svg>
+                <span data-i18n="trn_back">Все турниры</span>
+            </a>
+            <div class="page-header" style="margin-bottom:14px;">
                 <div>
                     <h2 id="tournamentName">Загрузка...</h2>
-                    <p id="tournamentMeta" style="color: var(--tx-2); margin-top: 4px;"></p>
+                    <div id="tournamentMeta" class="tc-subline" style="margin-top:4px;"></div>
                 </div>
-                <div class="page-header-actions">
-                    <a class="btn btn-secondary" href="analytics.html" id="openSeriesAnalyticsBtn" onclick="this.href='analytics.html?tournament=' + encodeURIComponent(new URLSearchParams(location.search).get('id') || '')" title="Парсинг отборов Капитанский стол 5 (Shiffer) и вывод персонального досье игрока в Студию">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-            <span>Досье серии</span>
-        </a>
-        <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Импорт состава и рассадки из Shiffer.info, MafiaUniverse или таблицы">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        <span>Импорт</span>
+                <div class="page-header-actions" id="trnTopActions">
+                    <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Загрузить состав и рассадку с MafiaUniverse или Shiffer">
+                        <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span data-i18n="import_btn">Импорт</span>
                     </button>
-                    <button class="btn btn-primary" id="openSeatingGeneratorBtn" title="Справедливая авто-рассадка по слотам 1–10 и печать протокола">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-                        <span>Рассадка</span>
-                    </button>
-                    <button class="btn btn-secondary" id="editTournamentBtn">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                        <span>Настройки</span>
-                    </button>
-                    <button class="btn btn-secondary" type="button" data-open-scene-studio="1" title="Конструктор 4 ТВ-сцен (День, Ночь, Студия, Перерыв) для 1080p / 2K / 4K">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="15" y1="11" x2="22" y2="11"/></svg>
-                        <span>ТВ-сцены</span>
-                    </button>
-                    <button class="btn btn-secondary" id="openOverlayThemeBtn">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                        <span>Кастомизация оверлея</span>
-                    </button>
-                    <button class="btn btn-secondary" id="openTournamentPresetsBtn" type="button" title="Сохранить оформление, ТВ-сцены и каналы чата в пресет клуба или применить готовый пресет">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-                        <span>Пресеты</span>
-                    </button>
-                    <button class="btn btn-secondary" id="manageAccessBtn" style="display: none;">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <button class="btn btn-secondary" id="manageAccessBtn" type="button" style="display:none;" title="Выдать доступ судьям">
+                        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         <span>Доступ</span>
                     </button>
-                </div>
-            </div>
-
-            <div id="cutoffActionBar" style="display:none; margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(245, 166, 35, 0.08); border: 1px solid rgba(245, 166, 35, 0.25); align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-                    <div id="cutoffStatusText" style="font-size: 13px; color: var(--tx-0); line-height: 1.4;"></div>
-                    <button type="button" class="btn btn-primary btn-sm" id="applyAutoCutoffBtn">Авто-отсев (оставить Топ-10)</button>
-                </div>
-                
-            <!-- Список игр турнира -->
-            <div class="section">
-                <h3 style="margin-bottom: 16px;">Игры турнира</h3>
-                <div id="tablesTabsBar" style="display:none; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                    <div id="tablesTabsList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-                    <button type="button" class="btn btn-secondary btn-sm" id="copyTableOverlayUrlBtn" style="display:none; gap:6px;">
-                        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                        <span id="copyTableOverlayUrlText">Ссылка OBS для Стола 1</span>
+                    <button class="btn btn-secondary" id="editTournamentBtn" type="button">
+                        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span data-i18n="trn_settings">Настройки</span>
                     </button>
                 </div>
-                <div id="gamesList" class="tournaments-list">
-                    <!-- Заполняется через JS -->
+            </div>
+
+            <!-- 4 Чистые вкладки вместо 8 кнопок -->
+            <div class="ml-subtabs-bar">
+                <div class="ml-subtabs" id="trnTabsNav">
+                    <button type="button" class="ml-subtab active" data-trn-tab="games">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><polygon points="5 3 19 12 5 21 5 3"/></svg><span data-i18n="trn_tab_games">Игры</span>
+                    </button>
+                    <button type="button" class="ml-subtab" data-trn-tab="roster">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span data-i18n="trn_tab_roster">Участники и рассадка</span>
+                        <span class="ml-subtab-cnt" id="playersCount">0</span>
+                    </button>
+                    <button type="button" class="ml-subtab" data-trn-tab="standings">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span data-i18n="trn_tab_standings">Таблица результатов</span>
+                    </button>
+                    <button type="button" class="ml-subtab" data-trn-tab="broadcast">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg><span data-i18n="trn_tab_broadcast">Трансляция (OBS)</span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Участники турнира -->
-            <div class="section" style="margin-top: 32px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <h3>Участники турнира (<span id="playersCount">0</span>)</h3>
-                    <button class="btn btn-primary" id="managePlayers">Управление игроками</button>
+            <!-- Баннер отсева в Финал (показывается только при активном отборе) -->
+            <div id="cutoffActionBar" style="display:none; margin-bottom:14px; padding:11px 14px; border-radius:10px; background:var(--bg-1); border:1px solid var(--line-strong); align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <div id="cutoffStatusText" style="font-size:13px; color:var(--tx-0);"></div>
+                <button type="button" class="btn btn-primary btn-sm" id="applyAutoCutoffBtn">Оставить Топ-10 в финал</button>
+            </div>
+
+            <!-- ВКЛАДКА 1: ИГРЫ -->
+            <div id="trnPaneGames" data-trn-pane="games">
+                <div id="tablesTabsBar" style="display:none; margin-bottom:14px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <div id="tablesTabsList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="copyTableOverlayUrlBtn" style="display:none;">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        <span id="copyTableOverlayUrlText">Ссылка OBS · Стол 1</span>
+                    </button>
                 </div>
-                <div id="tournamentPlayers" class="players-list">
-                    <!-- Заполняется через JS -->
+                <div id="gamesList" class="tournaments-list"></div>
+            </div>
+
+            <!-- ВКЛАДКА 2: УЧАСТНИКИ И РАССАДКА -->
+            <div id="trnPaneRoster" data-trn-pane="roster" style="display:none;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="btn btn-primary" id="managePlayers" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Состав участников</span></button>
+                        <button class="btn btn-secondary" id="openSeatingGeneratorBtn" type="button">
+                            <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                            <span>Авто-рассадка и печать A4</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="tournamentPlayers" class="players-list"></div>
+            </div>
+
+            <!-- ВКЛАДКА 3: ТАБЛИЦА РЕЗУЛЬТАТОВ -->
+            <div id="trnPaneStandings" data-trn-pane="standings" style="display:none;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+                    <div id="trnStandingsMeta" style="font-size:12.5px; color:var(--tx-1);"></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="refreshTrnStandingsBtn">Обновить</button>
+                </div>
+                <div id="trnStandingsWrap" class="ml-table-wrap"></div>
+            </div>
+
+            <!-- ВКЛАДКА 4: ТРАНСЛЯЦИЯ (OBS) -->
+            <div id="trnPaneBroadcast" data-trn-pane="broadcast" style="display:none;">
+                <div class="ml-hub-grid">
+                    <div class="ml-hub-card">
+                        <div class="ml-hub-head">
+                            <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+                            <div>
+                                <div class="ml-hub-title">Дизайн плашек</div>
+                                <div class="ml-hub-desc">Цвета команд, шрифт, логотип и язык титров (RU / EN).</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" class="btn btn-primary" id="openOverlayThemeBtn" style="flex:1;">Настроить</button>
+                            <button type="button" class="btn btn-secondary" id="copyMainOverlayLinkBtn" title="Скопировать ссылку Browser Source для OBS">Ссылка OBS</button>
+                        </div>
+                    </div>
+
+                    <div class="ml-hub-card">
+                        <div class="ml-hub-head">
+                            <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="15" y1="11" x2="22" y2="11"/></svg></span>
+                            <div>
+                                <div class="ml-hub-title">Сцены и мультичат OBS</div>
+                                <div class="ml-hub-desc">Автосборка сцен День / Ночь / Студия / Перерыв, звук и чат.</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="openSceneStudioCardBtn">Открыть конструктор</button>
+                    </div>
+
+                    <div class="ml-hub-card">
+                        <div class="ml-hub-head">
+                            <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+                            <div>
+                                <div class="ml-hub-title">Шаблоны стрима</div>
+                                <div class="ml-hub-desc">Сохранить или применить готовое оформление и каналы чата в 1 клик.</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="openTournamentPresetsBtn">Открыть шаблоны</button>
+                    </div>
+
+                    <div class="ml-hub-card">
+                        <div class="ml-hub-head">
+                            <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+                            <div>
+                                <div class="ml-hub-title">Досье финалистов</div>
+                                <div class="ml-hub-desc">Парсинг статистики сезона и вывод карточки игрока в сцену «Студия».</div>
+                            </div>
+                        </div>
+                        <a class="btn btn-secondary" id="openSeriesAnalyticsBtn" href="analytics.html">Открыть статистику</a>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Модальное окно управления игроками -->
+    <!-- Модалка управления игроками -->
     <div id="managePlayersModal" class="modal">
       <div class="modal-content">
         <div class="modal-header">
-          <h3>Участники турнира</h3>
+          <h3>Состав турнира (<span id="modalPlayersCount">0</span>)</h3>
           <button class="close-btn" id="closePlayersModal">&times;</button>
         </div>
         <div class="modal-body">
-          <!-- Поиск и добавление игроков -->
-          <div style="margin-bottom: 24px;">
-            <label style="display: block; margin-bottom: 8px; font-weight: 600;">Добавить игрока:</label>
-            <input
-              type="text"
-              id="playerSearchInput"
-              class="form-input"
-              placeholder="Начните вводить ник или часть ника..."
-              autocomplete="off">
-            <div id="playerSearchResults" class="player-search-results">
-              <!-- Строки поиска -->
-            </div>
+          <div style="margin-bottom:16px;">
+            <input type="text" id="playerSearchInput" class="form-input" placeholder="Найти и добавить игрока по нику..." autocomplete="off">
+            <div id="playerSearchResults" class="player-search-results"></div>
           </div>
-          
-          <!-- Список игроков турнира -->
-          <div>
-            <h4 style="margin-bottom: 12px;">Участники турнира (<span id="modalPlayersCount">0</span>)</h4>
-            <div id="modalPlayersList" class="players-list">
-              <!-- Список игроков -->
-            </div>
-          </div>
+          <div id="modalPlayersList" class="players-list"></div>
         </div>
       </div>
     </div>
-    
-        
-    <!-- Модальное окно Генератора справедливой рассадки, аудита баланса слотов и печати A4 -->
+
+    <!-- Модалка авто-рассадки и печати A4 -->
     <div id="seatingGeneratorModal" class="modal">
-      <div class="modal-content" style="max-width: 940px; max-height: calc(100vh - 36px); display: flex; flex-direction: column;">
+      <div class="modal-content" style="max-width: 940px;">
         <div class="modal-header">
-          <h3>Справедливая рассадка турнира</h3>
+          <h3>Авто-рассадка <span class="ml-help" tabindex="0" data-tip="Равномерно распределяет каждого игрока по слотам №1–10 (средний слот 5.50) и минимизирует повторное соседство. Начатые игры не затрагиваются.">?</span></h3>
           <button class="close-btn" id="closeSeatingGeneratorModal">&times;</button>
         </div>
-        <div class="modal-body" style="overflow-y: auto; padding-right: 6px;">
-          <div style="padding: 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); margin-bottom: 14px;">
-            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">
-              <div style="flex: 1; min-width: 240px;">
-                <label style="display:block; font-size:12px; color:var(--tx-1); margin-bottom:6px;">Этап для генерации рассадки</label>
-                <select id="seatingGenStageSelect" class="form-input" style="margin:0;"></select>
-              </div>
-              <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--tx-0); cursor:pointer; padding-bottom: 8px;">
-                <input type="checkbox" id="seatingGenOverwrite" checked style="width:16px; height:16px; accent-color:var(--acc);">
-                <span>Перезаписать уже рассаженные <b>несыгранные</b> игры этапа</span>
-              </label>
-              <button type="button" class="btn btn-primary" id="runSeatingGeneratorBtn" style="height: 38px;">
-                Сгенерировать рассадку
-              </button>
+        <div class="modal-body">
+          <div style="padding:12px 14px; border-radius:10px; background:var(--bg-0); border:1px solid var(--line); margin-bottom:14px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; justify-content:space-between;">
+            <div style="flex:1; min-width:220px;">
+              <label style="display:block; font-size:12px; color:var(--tx-1); margin-bottom:5px;">Этап</label>
+              <select id="seatingGenStageSelect" class="form-input"></select>
             </div>
-            <div id="seatingGenHint" style="margin-top: 9px; font-size: 12px; color: var(--tx-2); line-height: 1.45;">
-              Алгоритм выравнивает количество игр каждого участника, распределяет каждого равномерно по всем слотам №1–№10 (средний слот ≈ 5.50), исключает перекос поздних/ранних номеров, балансирует кто сидит раньше/позже кого и минимизирует повторное соседство за столом. Начатые и завершённые игры никогда не затрагиваются.
-            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--tx-0); cursor:pointer; padding-bottom:8px;">
+              <input type="checkbox" id="seatingGenOverwrite" checked style="width:15px; height:15px;">
+              <span>Перезаписать несыгранные игры</span>
+            </label>
+            <button type="button" class="btn btn-primary" id="runSeatingGeneratorBtn">Сгенерировать</button>
           </div>
-
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-            <div style="display:flex; gap:8px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabFairnessBtn" style="border-color:var(--acc); color:var(--tx-0);">Баланс по слотам 1–10</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabScheduleBtn">Расписание по играм</button>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabFairnessBtn">Баланс слотов</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="seatingTabScheduleBtn">По играм</button>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="printSeatingSheetBtn" style="display:none; gap:6px; border-color: rgba(255,255,255,0.2); color: var(--tx-0);">
-              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              <span>Лист для печати (A4 / PDF)</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="printSeatingSheetBtn" style="display:none;">
+              <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Печать A4 / PDF</span>
             </button>
           </div>
-
-          <div id="seatingFairnessContainer" style="overflow-x: auto;"></div>
-          <div id="seatingScheduleContainer" style="display:none; overflow-x: auto;"></div>
+          <div id="seatingFairnessContainer" style="overflow-x:auto;"></div>
+          <div id="seatingScheduleContainer" style="display:none; overflow-x:auto;"></div>
         </div>
       </div>
     </div>
 
-    <!-- Модальное окно редактирования турнира -->
+    <!-- Модалка настроек турнира -->
     <div id="editTournamentModal" class="modal">
-      <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-content" style="max-width:460px;">
         <div class="modal-header">
           <h3>Настройки турнира</h3>
           <button class="close-btn" id="closeEditTournamentModal">&times;</button>
@@ -190,63 +210,55 @@
         <div class="modal-body">
           <form id="editTournamentForm">
             <div class="form-group">
-              <label>Название турнира</label>
+              <label>Название</label>
               <input type="text" id="editTournamentName" class="form-input" required>
             </div>
-            <div style="display:grid; grid-template-columns: 1.6fr 0.9fr; gap: 12px;">
+            <div style="display:grid; grid-template-columns:1.6fr 0.9fr; gap:10px;">
               <div class="form-group">
-                <label>Серия / сезон</label>
-                <select id="editSeriesSelect" class="form-input">
-                  <option value="">— Вне серии —</option>
-                </select>
+                <label>Сезон</label>
+                <select id="editSeriesSelect" class="form-input"><option value="">Без серии</option></select>
               </div>
               <div class="form-group">
-                <label>Вес этапа (×)</label>
+                <label>Вес этапа <span class="ml-help" tabindex="0" data-tip="Множитель очков этого турнира в общем зачёте серии (обычно 1.0).">?</span></label>
                 <input type="number" id="editStageWeight" class="form-input" min="0.1" max="10" step="0.05" value="1">
               </div>
             </div>
             <div class="form-group">
-              <label>Система оценки</label>
+              <label>Правила подсчёта</label>
               <select id="editScoringSystem" class="form-input">
                 <option value="bmf">BMF (победа 1.0 · шаг 0.1)</option>
                 <option value="msl">МСЛ (победа 2.5 · шаг 0.25)</option>
               </select>
-              <small id="editScoringLockHint" style="display:none; color:#F5A623; font-size:12px; margin-top:5px;">
-                Заблокировано: в турнире уже есть игры с выставленными результатами.
-              </small>
+              <small id="editScoringLockHint" style="display:none; color:var(--tx-2); font-size:11.5px; margin-top:4px;">Недоступно: в турнире уже есть сыгранные партии.</small>
             </div>
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
               <div class="form-group">
-                <label>Количество игр</label>
+                <label>Игр</label>
                 <input type="number" id="editTotalGames" class="form-input" min="1" max="200" required>
               </div>
               <div class="form-group">
-                <label>Количество столов</label>
+                <label>Столов</label>
                 <input type="number" id="editTotalTables" class="form-input" min="1" max="30" required>
               </div>
             </div>
-            <div style="margin-top: 10px; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line);">
-              <div style="font-size: 12px; font-weight: 600; color: var(--acc); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
-                Финальный этап и отсев (опционально)
-              </div>
-              <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                <div class="form-group" style="margin-bottom: 8px;">
-                  <label style="font-size:12.5px;">Отсев в Топ-10 после игры №</label>
-                  <input type="number" id="editCutoffAfterGame" class="form-input" min="0" max="199" value="0" placeholder="0 — без отсева">
-                  <small style="color:var(--tx-2); font-size:11px;">0 — все играют без отсева</small>
+            <div style="padding:12px; border-radius:10px; background:var(--bg-0); border:1px solid var(--line); margin-top:4px;">
+              <div style="font-size:11px; font-weight:600; color:var(--tx-2); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">Финал и отсев <span class="ml-help" tabindex="0" data-tip="Оставьте 0, если все участники играют до конца без отсева в Топ-10.">?</span></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label>Отсев после игры №</label>
+                  <input type="number" id="editCutoffAfterGame" class="form-input" min="0" max="199" value="0">
                 </div>
-                <div class="form-group" style="margin-bottom: 8px;">
-                  <label style="font-size:12.5px;">Коэффициент финала (×)</label>
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label>Множитель финала (×)</label>
                   <input type="number" id="editFinalMultiplier" class="form-input" min="1" max="10" step="0.05" value="1">
-                  <small style="color:var(--tx-2); font-size:11px;">Напр. 1.0, 1.2, 1.5</small>
                 </div>
               </div>
-              <label style="display:flex; align-items:center; gap:9px; font-size:13px; color:var(--tx-0); cursor:pointer; margin-top:4px;">
-                <input type="checkbox" id="editResetScoresOnCutoff" style="width:16px; height:16px; accent-color:var(--acc);">
-                <span>Обнулять баллы финалистов перед финалом (иначе — суммируются)</span>
+              <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--tx-1); cursor:pointer; margin-top:4px;">
+                <input type="checkbox" id="editResetScoresOnCutoff" style="width:15px; height:15px;">
+                <span>Обнулять баллы перед финалом</span>
               </label>
             </div>
-            <div class="form-actions" style="margin-top:16px;">
+            <div class="form-actions">
               <button type="button" class="btn btn-secondary" id="cancelEditTournamentBtn">Отмена</button>
               <button type="submit" class="btn btn-primary" id="saveEditTournamentBtn">Сохранить</button>
             </div>
@@ -255,317 +267,287 @@
       </div>
     </div>
 
-        <!-- Модальное окно оформления оверлея -->
+    <!-- Модалка кастомизации плашек эфира -->
     <div id="overlayThemeModal" class="modal">
       <div class="modal-content cust-modal-content">
         <div class="modal-header">
-          <div>
-            <h3 style="margin:0;">Студия кастомизации оверлея</h3>
-            <div style="font-size:11.5px; color:var(--tx-2); margin-top:2px;">Изменения применяются в OBS мгновенно без закрытия этого окна</div>
-          </div>
+          <h3>Дизайн плашек эфира <span class="ml-help" tabindex="0" data-tip="Все изменения мгновенно обновляются в OBS после нажатия «Применить».">?</span></h3>
           <button class="close-btn" id="closeOverlayThemeModal">&times;</button>
         </div>
-
         <div class="modal-body cust-modal-body">
           <div class="cust-group">
-            <div class="cust-group-header">Палитра команд</div>
+            <div class="cust-group-header">Язык и палитра</div>
             <div class="cust-row">
-              <div class="cust-label">Красные (мирные)<small>Благородные эфирные тона</small></div>
+              <div class="cust-label">Язык титров в эфире</div>
+              <div class="cust-seg" data-setting="broadcast_lang">
+                <button type="button" class="cust-seg-btn active" data-val="ru">Русский (RU)</button>
+                <button type="button" class="cust-seg-btn" data-val="en">English (EN)</button>
+              </div>
+            </div>
+            <div class="cust-row">
+              <div class="cust-label">Красные (мирные)</div>
               <div class="cust-palette-row" id="redPaletteRow">
-                <button type="button" class="cust-swatch" data-color="#C41E3A" style="background:#C41E3A" title="Crimson Velvet (Эталон)"></button>
-                <button type="button" class="cust-swatch" data-color="#D92626" style="background:#D92626" title="Corsa Ruby"></button>
-                <button type="button" class="cust-swatch" data-color="#9E1B32" style="background:#9E1B32" title="Bordeaux Noir"></button>
-                <button type="button" class="cust-swatch" data-color="#CF3A2B" style="background:#CF3A2B" title="Terracotta"></button>
-                <button type="button" class="cust-swatch" data-color="#B81D47" style="background:#B81D47" title="Garnet Rose"></button>
-                <label class="cust-color-picker-wrap" title="Свой HEX-оттенок">
-                  <input type="color" id="ovRedColor" value="#C41E3A">
-                </label>
+                <button type="button" class="cust-swatch" data-color="#C41E3A" style="background:#C41E3A"></button>
+                <button type="button" class="cust-swatch" data-color="#D92626" style="background:#D92626"></button>
+                <button type="button" class="cust-swatch" data-color="#9E1B32" style="background:#9E1B32"></button>
+                <button type="button" class="cust-swatch" data-color="#CF3A2B" style="background:#CF3A2B"></button>
+                <button type="button" class="cust-swatch" data-color="#B81D47" style="background:#B81D47"></button>
+                <label class="cust-color-picker-wrap" title="Свой цвет"><input type="color" id="ovRedColor" value="#C41E3A"></label>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Шериф (золото)<small>Карта роли, плашка и проверки</small></div>
+              <div class="cust-label">Шериф</div>
               <div class="cust-palette-row" id="sheriffPaletteRow">
-                <button type="button" class="cust-swatch" data-color="#E5A93C" style="background:#E5A93C" title="Champagne Gold (Эталон)"></button>
-                <button type="button" class="cust-swatch" data-color="#D98A1C" style="background:#D98A1C" title="Royal Amber"></button>
-                <button type="button" class="cust-swatch" data-color="#E6B800" style="background:#E6B800" title="Saffron"></button>
-                <button type="button" class="cust-swatch" data-color="#C6A355" style="background:#C6A355" title="Sand Platinum"></button>
-                <label class="cust-color-picker-wrap" title="Свой HEX-оттенок">
-                  <input type="color" id="ovSheriffColor" value="#E5A93C">
-                </label>
+                <button type="button" class="cust-swatch" data-color="#E5A93C" style="background:#E5A93C"></button>
+                <button type="button" class="cust-swatch" data-color="#D98A1C" style="background:#D98A1C"></button>
+                <button type="button" class="cust-swatch" data-color="#E6B800" style="background:#E6B800"></button>
+                <button type="button" class="cust-swatch" data-color="#C6A355" style="background:#C6A355"></button>
+                <label class="cust-color-picker-wrap" title="Свой цвет"><input type="color" id="ovSheriffColor" value="#E5A93C"></label>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Нюанс карты Дона<small>Мафия всегда чёрная</small></div>
+              <div class="cust-label">Карта Дона</div>
               <div class="cust-seg" data-setting="don_variant">
-                <button type="button" class="cust-seg-btn active" data-val="same">Как у мафии</button>
-                <button type="button" class="cust-seg-btn" data-val="platinum">Платиновый блик</button>
-                <button type="button" class="cust-seg-btn" data-val="onyx">Холодный оникс</button>
+                <button type="button" class="cust-seg-btn active" data-val="same">Классика</button>
+                <button type="button" class="cust-seg-btn" data-val="platinum">Платина</button>
+                <button type="button" class="cust-seg-btn" data-val="onyx">Оникс</button>
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Типографика и символика</div>
+            <div class="cust-group-header">Шрифт и иконки</div>
             <div class="cust-row">
-              <div class="cust-label">Шрифт трансляции</div>
+              <div class="cust-label">Шрифт</div>
               <div class="cust-seg" data-setting="font_family">
                 <button type="button" class="cust-seg-btn active" data-val="oswald">Oswald</button>
-                <button type="button" class="cust-seg-btn" data-val="bebas">Sofia Sport</button>
-                <button type="button" class="cust-seg-btn" data-val="fira">Fira Broadcast</button>
-                <button type="button" class="cust-seg-btn" data-val="alumni">Alumni Pro</button>
+                <button type="button" class="cust-seg-btn" data-val="bebas">Sofia</button>
+                <button type="button" class="cust-seg-btn" data-val="fira">Fira</button>
+                <button type="button" class="cust-seg-btn" data-val="alumni">Alumni</button>
                 <button type="button" class="cust-seg-btn" data-val="tektur">Tektur</button>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Карты ролей (35×44)</div>
+              <div class="cust-label">Роли</div>
               <div class="cust-seg" data-setting="role_display">
-                <button type="button" class="cust-seg-btn active" data-val="letters">Буквы (М · Д · Ш)</button>
-                <button type="button" class="cust-seg-btn" data-val="icons">Символы (Пистолет · Шляпа · Звезда)</button>
+                <button type="button" class="cust-seg-btn active" data-val="letters">Буквы</button>
+                <button type="button" class="cust-seg-btn" data-val="icons">Иконки</button>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Пак иконок эфира</div>
+              <div class="cust-label">Стиль иконок</div>
               <div class="cust-seg" data-setting="icon_pack">
-                <button type="button" class="cust-seg-btn active" data-val="classic">Classic BMF</button>
-                <button type="button" class="cust-seg-btn" data-val="sharp">Broadcast Pro</button>
-                <button type="button" class="cust-seg-btn" data-val="solid">Minimal Crest</button>
+                <button type="button" class="cust-seg-btn active" data-val="classic">Classic</button>
+                <button type="button" class="cust-seg-btn" data-val="sharp">Broadcast</button>
+                <button type="button" class="cust-seg-btn" data-val="solid">Minimal</button>
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Геометрия плашек и угловых блоков</div>
+            <div class="cust-group-header">Форма плашек и логотип</div>
             <div class="cust-row">
-              <div class="cust-label">Геометрия эфира<small>Синхронно для всех элементов</small></div>
+              <div class="cust-label">Форма плашек</div>
               <div class="cust-seg" data-setting="card_style">
-                <button type="button" class="cust-seg-btn active" data-val="classic">Classic TV</button>
-                <button type="button" class="cust-seg-btn" data-val="angled">F1 / LaLiga Cut</button>
-                <button type="button" class="cust-seg-btn" data-val="pill">Apple Squircle</button>
+                <button type="button" class="cust-seg-btn active" data-val="classic">Прямая</button>
+                <button type="button" class="cust-seg-btn" data-val="angled">Скос F1</button>
+                <button type="button" class="cust-seg-btn" data-val="pill">Мягкая</button>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Стеклянный пьедестал<small>Мягкая подложка позади фото</small></div>
+              <div class="cust-label">Подложка за фото</div>
               <div style="display:flex; align-items:center; gap:12px;">
-                <input type="checkbox" id="ovPortraitFrame" style="width:17px; height:17px; accent-color:var(--acc); cursor:pointer;">
+                <input type="checkbox" id="ovPortraitFrame" style="width:16px; height:16px; cursor:pointer;">
                 <div id="ovPortraitOpacityRow" style="display:none; align-items:center; gap:8px;">
-                  <input type="range" id="ovPortraitOpacity" min="10" max="80" step="5" value="35" style="width:110px; accent-color:var(--acc);">
+                  <input type="range" id="ovPortraitOpacity" min="10" max="80" step="5" value="35" style="width:100px;">
                   <span id="ovPortraitOpacityVal" style="font-size:12px; font-weight:600; min-width:34px;">35%</span>
                 </div>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Таблица ходов слева</div>
+              <div class="cust-label">Таблица ходов</div>
               <div class="cust-seg" data-setting="rounds_grid_style">
-                <button type="button" class="cust-seg-btn active" data-val="clean">Чистый воздух</button>
-                <button type="button" class="cust-seg-btn" data-val="lines">Тонкие линии</button>
-                <button type="button" class="cust-seg-btn" data-val="cells">Матовые ячейки</button>
+                <button type="button" class="cust-seg-btn active" data-val="clean">Чистая</button>
+                <button type="button" class="cust-seg-btn" data-val="lines">Линии</button>
+                <button type="button" class="cust-seg-btn" data-val="cells">Ячейки</button>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Титр серии справа</div>
+              <div class="cust-label">Плашка названия</div>
               <div class="cust-seg" data-setting="header_style">
-                <button type="button" class="cust-seg-btn active" data-val="clean">Чистый титр</button>
-                <button type="button" class="cust-seg-btn" data-val="accent_bar">Линия серии</button>
-                <button type="button" class="cust-seg-btn" data-val="capsule">TV-капсула</button>
+                <button type="button" class="cust-seg-btn active" data-val="clean">Чистая</button>
+                <button type="button" class="cust-seg-btn" data-val="accent_bar">С линией</button>
+                <button type="button" class="cust-seg-btn" data-val="capsule">Капсула</button>
               </div>
             </div>
-
             <div class="cust-row">
-              <div class="cust-label">Логотип турнира<small>Справа от названия серии</small></div>
+              <div class="cust-label">Логотип турнира</div>
               <div class="cust-logo-box">
-                <div class="cust-logo-preview" id="ovLogoPreview"><span style="font-size:10px; color:var(--tx-3);">Нет</span></div>
-                <input type="file" id="ovLogoFileInput" accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif" style="display:none;">
-                <button type="button" class="btn btn-secondary" id="ovUploadLogoBtn" style="height:30px; padding:0 11px; font-size:12px;">С устройства</button>
-                <button type="button" class="btn btn-secondary" id="ovClearLogoBtn" style="height:30px; padding:0 9px; font-size:12px;">Убрать</button>
-                <input type="text" id="ovLogoUrl" class="form-input" placeholder="URL лого..." style="width:155px; height:30px; font-size:12px; padding:4px 8px;">
+                <div class="cust-logo-preview" id="ovLogoPreview"><span style="font-size:10px; color:var(--tx-2);">Нет</span></div>
+                <input type="file" id="ovLogoFileInput" accept="image/*" style="display:none;">
+                <button type="button" class="btn btn-secondary btn-sm" id="ovUploadLogoBtn">Загрузить</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="ovClearLogoBtn">Убрать</button>
+                <input type="text" id="ovLogoUrl" class="form-input" placeholder="URL..." style="width:140px; height:28px; font-size:12px;">
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Экран итогов и виньетка</div>
+            <div class="cust-group-header">Экран итогов</div>
             <div class="cust-row">
-              <div class="cust-label">Фон экрана итогов</div>
+              <div class="cust-label">Фон таблицы</div>
               <div class="cust-seg" data-setting="results_backdrop">
-                <button type="button" class="cust-seg-btn active" data-val="glass_arena">Живой зал Blur</button>
-                <button type="button" class="cust-seg-btn" data-val="blackout">Полный блэкаут</button>
+                <button type="button" class="cust-seg-btn active" data-val="glass_arena">Размытие зала</button>
+                <button type="button" class="cust-seg-btn" data-val="blackout">Тёмный фон</button>
               </div>
             </div>
-            <div class="cust-row" style="gap:20px; justify-content:flex-start;">
-              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px;">
-                <input type="checkbox" id="ovResultsWatermark" checked style="width:16px; height:16px; accent-color:var(--acc);">
-                <span>Фоновый водяной титр</span>
+            <div class="cust-row" style="gap:18px; justify-content:flex-start;">
+              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; color:var(--tx-1);">
+                <input type="checkbox" id="ovResultsWatermark" checked style="width:15px; height:15px;">
+                <span>Крупный титр на фоне</span>
               </label>
-              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px;">
-                <input type="checkbox" id="ovHideVignette" style="width:16px; height:16px; accent-color:var(--acc);">
-                <span>Отключить затемнение краёв зала</span>
+              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; color:var(--tx-1);">
+                <input type="checkbox" id="ovHideVignette" style="width:15px; height:15px;">
+                <span>Без затемнения краёв</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; color:var(--tx-0); font-weight:500;">
+                <input type="checkbox" id="ovHolidayMode" style="width:15px; height:15px;">
+                <span>Рождественский декор (снег + шапка Санты)</span>
               </label>
             </div>
           </div>
         </div>
-
         <div class="cust-footer">
-          <div style="display:flex; gap:8px; align-items:center;">
-            <button type="button" class="btn btn-secondary" id="resetOverlayThemeBtn" style="height:34px; font-size:12.5px;">Эталон по умолчанию</button>
-            <button type="button" class="btn btn-secondary" id="openPresetsFromCustomizerBtn" style="height:34px; font-size:12.5px;">Пресеты клуба</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="resetOverlayThemeBtn">Сбросить</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="openPresetsFromCustomizerBtn">Шаблоны</button>
           </div>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-secondary" id="cancelOverlayThemeBtn" style="height:34px; font-size:12.5px;">Закрыть</button>
-            <button type="button" class="btn btn-primary" id="saveOverlayThemeBtn" style="height:34px; min-width:158px; font-size:13px;">Применить в эфир</button>
+            <button type="button" class="btn btn-secondary" id="cancelOverlayThemeBtn">Закрыть</button>
+            <button type="button" class="btn btn-primary" id="saveOverlayThemeBtn">Применить в эфир</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Модальное окно управления доступом -->
+    <!-- Модалка доступа -->
     <div id="accessModal" class="modal">
-      <div class="modal-content">
+      <div class="modal-content" style="max-width:420px;">
         <div class="modal-header">
           <h3>Доступ к турниру</h3>
           <button class="close-btn" id="closeAccessModal">&times;</button>
         </div>
         <div class="modal-body">
-          <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 12px;">
-            Отметьте пользователей, которым нужен доступ к управлению этим турниром.
-          </p>
-          <div id="accessUsersList" class="players-list" style="flex-direction: column; gap: 8px;">
-            <!-- Список пользователей -->
-          </div>
+          <div id="accessUsersList" class="players-list" style="grid-template-columns:1fr; gap:8px;"></div>
         </div>
       </div>
     </div>
 
-    <!-- Модальное окно смены пароля -->
-    <div id="changePasswordModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Смена пароля</h3>
-                <button class="close-btn" id="closePasswordModal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form id="changePasswordForm">
-                    <div class="form-group">
-                        <label>Текущий пароль:</label>
-                        <input type="password" id="currentPassword" class="form-input" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Новый пароль:</label>
-                        <input type="password" id="newPassword" class="form-input" placeholder="Мин. 6 символов" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Повторите новый пароль:</label>
-                        <input type="password" id="confirmPassword" class="form-input" required>
-                    </div>
-                    <div class="form-actions">
-                        <button type="button" class="btn btn-secondary" id="cancelPasswordBtn">Отмена</button>
-                        <button type="submit" class="btn btn-primary">Сменить пароль</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <script src="js/ui.js?v=28"></script>
+    <script src="js/ui.js?v=38"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js?v=28"></script>
-    <script src="js/tournament.js?v=28"></script>
+    <script src="js/api.js?v=38"></script>
+    <script src="js/shell.js?v=38"></script>
+    <script src="js/tournament.js?v=38"></script>
+    <script src="js/importModal.js?v=38"></script>
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <script src="js/audioLibraryModal.js?v=38"></script>
+    <script src="js/sceneStudioModal.js?v=38"></script>
+    <script src="js/presetsModal.js?v=38"></script>
+    <script src="js/seriesModal.js?v=38"></script>
+    <script src="js/playerPhotosModal.js?v=38"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
-        const user = API.getUser();
-        const el = document.getElementById('currentUser');
-        if (el && user) el.textContent = user.username;
+        const tid = new URLSearchParams(location.search).get('id') || '';
 
-        const usersLink = document.getElementById('usersLink');
-        if (usersLink && API.isSuperadmin()) usersLink.style.display = '';
+        // Links & Broadcast cards
+        const anBtn = document.getElementById('openSeriesAnalyticsBtn');
+        if (anBtn && tid) anBtn.href = 'analytics.html?tournament=' + encodeURIComponent(tid);
 
-        const changePassLink = document.getElementById('changePassLink');
-        if (changePassLink) {
-            changePassLink.addEventListener('click', (e) => {
-                e.preventDefault();
-                document.getElementById('currentPassword').value = '';
-                document.getElementById('newPassword').value = '';
-                document.getElementById('confirmPassword').value = '';
-                document.getElementById('changePasswordModal').classList.add('active');
-            });
-        }
-
-        const closeBtn = document.getElementById('closePasswordModal');
-        if (closeBtn) closeBtn.addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
+        document.getElementById('openSceneStudioCardBtn')?.addEventListener('click', () => {
+            if (window.MafLegendSceneStudio) window.MafLegendSceneStudio.open({ table: window.selectedAdminTable || 1 });
         });
 
-        const cancelBtn = document.getElementById('cancelPasswordBtn');
-        if (cancelBtn) cancelBtn.addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
+        document.getElementById('copyMainOverlayLinkBtn')?.addEventListener('click', async function() {
+            const base = window.OVERLAY_CONFIG?.BASE_URL || location.origin;
+            const tbl = window.selectedAdminTable || 1;
+            const url = `${base}/overlay/index.html?tournament=${encodeURIComponent(tid)}&table=${tbl}&game=1`;
+            const ok = await UI.copyToClipboard(url, this);
+            if (ok) UI.showToast('Ссылка OBS скопирована');
         });
 
-        const modal = document.getElementById('changePasswordModal');
-        if (modal) modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.remove('active');
+        document.getElementById('importIntoTournamentBtn')?.addEventListener('click', () => {
+            const tName = document.getElementById('tournamentName')?.textContent || '';
+            if (window.MafLegendImport && tid) {
+                window.MafLegendImport.open({
+                    mode: 'into_existing',
+                    tournamentId: tid,
+                    tournamentName: tName,
+                    onSuccess: () => location.reload()
+                });
+            }
         });
 
-        const form = document.getElementById('changePasswordForm');
-        if (form) {
-            form.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const current = document.getElementById('currentPassword').value;
-                const newPass = document.getElementById('newPassword').value;
-                const confirmPass = document.getElementById('confirmPassword').value;
-
-                if (newPass.length < 6) {
-                    UI.showToast('Новый пароль должен быть не менее 6 символов', 'error');
+        // 4-Tab switcher + Standings loader
+        async function loadTrnStandings() {
+            const wrap = document.getElementById('trnStandingsWrap');
+            const meta = document.getElementById('trnStandingsMeta');
+            if (!wrap || !tid) return;
+            wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--tx-2);">Загрузка таблицы...</div>';
+            try {
+                const data = await API.request(`/tournaments/${encodeURIComponent(tid)}/standings`);
+                const rows = Array.isArray(data.standings) ? data.standings : [];
+                if (meta) {
+                    meta.textContent = `Подтверждено партий: ${data.confirmed_games_count || 0} из ${data.total_scheduled_games || 0}`;
+                }
+                if (!rows.length) {
+                    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--tx-2);">Ещё нет подтверждённых результатов игр.</div>';
                     return;
                 }
-                if (newPass !== confirmPass) {
-                    UI.showToast('Пароли не совпадают', 'error');
-                    return;
-                }
+                const cutoff = Number(data.cutoff_after_game) || 0;
+                wrap.innerHTML = `<table class="ml-table">
+                    <thead><tr>
+                        <th style="width:48px;">#</th>
+                        <th>Игрок</th>
+                        <th>Игры</th>
+                        <th>Победы</th>
+                        <th>Доп.</th>
+                        <th>Сред.</th>
+                        <th style="text-align:right;">Сумма</th>
+                    </tr></thead>
+                    <tbody>${rows.map((r, i) => {
+                        const gp = Number(r.games_played) || 0;
+                        const tot = Number(r.total_score) || 0;
+                        const ex = Number(r.total_extra) || 0;
+                        const avg = gp > 0 ? (tot / gp).toFixed(2) : '—';
+                        const cutLine = (cutoff > 0 && rows.length > 10 && i === 9) ? 'is-cut-line' : '';
+                        const cutCls = r.is_eliminated_after_cutoff ? 'is-cut' : '';
+                        return `<tr class="${cutCls} ${cutLine}">
+                            <td style="color:var(--tx-2);font-weight:600;">${i + 1}</td>
+                            <td style="font-weight:600;">${UI.escapeHtml(r.nickname)}${r.is_eliminated_after_cutoff ? ' <span style="font-size:11px;color:var(--tx-2);font-weight:400;">· выбыл</span>' : ''}</td>
+                            <td>${gp}</td>
+                            <td>${Number(r.wins) || 0}</td>
+                            <td>${ex > 0 ? '+' + ex.toFixed(2).replace(/\.00$/, '') : ex.toFixed(2).replace(/\.00$/, '')}</td>
+                            <td style="color:var(--tx-1);">${avg}</td>
+                            <td style="text-align:right;font-weight:700;">${tot.toFixed(2).replace(/\.00$/, '')}</td>
+                        </tr>`;
+                    }).join('')}</tbody>
+                </table>`;
+            } catch (e) {
+                wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--danger);">Ошибка загрузки таблицы</div>';
+            }
+        }
 
-                try {
-                    await API.request('/auth/change-password', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            current_password: current,
-                            new_password: newPass
-                        })
-                    });
-                    UI.showToast('Пароль успешно изменён');
-                    document.getElementById('changePasswordModal').classList.remove('active');
-                } catch (error) {
-                    UI.showToast('Ошибка: ' + error.message, 'error');
-                }
-            });
+        document.getElementById('refreshTrnStandingsBtn')?.addEventListener('click', loadTrnStandings);
+
+        function activateTrnTab(tab) {
+            document.querySelectorAll('[data-trn-tab]').forEach(b => b.classList.toggle('active', b.dataset.trnTab === tab));
+            document.querySelectorAll('[data-trn-pane]').forEach(p => { p.style.display = p.dataset.trnPane === tab ? '' : 'none'; });
+            if (tab === 'standings') loadTrnStandings();
         }
-        const impIntoBtn = document.getElementById('importIntoTournamentBtn');
-        if (impIntoBtn) {
-            impIntoBtn.addEventListener('click', () => {
-                const tid = new URLSearchParams(window.location.search).get('id');
-                const tName = document.getElementById('tournamentName')?.textContent || '';
-                if (window.MafLegendImport && tid) {
-                    window.MafLegendImport.open({
-                        mode: 'into_existing',
-                        tournamentId: tid,
-                        tournamentName: tName,
-                        onSuccess: () => window.location.reload()
-                    });
-                }
-            });
-        }
+        document.querySelectorAll('[data-trn-tab]').forEach(btn => {
+            btn.addEventListener('click', () => activateTrnTab(btn.dataset.trnTab));
+        });
     });
     </script>
-    <script src="js/importModal.js"></script>
-    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
-    <script src="js/audioLibraryModal.js?v=28"></script>
-    <script src="js/sceneStudioModal.js?v=30"></script>
-    <script src="js/presetsModal.js?v=36"></script>
-    <script src="js/seriesModal.js?v=36"></script>
-    <script src="js/playerPhotosModal.js?v=36"></script>
 </body>
 </html>

@@ -359,6 +359,8 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       cleanSettings.results_backdrop = pick(overlay_settings.results_backdrop, ['glass_arena', 'blackout'], 'glass_arena');
       cleanSettings.results_watermark = overlay_settings.results_watermark !== false;
       cleanSettings.hide_vignette = Boolean(overlay_settings.hide_vignette);
+      cleanSettings.holiday_mode = Boolean(overlay_settings.holiday_mode);
+      cleanSettings.broadcast_lang = pick(overlay_settings.broadcast_lang, ['ru', 'en'], 'ru');
 
       if (typeof overlay_settings.logo_url === 'string') {
         cleanSettings.logo_url = overlay_settings.logo_url.trim().slice(0, 500);

@@ -143,8 +143,8 @@ function renderPlayers() {
             const doneQual = parseInt(tournament?.confirmed_qual_games, 10) || 0;
             cutoffBar.style.display = 'flex';
             cutoffText.innerHTML = cutCnt > 0
-                ? `<b>Финальная десятка сформирована:</b> в финале <b>${finCnt}</b> игр., выбыло после игры №${cutoff}: <b>${cutCnt}</b>. Статус любого игрока можно переключить кнопкой на его карточке ниже.`
-                : `<b>Этап отбора (игры 1–${cutoff}):</b> подтверждено <b>${doneQual} из ${cutoff}</b> игр. Нажмите «Авто-отсев», чтобы оставить Топ-10 на финал, или отметьте выбывших вручную.`;
+                ? `<b>Финал сформирован:</b> ${finCnt} в финале · ${cutCnt} выбыло`
+                : `<b>Отбор (игры 1–${cutoff}):</b> сыграно ${doneQual} из ${cutoff}`;
         } else {
             cutoffBar.style.display = 'none';
         }
@@ -169,7 +169,7 @@ function renderPlayers() {
                 ${cutoff > 0 ? `<div style="font-size:11px; margin-top:2px; color:${isCut ? '#FF6B6B' : 'var(--tx-2)'};">${isCut ? 'Выбыл после отбора' : 'В финале'}</div>` : (player.custom_photo_url ? `<div style="font-size:10.5px; margin-top:2px; color:#4ADE80;">Образ турнира</div>` : '')}
             </div>
             <button type="button" class="btn btn-secondary btn-sm tourn-photo-btn" data-player-id="${player.id}" data-nick="${UI.escapeHtml(player.nickname)}" data-custom-url="${UI.escapeHtml(player.custom_photo_url || '')}" title="Выбрать или откадрировать портрет игрока на этот турнир" style="padding:4px 9px; font-size:11.5px; flex-shrink:0;">
-              Портрет${Number(player.photos_count) > 1 ? ` (${player.photos_count})` : ''}
+              <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Фото${Number(player.photos_count) > 1 ? ` · ${player.photos_count}` : ''}</span>
             </button>
             ${cutoff > 0 && players.length > 10 ? `
               <button type="button" class="btn btn-secondary btn-sm toggle-cutoff-btn" data-player-id="${player.id}" data-cut="${isCut ? '1' : '0'}" style="padding:4px 9px; font-size:11.5px; flex-shrink:0;">
@@ -301,7 +301,7 @@ function renderGames() {
                         <h3 style="font-size: 15px;">${tablePrefix}ИГРА ${game.game_number} <span style="color: var(--tx-2); font-weight: 400;">ИЗ ${tournament.total_games}</span></h3>
                     </div>
                     <div class="tc-meta">
-                        <span>${hasSeating ? '10/10 за столом' : 'Рассадка не задана'}</span>
+                        <span style="display:inline-flex;align-items:center;gap:4px;"><svg class="ic" viewBox="0 0 24 24" style="width:12.5px;height:12.5px;color:var(--tx-2);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>${hasSeating ? '10/10 за столом' : 'Рассадка не задана'}</span>
                         <span class="tc-dot">·</span>
                         <span>${statusLabels[game.status] || game.status}</span>
                     </div>
@@ -658,8 +658,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const watermarkCheck = document.getElementById('ovResultsWatermark');
   const hideVigCheck = document.getElementById('ovHideVignette');
+  const holidayCheck = document.getElementById('ovHolidayMode');
 
   const DEFAULTS = {
+    broadcast_lang: 'ru',
     red_color: '#C41E3A',
     sheriff_color: '#E5A93C',
     don_variant: 'same',
@@ -674,6 +676,7 @@ document.addEventListener('DOMContentLoaded', () => {
     results_backdrop: 'glass_arena',
     results_watermark: true,
     hide_vignette: false,
+    holiday_mode: false,
     logo_url: ''
   };
 
@@ -727,6 +730,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     watermarkCheck.checked = state.results_watermark !== false;
     hideVigCheck.checked = Boolean(state.hide_vignette);
+    if (holidayCheck) holidayCheck.checked = Boolean(state.holiday_mode);
   }
 
   function loadStateFromTournament() {
@@ -884,6 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state.logo_url = logoUrlInput.value.trim();
       state.results_watermark = watermarkCheck.checked;
       state.hide_vignette = hideVigCheck.checked;
+      if (holidayCheck) state.holiday_mode = holidayCheck.checked;
 
       const updated = await API.updateTournament(tournamentId, {
         overlay_theme: 'obsidian',

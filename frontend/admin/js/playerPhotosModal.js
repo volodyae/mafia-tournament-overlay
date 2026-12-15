@@ -44,7 +44,7 @@
       '.mlpm-inp { height:34px; border-radius:7px; border:1px solid #262D3F; background:#090B10; color:#F8FAFC; padding:0 10px; font-size:12.5px; width:100%; box-sizing:border-box; }',
       '.mlpm-btn { height:32px; padding:0 11px; border-radius:6px; border:1px solid #283044; background:#171C28; color:#E2E8F0; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:all .14s ease; }',
       '.mlpm-btn:hover { border-color:#3E4966; color:#fff; }',
-      '.mlpm-btn-pri { background:#C41E3A; border-color:#D42A47; color:#fff; }',
+      '.mlpm-btn-pri { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; }',
       '.mlpm-btn-pri:hover { background:#D92342; }',
       '.mlpm-btn-gold { background:rgba(245,184,65,0.16); border-color:rgba(245,184,65,0.45); color:#FBBF24; }',
       '.mlpm-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(146px, 1fr)); gap:12px; }',

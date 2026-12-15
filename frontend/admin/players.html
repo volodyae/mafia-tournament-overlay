@@ -3,97 +3,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>База игроков</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23121215' stroke='%232A2A32'/><path d='M8 22V10l8 6 8-6v12' fill='none' stroke='%23F5A623' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-    <link rel="stylesheet" href="css/admin.css">
+    <title>Игроки — MafLegend</title>
+    <link rel="stylesheet" href="css/admin.css?v=38">
 </head>
 <body>
     <div class="container">
-        <!-- Навигация -->
-        <nav class="navbar">
-            <h1><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 6 8-6v12"/></svg></span><span>Mafia Studio</span></h1>
-            <div class="nav-links">
-                <a href="index.html" class="nav-link">Турниры</a>
-                <a href="players.html" class="nav-link active">Игроки</a>
-        <a href="analytics.html" class="nav-link">Статистика серии</a>
-                <a href="#" class="nav-link" data-open-audio-lib="1">Фонотека</a>
-                <a href="users.html" class="nav-link" id="usersLink" style="display:none;">Пользователи</a>
-                <span class="nav-user-group">
-                    <span id="currentUser" class="nav-user-pill"></span>
-                    <a href="#" id="changePassLink" class="nav-link nav-icon-btn" title="Сменить пароль"><svg class="ic" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></a>
-                    <a href="#" class="nav-link nav-icon-btn" title="Выйти" onclick="API.logout(); return false;"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></a>
-                </span>
-            </div>
-        </nav>
-
-        <!-- Главный контент -->
         <div class="content">
             <div class="page-header">
-                <h2>База игроков</h2>
-                <button class="btn btn-primary" id="addPlayerBtn">
-                    + Игрок
-                </button>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 data-i18n="players_h2">Игроки</h2>
+                    <span class="ml-subtab-cnt" id="playersCountChip">0</span>
+                </div>
+                <div class="page-header-actions">
+                    <button class="btn btn-primary" id="addPlayerBtn" data-i18n="add_player">+ Добавить игрока</button>
+                </div>
             </div>
 
-            <!-- Поиск -->
             <div class="search-bar">
-                <svg class="ic search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="searchInput" class="form-input"
-                       placeholder="Поиск по никнейму...">
+                <svg class="ic search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="searchInput" class="form-input" placeholder="Поиск игрока по никнейму...">
             </div>
 
-            <!-- Список игроков -->
-            <div id="playersList" class="players-list">
-                <!-- Заполняется через JS -->
-            </div>
+            <div id="playersList" class="players-list"></div>
         </div>
     </div>
 
-    <!-- Модальное окно добавления/редактирования игрока -->
     <div id="playerModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3 id="modalTitle">Добавить игрока</h3>
+                <h3 id="modalTitle">Новый игрок</h3>
                 <button class="close-btn" id="closePlayerModal">&times;</button>
             </div>
             <div class="modal-body">
-                <form id="playerForm" enctype="multipart/form-data">
+                <form id="playerForm">
                     <input type="hidden" id="playerId">
-                    
                     <div class="form-group">
-                        <label>Никнейм:</label>
-                        <input type="text" id="playerNickname" class="form-input" 
-                               placeholder="Ник игрока" required>
+                        <label>Никнейм</label>
+                        <input type="text" id="playerNickname" class="form-input" placeholder="Например: Волчара" required>
                     </div>
-
                     <div class="form-group">
-                        <label>Фотография:</label>
-                        <div style="display: flex; gap: 12px; margin-bottom: 12px;">
-                            <button type="button" class="btn btn-primary" id="uploadPhotoBtn" style="flex: 1;">
-                                <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                                Файл
-                            </button>
-                            <button type="button" class="btn btn-secondary" id="urlPhotoBtn" style="flex: 1;">
-                                <svg class="ic" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                                Ссылка
-                            </button>
-                        </div>
-                        
-                        <!-- Загрузка файла -->
-                        <div id="uploadPhotoBlock">
-                            <input type="file" id="playerPhotoFile" class="form-input" accept="image/*">
-                            <div id="photoPreview" style="margin-top: 12px; display: none;">
-                                <img id="previewImage" style="max-width: 200px; border-radius: 8px;">
+                        <label>Фотография <span class="ml-help" tabindex="0" data-tip="Портрет автоматически кадрируется в пропорцию 3:3.25 для эфирных карточек. Несколько образов можно загрузить позже через кнопку «Фото».">?</span></label>
+                        <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
+                            <div id="photoPreview" style="width:52px; aspect-ratio:3/3.25; border-radius:7px; background:var(--bg-2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                                <span id="photoPlaceholder" style="font-size:11px; color:var(--tx-2);">Нет</span>
+                                <img id="photoImg" src="" alt="" style="display:none; width:100%; height:100%; object-fit:cover;">
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px; flex:1;">
+                                <div style="display:flex; gap:6px;">
+                                    <input type="file" id="photoFileInput" accept="image/*" style="display:none;">
+                                    <button type="button" class="btn btn-secondary btn-sm" id="uploadPhotoBtn">Выбрать файл</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="removePhotoBtn" style="display:none;">Убрать</button>
+                                </div>
+                                <input type="text" id="playerPhoto" class="form-input" placeholder="Или ссылка https://..." style="height:30px; font-size:12px;">
                             </div>
                         </div>
-                        
-                        <!-- Ввод URL -->
-                        <div id="urlPhotoBlock" style="display: none;">
-                            <input type="url" id="playerPhoto" class="form-input" 
-                                   placeholder="https://example.com/photo.jpg">
-                        </div>
                     </div>
-
                     <div class="form-actions">
                         <button type="button" class="btn btn-secondary" id="cancelPlayerBtn">Отмена</button>
                         <button type="submit" class="btn btn-primary">Сохранить</button>
@@ -103,110 +67,12 @@
         </div>
     </div>
 
-    <!-- Модальное окно смены пароля -->
-    <div id="changePasswordModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Смена пароля</h3>
-                <button class="close-btn" id="closePasswordModal">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form id="changePasswordForm">
-                    <div class="form-group">
-                        <label>Текущий пароль:</label>
-                        <input type="password" id="currentPassword" class="form-input" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Новый пароль:</label>
-                        <input type="password" id="newPassword" class="form-input" placeholder="Мин. 6 символов" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Повторите новый пароль:</label>
-                        <input type="password" id="confirmPassword" class="form-input" required>
-                    </div>
-                    <div class="form-actions">
-                        <button type="button" class="btn btn-secondary" id="cancelPasswordBtn">Отмена</button>
-                        <button type="submit" class="btn btn-primary">Сменить пароль</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <script src="js/ui.js?v=28"></script>
+    <script src="js/ui.js?v=38"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js?v=28"></script>
-    <script src="js/players.js?v=28"></script>
-    <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const user = API.getUser();
-        const el = document.getElementById('currentUser');
-        if (el && user) el.textContent = user.username;
-
-        const usersLink = document.getElementById('usersLink');
-        if (usersLink && API.isSuperadmin()) usersLink.style.display = '';
-
-        const changePassLink = document.getElementById('changePassLink');
-        if (changePassLink) {
-            changePassLink.addEventListener('click', (e) => {
-                e.preventDefault();
-                document.getElementById('currentPassword').value = '';
-                document.getElementById('newPassword').value = '';
-                document.getElementById('confirmPassword').value = '';
-                document.getElementById('changePasswordModal').classList.add('active');
-            });
-        }
-
-        const closeBtn = document.getElementById('closePasswordModal');
-        if (closeBtn) closeBtn.addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
-        });
-
-        const cancelBtn = document.getElementById('cancelPasswordBtn');
-        if (cancelBtn) cancelBtn.addEventListener('click', () => {
-            document.getElementById('changePasswordModal').classList.remove('active');
-        });
-
-        const modal = document.getElementById('changePasswordModal');
-        if (modal) modal.addEventListener('click', (e) => {
-            if (e.target === modal) modal.classList.remove('active');
-        });
-
-        const form = document.getElementById('changePasswordForm');
-        if (form) {
-            form.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const current = document.getElementById('currentPassword').value;
-                const newPass = document.getElementById('newPassword').value;
-                const confirmPass = document.getElementById('confirmPassword').value;
-
-                if (newPass.length < 6) {
-                    UI.showToast('Новый пароль должен быть не менее 6 символов', 'error');
-                    return;
-                }
-                if (newPass !== confirmPass) {
-                    UI.showToast('Пароли не совпадают', 'error');
-                    return;
-                }
-
-                try {
-                    await API.request('/auth/change-password', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            current_password: current,
-                            new_password: newPass
-                        })
-                    });
-                    UI.showToast('Пароль успешно изменён');
-                    document.getElementById('changePasswordModal').classList.remove('active');
-                } catch (error) {
-                    UI.showToast('Ошибка: ' + error.message, 'error');
-                }
-            });
-        }
-    });
-    </script>
-    <script src="js/audioLibraryModal.js?v=28"></script>
-    <script src="js/playerPhotosModal.js?v=36"></script>
+    <script src="js/api.js?v=38"></script>
+    <script src="js/shell.js?v=38"></script>
+    <script src="js/players.js?v=38"></script>
+    <script src="js/audioLibraryModal.js?v=38"></script>
+    <script src="js/playerPhotosModal.js?v=38"></script>
 </body>
 </html>

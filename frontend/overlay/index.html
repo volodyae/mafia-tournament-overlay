@@ -357,6 +357,14 @@
 
         .series-text-col { text-align: right; }
 
+        .logo-santa-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        body.holiday-mode .logo-santa-wrap.has-logo { margin-top: 16px; margin-right: 10px; }
+        .santa-hat-svg { display: none; position: absolute; top: -46%; left: -12%; width: 132%; height: auto; aspect-ratio: 120 / 92; pointer-events: none; z-index: 8; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.82)); }
+        body.holiday-mode .logo-santa-wrap.has-logo .santa-hat-svg { display: block; }
+        .results-logo-santa { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+        body.holiday-mode .results-logo-santa { margin-top: 18px; margin-right: 12px; }
+        .results-logo-santa .santa-hat-svg { top: -46%; left: -12%; width: 132%; height: auto; }
+        body.holiday-mode .results-logo-santa .santa-hat-svg { display: block; }
         .tournament-logo {
             max-height: 68px;
             max-width: 170px;
@@ -1473,7 +1481,7 @@ body.is-night-split .bottom-panel {
                 <div class="game-info"><span class="table-prefix" style="display:none;"></span>ИГРА <span class="game-current">1</span>/<span class="game-total">1</span></div>
             </div>
         </div>
-        <img id="tournamentLogo" class="tournament-logo" alt="">
+        <div class="logo-santa-wrap" id="tournamentLogoWrap"><img id="tournamentLogo" class="tournament-logo" alt=""><svg class="santa-hat-svg" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 60C38 45 68 45 94 59" stroke="#0F172A" stroke-width="16" stroke-linecap="round" opacity="0.32"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><path d="M15 61C39 47 67 47 91 60" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/><circle cx="104" cy="53" r="3.5" fill="#F8FAFC"/></svg></div>
     </div>
 
     <!-- НИЖНЯЯ ПАНЕЛЬ 10 ИГРОКОВ -->
@@ -1620,8 +1628,11 @@ if (overlayLayoutMode === 'night_split') {
         return '<span class="ov-ic ov-ic-classic ic-' + type + '"></span>';
     }
 
+    function isEn() { return Boolean(currentSettings && currentSettings.broadcast_lang === 'en'); }
+
     function pluralizePoints(val) {
         const num = Math.abs(Number(val) || 0);
+        if (isEn()) return num === 1 ? 'PT' : 'PTS';
         if (!Number.isInteger(num)) return 'БАЛЛА';
         const mod100 = num % 100;
         if (mod100 >= 11 && mod100 <= 19) return 'БАЛЛОВ';
@@ -1633,6 +1644,7 @@ if (overlayLayoutMode === 'night_split') {
 
     function pluralizeGames(val) {
         const num = Math.abs(parseInt(val, 10) || 0);
+        if (isEn()) return num === 1 ? 'GAME' : 'GAMES';
         const mod100 = num % 100;
         if (mod100 >= 11 && mod100 <= 19) return 'ИГР';
         const mod10 = num % 10;
@@ -1677,18 +1689,32 @@ if (overlayLayoutMode === 'night_split') {
         const alpha = hasFrame ? Math.max(0.10, Math.min(0.85, (Number(st.portrait_bg_opacity) || 35) / 100)) : 0;
         root.style.setProperty('--portrait-bg-alpha', String(alpha));
 
+        document.body.classList.toggle('holiday-mode', Boolean(st.holiday_mode || window.__mlSceneHoliday));
         document.body.classList.toggle('no-vignette', Boolean(st.hide_vignette));
         document.body.classList.toggle('no-watermark', st.results_watermark === false);
 
+        const en = st.broadcast_lang === 'en';
+        const bmEl = document.querySelector('.best-move-title');
+        if (bmEl) bmEl.textContent = en ? 'BM:' : 'ЛХ:';
+        const nomEl = document.querySelector('.nominees-title');
+        if (nomEl) nomEl.textContent = en ? 'NOMINATED:' : 'ВЫСТАВЛЕНЫ:';
+        const gInfo = document.querySelector('.game-info');
+        if (gInfo && gInfo.childNodes.length >= 2) {
+            gInfo.childNodes[1].nodeValue = en ? 'GAME ' : 'ИГРА ';
+        }
+
         const logoEl = document.getElementById('tournamentLogo');
+        const logoWrap = document.getElementById('tournamentLogoWrap');
         if (logoEl) {
             if (st.logo_url && String(st.logo_url).trim()) {
                 logoEl.src = String(st.logo_url).trim();
                 logoEl.style.display = 'block';
-                logoEl.onerror = () => { logoEl.style.display = 'none'; };
+                if (logoWrap) logoWrap.classList.add('has-logo');
+                logoEl.onerror = () => { logoEl.style.display = 'none'; if (logoWrap) logoWrap.classList.remove('has-logo'); };
             } else {
                 logoEl.removeAttribute('src');
                 logoEl.style.display = 'none';
+                if (logoWrap) logoWrap.classList.remove('has-logo');
             }
         }
     }
@@ -1780,7 +1806,7 @@ if (overlayLayoutMode === 'night_split') {
         if (currentSettings.role_display === 'icons') {
             return ROLE_SVGS[role] || '';
         }
-        return { mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || '';
+        return isEn() ? ({ mafia: 'M', don: 'D', sheriff: 'S' }[role] || '') : ({ mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || '');
     }
 
     function renderOverlay() {
@@ -1794,7 +1820,7 @@ if (overlayLayoutMode === 'night_split') {
             const tNum = parseInt(gameData.table_number, 10) || currentTableNumber || 1;
             if (totTbl > 1) {
                 tblPref.style.display = 'inline';
-                tblPref.textContent = 'СТОЛ ' + tNum + ' · ';
+                tblPref.textContent = (isEn() ? 'TABLE ' : 'СТОЛ ') + tNum + ' · ';
             } else {
                 tblPref.style.display = 'none';
             }
@@ -2075,7 +2101,7 @@ if (overlayLayoutMode === 'night_split') {
     function renderRowRolePill(role) {
         if (!role || role === 'civilian') return '';
         const useIcons = currentSettings.role_display === 'icons';
-        const inner = useIcons ? (ROLE_SVGS[role] || '') : ({ mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || '');
+        const inner = useIcons ? (ROLE_SVGS[role] || '') : (isEn() ? ({ mafia: 'M', don: 'D', sheriff: 'S' }[role] || '') : ({ mafia: 'М', don: 'Д', sheriff: 'Ш' }[role] || ''));
         if (!inner) return '';
         const cls = role === 'sheriff' ? 'rp-sheriff' : 'rp-black';
         return '<span class="bcast-role-pill ' + cls + '">' + inner + '</span>';
@@ -2127,7 +2153,8 @@ if (overlayLayoutMode === 'night_split') {
     function getBrandLogoHtml() {
         const url = currentSettings?.logo_url ? String(currentSettings.logo_url).trim() : '';
         if (!url) return '';
-        return '<img src="' + escapeHtml(url) + '" class="results-brand-logo" alt="" onerror="this.style.display=\'none\'">';
+        const hat = '<svg class="santa-hat-svg" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/></svg>';
+        return '<span class="results-logo-santa"><img src="' + escapeHtml(url) + '" class="results-brand-logo" alt="" onerror="this.parentElement.style.display=\'none\'">' + hat + '</span>';
     }
 
     // =====================================================================
@@ -2150,7 +2177,9 @@ if (overlayLayoutMode === 'night_split') {
             overlay.classList.remove('is-grand-finale', 'is-standings-12');
 
             const winTeam = data.result?.winner_team;
-            const winText = winTeam === 'red' ? 'ПОБЕДА МИРНЫХ ЖИТЕЛЕЙ' : (winTeam === 'black' ? 'ПОБЕДА МАФИИ' : 'НИЧЬЯ');
+            const winText = isEn()
+                ? (winTeam === 'red' ? 'CITIZENS WIN' : (winTeam === 'black' ? 'MAFIA WINS' : 'DRAW'))
+                : (winTeam === 'red' ? 'ПОБЕДА МИРНЫХ ЖИТЕЛЕЙ' : (winTeam === 'black' ? 'ПОБЕДА МАФИИ' : 'НИЧЬЯ'));
             const winClass = winTeam === 'red' ? 'win-red' : (winTeam === 'black' ? 'win-black' : '');
 
             const root = document.documentElement;
@@ -2169,7 +2198,7 @@ if (overlayLayoutMode === 'night_split') {
                         ? '<img src="' + escapeHtml(leader.photo_url) + '" alt="' + escapeHtml(leader.nickname) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
                         : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
                     '<div class="results-hero-caption">' +
-                        '<div class="results-hero-kicker">ЛУЧШИЙ В ИГРЕ</div>' +
+                        '<div class="results-hero-kicker">' + (isEn() ? 'GAME MVP' : 'ЛУЧШИЙ В ИГРЕ') + '</div>' +
                         '<div class="results-hero-name">' + escapeHtml(leader.nickname) + '</div>' +
                         '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + maxScore + '">' + formatScoreTotal(maxScore) + '</span><span>' + pluralizePoints(maxScore) + '</span></div>' +
                     '</div>' +
@@ -2177,14 +2206,15 @@ if (overlayLayoutMode === 'night_split') {
                 '<div class="results-table-wrapper">' +
                     '<div class="results-title-row">' +
                         '<div class="results-title">' +
-                            '<h2>' + ((parseInt(gameData.tournament_total_tables, 10) || 1) > 1 ? 'СТОЛ ' + (gameData.table_number || currentTableNumber) + ' · ' : '') + 'ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number + ((Number(data.game_multiplier) || 1) > 1 ? ' <span class="final-mult-pill">ФИНАЛ ×' + Number(data.game_multiplier) + '</span>' : '') + '</h2>' +
+                            '<h2>' + ((parseInt(gameData.tournament_total_tables, 10) || 1) > 1 ? (isEn() ? 'TABLE ' : 'СТОЛ ') + (gameData.table_number || currentTableNumber) + ' · ' : '') + (isEn() ? ('GAME ' + gameData.game_number + ' RESULTS') : ('ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number)) + ((Number(data.game_multiplier) || 1) > 1 ? ' <span class="final-mult-pill">' + (isEn() ? 'FINAL ×' : 'ФИНАЛ ×') + Number(data.game_multiplier) + '</span>' : '') + '</h2>' +
                             '<div class="subtitle ' + winClass + '">' + winText + '</div>' +
                         '</div>' +
                         getBrandLogoHtml() +
                     '</div>' +
                     '<div class="bcast-head bcast-grid-scores">' +
-                        '<div>СЛОТ</div><div></div><div></div><div class="al-left">ИГРОК</div>' +
-                        '<div>ПОБЕДА</div><div>СУДЬЯ</div><div>ШТРАФ</div><div>ЛХ</div><div class="no-upper">Ci</div><div class="al-right">ИТОГ</div>' +
+                        (isEn()
+                            ? '<div>SEAT</div><div></div><div></div><div class="al-left">PLAYER</div><div>WIN</div><div>BONUS</div><div>PEN</div><div>BM</div><div class="no-upper">Ci</div><div class="al-right">TOTAL</div>'
+                            : '<div>СЛОТ</div><div></div><div></div><div class="al-left">ИГРОК</div><div>ПОБЕДА</div><div>СУДЬЯ</div><div>ШТРАФ</div><div>ЛХ</div><div class="no-upper">Ci</div><div class="al-right">ИТОГ</div>') +
                     '</div>' +
                     '<div class="bcast-rows">' +
                         scores.map((s, i) => {
@@ -2262,12 +2292,12 @@ if (overlayLayoutMode === 'night_split') {
             const tName = escapeHtml(gameData?.tournament_name || '');
 
             const heroKickerHtml = isFinalStandings
-                ? (CROWN_SVG + '<span>ЧЕМПИОН ТУРНИРА</span>')
-                : '<span>ЛИДЕР ТУРНИРА</span>';
+                ? (CROWN_SVG + '<span>' + (isEn() ? 'CHAMPION' : 'ЧЕМПИОН ТУРНИРА') + '</span>')
+                : '<span>' + (isEn() ? 'TOURNAMENT LEADER' : 'ЛИДЕР ТУРНИРА') + '</span>';
 
             const mainTitle = isFinalStandings
-                ? 'ИТОГОВАЯ ТАБЛИЦА ТУРНИРА'
-                : 'ТУРНИРНЫЙ РЕЙТИНГ';
+                ? (isEn() ? 'FINAL STANDINGS' : 'ИТОГОВАЯ ТАБЛИЦА ТУРНИРА')
+                : (isEn() ? 'STANDINGS' : 'ТУРНИРНЫЙ РЕЙТИНГ');
 
             const topNote = allStandingsCount > standings.length ? (' · ТОП-' + standings.length + ' ИЗ ' + allStandingsCount) : '';
             const stageSuffix = ((cutoffGame > 0 && !isFinalStandings) ? (currGame <= cutoffGame ? ' · ОТБОР В ТОП-10' : ' · ФИНАЛ ТОП-10') : '') + topNote;
@@ -2334,8 +2364,9 @@ if (overlayLayoutMode === 'night_split') {
                         getBrandLogoHtml() +
                     '</div>' +
                     '<div class="bcast-head bcast-grid-standings">' +
-                        '<div>МЕСТО</div><div></div><div></div><div class="al-left">ИГРОК</div>' +
-                        '<div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div>СРЕД.</div><div class="al-right">БАЛЛЫ</div>' +
+                        (isEn()
+                            ? '<div>RANK</div><div></div><div></div><div class="al-left">PLAYER</div><div>GP</div><div>WINS</div><div>EXTRA</div><div>AVG</div><div class="al-right">POINTS</div>'
+                            : '<div>МЕСТО</div><div></div><div></div><div class="al-left">ИГРОК</div><div>ИГРЫ</div><div>ПОБЕДЫ</div><div>ДОП.</div><div>СРЕД.</div><div class="al-right">БАЛЛЫ</div>') +
                     '</div>' +
                     '<div class="bcast-rows ' + rowsClass + '">' +
                         rowsHtml +
@@ -2405,7 +2436,11 @@ if (overlayLayoutMode === 'night_split') {
 
         socket.on('scene_layouts_updated', payload => {
             if (!payload || String(payload.tournamentId) !== String(tournamentId)) return;
-            if (payload.scene_layouts) syncNightSplitBounds(payload.scene_layouts);
+            if (payload.scene_layouts) {
+                window.__mlSceneHoliday = Boolean(payload.scene_layouts.holiday_mode);
+                document.body.classList.toggle('holiday-mode', Boolean((currentSettings && currentSettings.holiday_mode) || window.__mlSceneHoliday));
+                syncNightSplitBounds(payload.scene_layouts);
+            }
         });
 
         socket.on('overlay_theme_updated', payload => {
@@ -2454,6 +2489,16 @@ if (overlayLayoutMode === 'night_split') {
         scaleOverlay();
         connectWebSocket();
         loadGameData();
+        if (tournamentId) {
+            fetch(((window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api')) + '/tournaments/' + encodeURIComponent(tournamentId))
+                .then(r => r.ok ? r.json() : null)
+                .then(t => {
+                    if (t) {
+                        window.__mlSceneHoliday = Boolean((t.scene_layouts && t.scene_layouts.holiday_mode) || (t.overlay_settings && t.overlay_settings.holiday_mode));
+                        document.body.classList.toggle('holiday-mode', Boolean((currentSettings && currentSettings.holiday_mode) || window.__mlSceneHoliday));
+                    }
+                }).catch(() => {});
+        }
     });
 
     window.addEventListener('resize', scaleOverlay);

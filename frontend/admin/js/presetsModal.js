@@ -53,22 +53,22 @@
       '.mlp-list { display:flex; flex-direction:column; gap:10px; }',
       '.mlp-empty { text-align:center; padding:28px 16px; border:1px dashed #252B3B; border-radius:10px; color:#94A3B8; font-size:13px; }',
       '.mlp-card { background:#12151E; border:1px solid #222736; border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:11px; transition:border-color .15s ease; }',
-      '.mlp-card.is-def { border-color:rgba(245,184,65,0.52); background:linear-gradient(180deg, rgba(245,184,65,0.05) 0%, #12151E 100%); }',
+      '.mlp-card.is-def { border-color:rgba(244,244,246,0.28); background:#13161E; }',
       '.mlp-card-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }',
       '.mlp-card-id { display:flex; align-items:center; gap:12px; min-width:0; }',
       '.mlp-logo-box { width:40px; height:40px; border-radius:8px; background:#090B10; border:1px solid #262C3D; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; }',
       '.mlp-logo-box img { width:100%; height:100%; object-fit:contain; }',
       '.mlp-name-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }',
       '.mlp-name { font-size:14.5px; font-weight:700; color:#F8FAFC; }',
-      '.mlp-badge-def { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; padding:2px 7px; border-radius:4px; background:rgba(245,184,65,0.16); color:#FBBF24; border:1px solid rgba(245,184,65,0.38); }',
+      '.mlp-badge-def { font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:4px; background:rgba(255,255,255,0.08); color:#F4F4F6; border:1px solid rgba(255,255,255,0.16); }',
       '.mlp-meta-pills { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px; }',
       '.mlp-pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:#CBD5E1; background:#191E2B; border:1px solid #272E40; padding:2px 8px; border-radius:5px; }',
       '.mlp-swatch { width:10px; height:10px; border-radius:50%; display:inline-block; border:1px solid rgba(255,255,255,0.25); }',
       '.mlp-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }',
       '.mlp-btn { height:31px; padding:0 10px; border-radius:6px; border:1px solid #283044; background:#171C28; color:#E2E8F0; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all .14s ease; }',
       '.mlp-btn:hover { border-color:#3E4966; color:#fff; background:#1E2433; }',
-      '.mlp-btn-pri { background:#C41E3A; border-color:#D42A47; color:#fff; }',
-      '.mlp-btn-pri:hover { background:#D92342; border-color:#EE3958; }',
+      '.mlp-btn-pri { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; }',
+      '.mlp-btn-pri:hover { background:#FFFFFF; border-color:#FFFFFF; }',
       '.mlp-btn-del { color:#FCA5A5; border-color:rgba(239,68,68,0.28); }',
       '.mlp-btn-del:hover { background:rgba(239,68,68,0.14); border-color:#EF4444; color:#FEE2E2; }',
       '.mlp-chat-edit { border-top:1px solid #1E2332; padding-top:10px; display:none; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:end; }',
@@ -147,7 +147,7 @@
           '</div>' +
           '<div class="mlp-actions">' +
             (contextTournamentId ? (
-              '<button type="button" class="mlp-btn mlp-btn-pri" data-act="apply-all" data-id="' + esc(p.id) + '">Применить весь пакет</button>' +
+              '<button type="button" class="mlp-btn mlp-btn-pri" data-act="apply-all" data-id="' + esc(p.id) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:5px;vertical-align:-2px;"><polyline points="20 6 9 17 4 12"/></svg>Применить шаблон</button>' +
               '<button type="button" class="mlp-btn" data-act="apply-overlay" data-id="' + esc(p.id) + '" title="Применить только цвета, шрифт, логотип и стиль плашек">Только оверлей</button>' +
               '<button type="button" class="mlp-btn" data-act="apply-scenes" data-id="' + esc(p.id) + '" title="Применить только раскладку ТВ-сцен, звук OBS и каналы чата">Только ТВ-сцены и Чат</button>' +
               '<button type="button" class="mlp-btn" data-act="overwrite" data-id="' + esc(p.id) + '" title="Обновить этот пресет настройками открытого турнира">Перезаписать с турнира</button>'
@@ -169,9 +169,9 @@
     modalBack.innerHTML =
       '<div class="mlp-modal">' +
         '<div class="mlp-head">' +
-          '<div>' +
-            '<h3>Клубные пресеты оформления, ТВ-сцен и стрима</h3>' +
-            '<div class="mlp-sub">Мгновенный запуск новых турниров и переключение между своим и гостевым каналом Twitch / YouTube</div>' +
+          '<div style="display:flex;align-items:center;">' +
+            '<h3>Шаблоны оформления и стрима</h3>' +
+            '<span class="ml-help" tabindex="0" data-tip="Шаблон хранит цвета плашек, логотип, раскладку сцен OBS и каналы чата для быстрого запуска новых турниров.">?</span>' +
           '</div>' +
           '<button type="button" class="mlp-close" id="mlpCloseBtn">&times;</button>' +
         '</div>' +

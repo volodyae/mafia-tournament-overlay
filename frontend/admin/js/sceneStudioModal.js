@@ -1,38 +1,60 @@
-// Единая студия ТВ-сцен, 60fps Стингеров, Звука сцен и Мультичата (Twitch + YouTube + VK Video Live)
+// MafLegend Scene Studio v39 — Clean 3-Tab Inspector with SVG Icons, Night Cam Swap, No-Comm Tall Chat, Judge Mic Mute & Holiday Mode
 (function() {
   if (window.MafLegendSceneStudio) return;
 
   const AUTOPILOT_KEY = 'ml_obs_autopilot_cfg_v4';
+  const SVG = {
+    comm: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>',
+    nocomm: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>',
+    judge: '<svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m3-3h-6"/></svg>',
+    plates: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="6" y1="13" x2="18" y2="13"/></svg>',
+    nostream: '<svg class="ic" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    day: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
+    night: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    studio: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>',
+    brk: '<svg class="ic" viewBox="0 0 24 24"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>',
+    swap: '<svg class="ic" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    cam: '<svg class="ic" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+    chat: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    spark: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>'
+  };
+
   const PROFILES = [
-    { id: 'stream_commentators', label: 'С комментаторами', sub: '4 сцены', scenes: ['day', 'night', 'comm', 'break'] },
-    { id: 'stream_no_comm',      label: 'Без комментаторов', sub: '3 сцены', scenes: ['day', 'night', 'break'] },
-    { id: 'stream_judge_mic',    label: 'Судья-комментатор', sub: '4 сцены', scenes: ['day', 'night', 'comm', 'break'] },
-    { id: 'plates_only',         label: 'Только плашки', sub: '1 сцена', scenes: ['day'] },
-    { id: 'no_stream',           label: 'Без трансляции', sub: 'Протокол', scenes: [] }
+    { id: 'stream_commentators', label: 'С комментаторами', sub: '4 сцены', icon: SVG.comm, scenes: ['day', 'night', 'comm', 'break'] },
+    { id: 'stream_no_comm',      label: 'Без комментаторов', sub: '3 сцены', icon: SVG.nocomm, scenes: ['day', 'night', 'break'] },
+    { id: 'stream_judge_mic',    label: 'Судья-комментатор', sub: '4 сцены', icon: SVG.judge, scenes: ['day', 'night', 'comm', 'break'] },
+    { id: 'plates_only',         label: 'Только плашки', sub: '1 сцена', icon: SVG.plates, scenes: ['day'] },
+    { id: 'no_stream',           label: 'Без трансляции', sub: 'Протокол', icon: SVG.nostream, scenes: [] }
   ];
 
   const SCENE_TABS = [
-    { key: 'day',   label: 'День',    obsTitle: 'ML — День' },
-    { key: 'night', label: 'Ночь',    obsTitle: 'ML — Ночь' },
-    { key: 'comm',  label: 'Студия',  obsTitle: 'ML — Студия' },
-    { key: 'break', label: 'Перерыв', obsTitle: 'ML — Перерыв' }
+    { key: 'day',   label: 'День',    icon: SVG.day,    obsTitle: 'ML — День' },
+    { key: 'night', label: 'Ночь',    icon: SVG.night,  obsTitle: 'ML — Ночь' },
+    { key: 'comm',  label: 'Студия',  icon: SVG.studio, obsTitle: 'ML — Студия' },
+    { key: 'break', label: 'Перерыв', icon: SVG.brk,    obsTitle: 'ML — Перерыв' }
   ];
 
-  function defaultScenes(tableNum) {
+  function defaultScenes(tableNum, profileId) {
+    const prof = profileId || 'stream_commentators';
+    const commTitle = prof === 'stream_judge_mic' ? 'Судья' : 'Комментаторы';
+    const nightSlots = prof === 'stream_no_comm'
+      ? [
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.022, w: 0.244, h: 0.706, enabled: true, lock169: false }
+        ]
+      : [
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
+          { id: 'comm_cam', role: 'comm_cam', label: commTitle, x: 0.738, y: 0.022, w: 0.244, h: 0.244, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.280, w: 0.244, h: 0.448, enabled: true, lock169: false }
+        ];
     return {
       day: {
         slots: [{ id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0, y: 0, w: 1, h: 1, enabled: true, lock169: true, frameless: true }]
       },
-      night: {
-        slots: [
-          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
-          { id: 'comm_cam', role: 'comm_cam', label: 'Комментаторы', x: 0.738, y: 0.022, w: 0.244, h: 0.244, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.280, w: 0.244, h: 0.448, enabled: true, lock169: false }
-        ]
-      },
+      night: { slots: nightSlots },
       comm: {
         slots: [
-          { id: 'comm_cam', role: 'comm_cam', label: 'Студия аналитики', x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
+          { id: 'comm_cam', role: 'comm_cam', label: prof === 'stream_judge_mic' ? 'Судья · Аналитика' : 'Студия аналитики', x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
           { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.696, y: 0.092, w: 0.280, h: 0.280, enabled: true, lock169: true },
           { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.390, w: 0.280, h: 0.574, enabled: true, lock169: false }
         ]
@@ -48,58 +70,98 @@
     };
   }
 
+  function adaptScenesToProfile(scenesObj, tableNum, profileId) {
+    if (!scenesObj || !scenesObj.night) return;
+    const nSlots = Array.isArray(scenesObj.night.slots) ? scenesObj.night.slots : [];
+    const commSlot = nSlots.find(s => s.role === 'comm_cam');
+    const chatSlot = nSlots.find(s => s.role === 'chat_box');
+    if (profileId === 'stream_no_comm') {
+      if (commSlot) commSlot.enabled = false;
+      if (chatSlot && Math.abs((chatSlot.y || 0) - 0.28) < 0.06) {
+        chatSlot.y = 0.022;
+        chatSlot.h = 0.706;
+      }
+    } else {
+      if (!commSlot) {
+        nSlots.splice(1, 0, { id: 'comm_cam', role: 'comm_cam', label: profileId === 'stream_judge_mic' ? 'Судья' : 'Комментаторы', x: 0.738, y: 0.022, w: 0.244, h: 0.244, enabled: true, lock169: true });
+      } else {
+        commSlot.enabled = true;
+        commSlot.label = profileId === 'stream_judge_mic' ? 'Судья' : 'Комментаторы';
+      }
+      if (chatSlot && Math.abs((chatSlot.y || 0) - 0.022) < 0.04 && Math.abs((chatSlot.h || 0) - 0.706) < 0.05) {
+        chatSlot.y = 0.280;
+        chatSlot.h = 0.448;
+      }
+    }
+    if (scenesObj.comm && Array.isArray(scenesObj.comm.slots)) {
+      const cComm = scenesObj.comm.slots.find(s => s.role === 'comm_cam');
+      if (cComm) cComm.label = profileId === 'stream_judge_mic' ? 'Судья · Аналитика' : 'Студия аналитики';
+    }
+  }
+
   const css = document.createElement('style');
   css.textContent = [
-    '.mls-back { position:fixed; inset:0; z-index:9950; background:rgba(4,5,8,0.84); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:12px; }',
+    '.mls-back { position:fixed; inset:0; z-index:9950; background:rgba(4,5,8,0.82); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; padding:12px; }',
     '.mls-back.open { display:flex; }',
-    '.mls-win { width:min(1320px, 98vw); height:min(890px, 95vh); background:#0E1016; border:1px solid #232736; border-radius:10px; display:flex; flex-direction:column; overflow:hidden; color:#F1F5F9; box-shadow:0 28px 80px rgba(0,0,0,0.75); }',
-    '.mls-top { padding:10px 16px; border-bottom:1px solid #1E2230; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; background:#12151E; }',
-    '.mls-status-pill { font-size:11.5px; font-weight:600; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,0.06); color:#94A3B8; }',
-    '.mls-status-pill.ok { background:rgba(34,197,94,0.14); color:#4ADE80; border:1px solid rgba(34,197,94,0.34); }',
-    '.mls-prof-bar { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; padding:8px 16px; border-bottom:1px solid #1E2230; background:#0B0D12; flex-shrink:0; }',
-    '@media (max-width:900px) { .mls-prof-bar { grid-template-columns:repeat(2, 1fr); } }',
-    '.mls-prof-btn { padding:7px 10px; border-radius:6px; border:1px solid #1F2433; background:#131620; color:#CBD5E1; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:600; }',
-    '.mls-prof-btn.active { border-color:#C41E3A; background:rgba(196,30,58,0.18); color:#fff; }',
-    '.mls-prof-btn small { font-size:10px; color:#94A3B8; background:rgba(255,255,255,0.06); padding:1px 5px; border-radius:4px; }',
-    '.mls-body { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:1fr 375px; overflow:hidden; }',
+    '.mls-win { width:min(1260px, 98vw); height:min(860px, 95vh); background:#0E1015; border:1px solid rgba(255,255,255,0.12); border-radius:12px; display:flex; flex-direction:column; overflow:hidden; color:#F4F4F6; box-shadow:0 28px 80px rgba(0,0,0,0.78); }',
+    '.mls-top { padding:11px 16px; border-bottom:1px solid rgba(255,255,255,0.07); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; background:#11131A; flex-wrap:wrap; }',
+    '.mls-status-pill { font-size:11.5px; font-weight:600; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,0.06); color:#A0A6B4; }',
+    '.mls-status-pill.ok { background:rgba(16,185,129,0.14); color:#34D399; border:1px solid rgba(16,185,129,0.34); }',
+    '.mls-prof-bar { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; padding:8px 16px; border-bottom:1px solid rgba(255,255,255,0.07); background:#090A0D; flex-shrink:0; }',
+    '@media (max-width:920px) { .mls-prof-bar { grid-template-columns:repeat(2, 1fr); } }',
+    '.mls-prof-btn { padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.07); background:#11131A; color:#A0A6B4; cursor:pointer; text-align:left; display:flex; align-items:center; justify-content:space-between; gap:7px; font-size:12px; font-weight:600; transition:all .14s ease; }',
+    '.mls-prof-btn:hover { border-color:rgba(255,255,255,0.18); color:#F4F4F6; }',
+    '.mls-prof-btn.active { border-color:#F4F4F6; background:#181B25; color:#F4F4F6; }',
+    '.mls-prof-lbl { display:inline-flex; align-items:center; gap:7px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }',
+    '.mls-prof-btn small { font-size:10px; color:#A0A6B4; background:rgba(255,255,255,0.06); padding:2px 6px; border-radius:4px; flex-shrink:0; }',
+    '.mls-body { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:1fr 370px; overflow:hidden; }',
     '@media (max-width:980px) { .mls-body { grid-template-columns:1fr; overflow-y:auto; } }',
     '.mls-left { padding:12px 16px; display:flex; flex-direction:column; gap:10px; min-height:0; overflow-y:auto; }',
     '.mls-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }',
-    '.mls-tabs { display:inline-flex; gap:4px; background:#090B10; padding:3px; border-radius:7px; border:1px solid #1E2230; }',
-    '.mls-tab { height:28px; padding:0 12px; border-radius:5px; border:0; background:transparent; color:#94A3B8; font-size:12px; font-weight:600; cursor:pointer; }',
-    '.mls-tab.active { background:#C41E3A; color:#fff; }',
-    '.mls-stage-wrap { flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:300px; background:#07080C; border:1px solid #1D2130; border-radius:8px; padding:12px; position:relative; }',
-    '.mls-canvas { width:100%; max-width:820px; aspect-ratio:16 / 9; background:radial-gradient(circle at 18% 12%, rgba(196,30,58,0.15), transparent 55%), #0B0D14; border:1px solid #2A3042; position:relative; overflow:hidden; user-select:none; }',
-    '.mls-guide-v, .mls-guide-h { position:absolute; pointer-events:none; z-index:40; display:none; }',
-    '.mls-guide-v { top:0; bottom:0; width:1px; background:#E5A93C; box-shadow:0 0 6px #E5A33C; }',
-    '.mls-guide-h { left:0; right:0; height:1px; background:#E5A93C; box-shadow:0 0 6px #E5A33C; }',
-    '.mls-cards-zone { position:absolute; left:1.6%; right:1.6%; bottom:1.6%; height:22.5%; border:1px dashed rgba(229,169,60,0.38); background:rgba(229,169,60,0.05); display:flex; align-items:center; justify-content:center; font-size:11px; color:rgba(229,169,60,0.82); pointer-events:none; z-index:4; }',
-    '.mls-slot { position:absolute; border:1.5px solid #E5A93C; background:rgba(17,21,32,0.82); color:#F8FAFC; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:move; z-index:10; clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }',
-    '.mls-slot.active { border-color:#C41E3A; box-shadow:inset 0 0 0 1px #C41E3A; z-index:15; }',
-    '.mls-slot-title { font-size:12px; font-weight:700; pointer-events:none; }',
-    '.mls-slot-dim { font-size:10.5px; color:#94A3B8; font-variant-numeric:tabular-nums; pointer-events:none; margin-top:2px; }',
-    '.mls-handle { position:absolute; right:0; bottom:0; width:15px; height:15px; background:#C41E3A; cursor:nwse-resize; }',
-    '.mls-right { border-left:1px solid #1E2230; background:#11131B; padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; min-height:0; }',
-    '.mls-sec-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#E5A93C; margin-bottom:2px; }',
-    '.mls-fg { display:flex; flex-direction:column; gap:4px; }',
-    '.mls-fg label { font-size:11.5px; color:#CBD5E1; font-weight:500; display:flex; justify-content:space-between; align-items:center; }',
-    '.mls-inp, .mls-sel { width:100%; height:31px; border-radius:6px; border:1px solid #252A3A; background:#090B10; color:#F8FAFC; padding:0 9px; font-size:12px; }',
-    '.mls-inp:focus, .mls-sel:focus { outline:none; border-color:#C41E3A; }',
-    '.mls-btn { height:31px; padding:0 11px; border-radius:6px; border:1px solid #282E40; background:#171A24; color:#E2E8F0; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; flex-shrink:0; }',
-    '.mls-btn:hover { border-color:#3B435B; color:#fff; }',
-    '.mls-btn.primary { background:#C41E3A; border-color:#D93854; color:#fff; }',
-    '.mls-foot { padding:10px 16px; border-top:1px solid #1E2230; background:#12151E; display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:12px; flex-shrink:0; }',
-    '.mls-foot-left { display:flex; align-items:center; gap:8px; min-width:0; overflow:hidden; }',
-    '.mls-foot-msg { font-size:11.5px; color:#94A3B8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }',
-    '.mls-foot-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }'
+    '.mls-tabs { display:inline-flex; gap:3px; background:#090A0D; padding:3px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); }',
+    '.mls-tab { height:30px; padding:0 11px; border-radius:6px; border:0; background:transparent; color:#A0A6B4; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }',
+    '.mls-tab .ic { width:13.5px; height:13.5px; }',
+    '.mls-tab.active { background:#F4F4F6; color:#090A0D; font-weight:700; }',
+    '.mls-stage-wrap { flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:290px; background:#07080B; border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:12px; position:relative; }',
+    '.mls-canvas { width:100%; max-width:800px; aspect-ratio:16 / 9; background:radial-gradient(circle at 18% 12%, rgba(255,255,255,0.05), transparent 55%), #0B0D13; border:1px solid rgba(255,255,255,0.14); border-radius:6px; position:relative; overflow:hidden; user-select:none; }',
+    '.mls-guide-v, .mls-guide-h { position:absolute; pointer-events:none; z-index:40; display:none; background:#F4F4F6; }',
+    '.mls-guide-v { top:0; bottom:0; width:1px; }',
+    '.mls-guide-h { left:0; right:0; height:1px; }',
+    '.mls-cards-zone { position:absolute; left:1.6%; right:1.6%; bottom:1.6%; height:22.5%; border:1px dashed rgba(255,255,255,0.22); background:rgba(255,255,255,0.025); border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:11px; color:#A0A6B4; pointer-events:none; z-index:4; }',
+    '.mls-slot { position:absolute; border:1.5px solid rgba(244,244,246,0.45); background:rgba(20,23,33,0.86); color:#F4F4F6; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:move; z-index:10; border-radius:6px; }',
+    '.mls-slot.active { border-color:#F4F4F6; box-shadow:0 0 0 1px #F4F4F6; z-index:15; }',
+    '.mls-slot-title { font-size:12px; font-weight:600; pointer-events:none; }',
+    '.mls-slot-dim { font-size:10.5px; color:#A0A6B4; font-variant-numeric:tabular-nums; pointer-events:none; margin-top:2px; }',
+    '.mls-handle { position:absolute; right:0; bottom:0; width:14px; height:14px; background:#F4F4F6; border-top-left-radius:4px; cursor:nwse-resize; }',
+    '.mls-right { border-left:1px solid rgba(255,255,255,0.07); background:#101217; display:flex; flex-direction:column; min-height:0; }',
+    '.mls-rtabs { display:grid; grid-template-columns:repeat(3, 1fr); border-bottom:1px solid rgba(255,255,255,0.07); background:#0B0D11; padding:5px; gap:4px; flex-shrink:0; }',
+    '.mls-rtab { height:32px; border:none; border-radius:6px; background:transparent; color:#A0A6B4; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }',
+    '.mls-rtab .ic { width:14px; height:14px; }',
+    '.mls-rtab.active { background:#181C26; color:#F4F4F6; }',
+    '.mls-rbody { padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:11px; flex:1 1 auto; }',
+    '.mls-fg { display:flex; flex-direction:column; gap:5px; }',
+    '.mls-fg label { font-size:12px; color:#A0A6B4; font-weight:500; display:flex; align-items:center; gap:4px; }',
+    '.mls-inp, .mls-sel { width:100%; height:34px; border-radius:7px; border:1px solid rgba(255,255,255,0.12); background:#090A0D; color:#F4F4F6; padding:0 10px; font-size:12.5px; outline:none; }',
+    '.mls-inp:focus, .mls-sel:focus { border-color:rgba(244,244,246,0.45); }',
+    '.mls-chk-card { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); background:#090A0D; cursor:pointer; font-size:12.5px; color:#F4F4F6; }',
+    '.mls-btn { height:32px; padding:0 11px; border-radius:7px; border:1px solid rgba(255,255,255,0.10); background:#161922; color:#F4F4F6; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; flex-shrink:0; }',
+    '.mls-btn:hover { background:#1E222E; border-color:rgba(255,255,255,0.18); }',
+    '.mls-btn.primary { background:#F4F4F6; border-color:#F4F4F6; color:#090A0D; font-weight:600; }',
+    '.mls-btn.primary:hover { background:#FFFFFF; border-color:#FFFFFF; }',
+    '.mls-foot { padding:10px 16px; border-top:1px solid rgba(255,255,255,0.07); background:#11131A; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-shrink:0; flex-wrap:wrap; }',
+    '.mls-foot-msg { font-size:12px; color:#A0A6B4; }'
   ].join('\n');
   document.head.appendChild(css);
 
   let state = {
     open: false,
+    rightTab: 'devices',
     tournamentId: '',
     tournamentName: '',
     logoUrl: '',
+    overlaySettings: {},
+    holiday_mode: false,
+    night_cams_swapped: false,
     totalTables: 1,
     tableNum: 1,
     activeScene: 'night',
@@ -107,40 +169,14 @@
     snapEnabled: true,
     lock169Global: true,
     profile: 'stream_commentators',
-    buildMode: 'safe_ml',
-    obs: {
-      obsConnected: false,
-      bridgeOnline: false,
-      scenes: [],
-      inputs: [],
-      audioInputs: [],
-      videoSettings: { baseWidth: 2560, baseHeight: 1440 }
-    },
-    sources: {
-      table_cam: '',
-      comm_cam: '',
-      chat_source: '',
-      table_audio: '',
-      comm_mic: '',
-      bg_music: '',
-      bg_music_db: -18,
-      night_delay_sec: 1.5
-    },
-    stinger: {
-      major_ms: 1200,
-      dn_ms: 600
-    },
-    chat: {
-      mode: 'builtin',
-      twitch_channel: '',
-      youtube_url: '',
-      vk_channel: '',
-      widget_url: ''
-    },
+    obs: { obsConnected: false, bridgeOnline: false, scenes: [], inputs: [], audioInputs: [], videoSettings: { baseWidth: 2560, baseHeight: 1440 } },
+    sources: { table_cam: '', comm_cam: '', chat_source: '', table_audio: '', comm_mic: '', bg_music: '', bg_music_db: -18, night_delay_sec: 0 },
+    stinger: { major_ms: 1200, dn_ms: 600 },
+    chat: { mode: 'builtin', twitch_channel: '', youtube_url: '', vk_channel: '', widget_url: '' },
     auto_logo_palette: true,
     hide_standings: false,
     cut_radius: 14,
-    scenes: defaultScenes(1)
+    scenes: defaultScenes(1, 'stream_commentators')
   };
 
   let sock = null;
@@ -168,8 +204,10 @@
         nightDelaySec: Number(state.sources.night_delay_sec) || 0,
         tableAudioInput: state.sources.table_audio || '',
         judgeMicInput: state.sources.comm_mic || '',
-        majorStingerMs: Number(state.stinger.major_ms) || 1500,
-        dnStingerMs: Number(state.stinger.dn_ms) || 560
+        bgMusicInput: state.sources.bg_music || '',
+        bgMusicDb: Number(state.sources.bg_music_db) || -18,
+        majorStingerMs: Number(state.stinger.major_ms) || 1200,
+        dnStingerMs: Number(state.stinger.dn_ms) || 600
       };
       localStorage.setItem(AUTOPILOT_KEY, JSON.stringify(next));
       window.dispatchEvent(new CustomEvent('ml:obs-profile-changed', { detail: next }));
@@ -183,12 +221,10 @@
       const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
       sock = window.io(socketUrl, { auth: { token: API.getToken() }, transports: ['websocket', 'polling'] });
     }
-    if (!sock || sock._mlsBoundV28) return;
-    sock._mlsBoundV28 = true;
-
+    if (!sock || sock._mlsBoundV39) return;
+    sock._mlsBoundV39 = true;
     const tok = API.getToken();
     if (tok) sock.emit('authenticate', tok);
-
     sock.on('obs_status', (st) => {
       if (!st) return;
       state.obs = { ...state.obs, ...st, videoSettings: st.videoSettings || state.obs.videoSettings };
@@ -205,7 +241,7 @@
       if (g) state.sources.table_cam = g;
     }
     if (!state.sources.comm_cam || /^фон|bg|муз|микрофон|mic/i.test(state.sources.comm_cam)) {
-      const g = ins.find(n => !(/фон|bg|муз|music|микрофон|mic|звук/i.test(n)) && (/веб|cam|комм|comm|студ/i.test(n)));
+      const g = ins.find(n => !(/фон|bg|муз|music|микрофон|mic|звук/i.test(n)) && (/веб|cam|комм|comm|студ|судь/i.test(n)));
       if (g) state.sources.comm_cam = g;
     }
     if (!state.sources.table_audio) {
@@ -213,7 +249,7 @@
       if (g) state.sources.table_audio = g;
     }
     if (!state.sources.comm_mic) {
-      const g = aud.find(n => /микрофон|mic|комм|петли/i.test(n));
+      const g = aud.find(n => /микрофон|mic|комм|судь|петли/i.test(n));
       if (g) state.sources.comm_mic = g;
     }
     if (!state.sources.bg_music) {
@@ -229,22 +265,72 @@
       const reqId = 'rpc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       let done = false;
       const finish = (res) => { if (!done) { done = true; resolve(res || { ok: false, error: 'Нет ответа' }); } };
-      const timer = setTimeout(() => finish({ ok: false, error: 'Таймаут ответа от OBS Bridge' }), 8500);
+      const timer = setTimeout(() => finish({ ok: false, error: 'Таймаут OBS Bridge' }), 8500);
       sock.emit('obs_rpc', { reqId, method, ...extra }, (ackRes) => { clearTimeout(timer); finish(ackRes); });
     });
   }
 
+  function swapNightCamerasInState() {
+    const sc = state.scenes && state.scenes.night;
+    if (!sc || !Array.isArray(sc.slots)) return false;
+    const tSlot = sc.slots.find(s => s.role === 'table_cam' && s.enabled !== false);
+    const cSlot = sc.slots.find(s => s.role === 'comm_cam' && s.enabled !== false);
+    if (!tSlot || !cSlot) return false;
+    const tmp = { x: tSlot.x, y: tSlot.y, w: tSlot.w, h: tSlot.h };
+    tSlot.x = cSlot.x; tSlot.y = cSlot.y; tSlot.w = cSlot.w; tSlot.h = cSlot.h;
+    cSlot.x = tmp.x; cSlot.y = tmp.y; cSlot.w = tmp.w; cSlot.h = tmp.h;
+    state.night_cams_swapped = cSlot.w > tSlot.w;
+    return true;
+  }
+
+  async function pushNightCameraTransformsToObs() {
+    if (!state.obs.obsConnected) return;
+    const baseW = Number(state.obs.videoSettings?.baseWidth) || 2560;
+    const baseH = Number(state.obs.videoSettings?.baseHeight) || 1440;
+    const suffix = state.tableNum > 1 ? (' · Стол ' + state.tableNum) : '';
+    const sceneName = 'ML — Ночь' + suffix;
+    const listRes = await callObsRpc('obs_call', { requestType: 'GetSceneItemList', requestData: { sceneName } });
+    const items = (listRes.ok && listRes.data && Array.isArray(listRes.data.sceneItems)) ? listRes.data.sceneItems : [];
+    const sc = state.scenes.night;
+    if (!sc || !Array.isArray(sc.slots)) return;
+    for (const sl of sc.slots) {
+      if (sl.enabled === false) continue;
+      const srcName = sl.role === 'table_cam' ? state.sources.table_cam : (sl.role === 'comm_cam' ? state.sources.comm_cam : '');
+      const found = srcName ? items.find(i => i.sourceName === srcName) : null;
+      if (found) {
+        await callObsRpc('obs_call', {
+          requestType: 'SetSceneItemTransform',
+          requestData: {
+            sceneName,
+            sceneItemId: found.sceneItemId,
+            sceneItemTransform: {
+              positionX: Math.round(sl.x * baseW),
+              positionY: Math.round(sl.y * baseH),
+              rotation: 0, alignment: 5,
+              boundsType: 'OBS_BOUNDS_SCALE_OUTER',
+              boundsAlignment: 0,
+              boundsWidth: Math.max(32, Math.round(sl.w * baseW)),
+              boundsHeight: Math.max(32, Math.round(sl.h * baseH)),
+              cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0
+            }
+          }
+        });
+      }
+    }
+  }
+
   function buildPayload() {
+    adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
+    const effectiveDb = state.profile === 'stream_judge_mic' ? -10 : (typeof state.sources.bg_music_db === 'number' ? state.sources.bg_music_db : -18);
     return {
-      version: 4,
+      version: 5,
       profile: state.profile,
       cut_radius: Number(state.cut_radius) || 14,
       auto_logo_palette: state.auto_logo_palette !== false,
       hide_standings: Boolean(state.hide_standings),
-      stinger: {
-        major_ms: Number(state.stinger.major_ms) || 1500,
-        dn_ms: Number(state.stinger.dn_ms) || 560
-      },
+      holiday_mode: Boolean(state.holiday_mode),
+      night_cams_swapped: Boolean(state.night_cams_swapped),
+      stinger: { major_ms: Number(state.stinger.major_ms) || 1200, dn_ms: Number(state.stinger.dn_ms) || 600 },
       chat: {
         mode: state.chat.mode || 'builtin',
         twitch_channel: (state.chat.twitch_channel || '').trim(),
@@ -255,10 +341,11 @@
       sources: {
         table_cam: state.sources.table_cam || '',
         comm_cam: state.sources.comm_cam || '',
+        chat_source: state.sources.chat_source || '',
         table_audio: state.sources.table_audio || '',
         comm_mic: state.sources.comm_mic || '',
         bg_music: state.sources.bg_music || '',
-        bg_music_db: typeof state.sources.bg_music_db === 'number' ? state.sources.bg_music_db : -24,
+        bg_music_db: effectiveDb,
         night_delay_sec: Number(state.sources.night_delay_sec) || 0
       },
       scenes: state.scenes
@@ -272,36 +359,39 @@
     try {
       const payload = buildPayload();
       await API.updateTournamentSceneLayouts(state.tournamentId, payload);
+      // Также синхронизируем holiday_mode в overlay_settings (для шапки Санты на логотипе плашек и стингера!)
+      if (Boolean(state.overlaySettings?.holiday_mode) !== Boolean(state.holiday_mode)) {
+        const nextOv = { ...(state.overlaySettings || {}), holiday_mode: Boolean(state.holiday_mode) };
+        state.overlaySettings = nextOv;
+        await API.updateTournament(state.tournamentId, { overlay_theme: 'obsidian', overlay_settings: nextOv }).catch(() => {});
+      }
       if (sock) {
         sock.emit('sync_youtube_chat_watch', {
           tournamentId: state.tournamentId,
           youtubeUrl: payload.chat.mode === 'builtin' ? payload.chat.youtube_url : ''
         });
       }
-      if (!silent) UI.showToast('Настройки сцен, стингеров и мультичата сохранены');
-      if (msgEl) { msgEl.style.color = '#4ADE80'; msgEl.textContent = '✓ Сохранено и применено на все открытые сцены эфира'; }
+      if (!silent) UI.showToast('Сохранено и применено в эфир');
+      if (msgEl) { msgEl.style.color = '#34D399'; msgEl.textContent = '✓ Применено на все сцены эфира'; }
     } catch (err) {
-      if (!silent) UI.showToast('Ошибка сохранения: ' + err.message, 'error');
-      if (msgEl) { msgEl.style.color = '#F87171'; msgEl.textContent = 'Ошибка сохранения: ' + err.message; }
+      if (!silent) UI.showToast('Ошибка: ' + err.message, 'error');
+      if (msgEl) { msgEl.style.color = '#FB7185'; msgEl.textContent = 'Ошибка: ' + err.message; }
     }
   }
 
-  // ================== АВТО-СБОРЩИК OBS STUDIO (60 FPS + МИКРОФОН + ФОНОВАЯ МУЗЫКА + ОЧИСТКА ЧАТА STREAMELEMENTS) ==================
   async function assembleAllInObs() {
     const btn = backEl.querySelector('#mlsBuildObsBtn');
     const msgEl = backEl.querySelector('#mlsFootMsg');
-    const setStatus = (txt, isErr) => {
-      if (msgEl) { msgEl.textContent = txt; msgEl.style.color = isErr ? '#F87171' : '#94A3B8'; }
-    };
+    const setStatus = (txt, isErr) => { if (msgEl) { msgEl.textContent = txt; msgEl.style.color = isErr ? '#FB7185' : '#A0A6B4'; } };
 
     btn.disabled = true;
-    btn.textContent = 'Сборка 30 FPS...';
+    btn.textContent = 'Сборка в OBS...';
     await saveLayoutsToServer(true);
 
     const teleRes = await callObsRpc('get_full_telemetry');
     if (!teleRes.ok || !teleRes.data || !teleRes.data.obsConnected) {
       btn.disabled = false;
-      btn.textContent = 'Собрать сцены и стингеры в OBS';
+      btn.textContent = 'Собрать сцены в OBS';
       const errText = (teleRes.data && teleRes.data.lastError) || teleRes.error || 'Док-панель OBS не подключена';
       setStatus(errText, true);
       UI.showToast(errText, 'error');
@@ -317,8 +407,8 @@
     const targetSceneKeys = activeProf.scenes;
     if (!targetSceneKeys.length) {
       btn.disabled = false;
-      btn.textContent = 'Собрать сцены и стингеры в OBS';
-      UI.showToast('В режиме «Без трансляции» сцены в OBS не требуются');
+      btn.textContent = 'Собрать сцены в OBS';
+      UI.showToast('В режиме «Без трансляции» сцены OBS не нужны');
       return;
     }
 
@@ -330,7 +420,7 @@
       for (const scKey of targetSceneKeys) {
         const tabMeta = SCENE_TABS.find(t => t.key === scKey);
         const sceneName = tabMeta.obsTitle + suffix;
-        setStatus('Настройка 30 FPS «' + sceneName + '»...', false);
+        setStatus('Настройка «' + sceneName + '»...', false);
 
         if (!existingScenes.has(sceneName)) {
           await callObsRpc('obs_call', { requestType: 'CreateScene', requestData: { sceneName } });
@@ -342,7 +432,6 @@
         const itemMap = new Map();
         for (const it of sceneItems) itemMap.set(it.sourceName, it.sceneItemId);
 
-        // Принудительно вычищаем из сцены старый браузерный источник "чат" (StreamElements), если включён встроенный чат или виджет URL!
         if (state.chat.mode !== 'obs_source') {
           for (const [srcName, itemId] of itemMap.entries()) {
             if (/^чат$/i.test(srcName) || /streamelements/i.test(srcName)) {
@@ -353,26 +442,12 @@
         }
 
         const ensureBrowserLayer = async (inputName, url) => {
-          // Строго нативные 30 FPS под холст трансляции 2560x1440!
-          const settings = {
-            url,
-            width: baseW,
-            height: baseH,
-            fps_custom: true,
-            fps: 30,
-            reroute_audio: false,
-            shutdown: false,
-            restart_when_active: false
-          };
+          const settings = { url, width: baseW, height: baseH, fps_custom: true, fps: 30, reroute_audio: false, shutdown: false, restart_when_active: false };
           let sceneItemId = itemMap.get(inputName);
           if (!sceneItemId) {
-            const createRes = await callObsRpc('obs_call', {
-              requestType: 'CreateInput',
-              requestData: { sceneName, inputName, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true }
-            });
-            if (createRes.ok && createRes.data) {
-              sceneItemId = createRes.data.sceneItemId;
-            } else {
+            const createRes = await callObsRpc('obs_call', { requestType: 'CreateInput', requestData: { sceneName, inputName, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true } });
+            if (createRes.ok && createRes.data) sceneItemId = createRes.data.sceneItemId;
+            else {
               await callObsRpc('obs_call', { requestType: 'SetInputSettings', requestData: { inputName, inputSettings: settings, overlay: true } });
               const addRes = await callObsRpc('obs_call', { requestType: 'CreateSceneItem', requestData: { sceneName, sourceName: inputName, sceneItemEnabled: true } });
               if (addRes.ok && addRes.data) sceneItemId = addRes.data.sceneItemId;
@@ -384,15 +459,7 @@
           if (sceneItemId) {
             await callObsRpc('obs_call', {
               requestType: 'SetSceneItemTransform',
-              requestData: {
-                sceneName,
-                sceneItemId,
-                sceneItemTransform: {
-                  positionX: 0, positionY: 0, rotation: 0, alignment: 5,
-                  boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0,
-                  boundsWidth: baseW, boundsHeight: baseH
-                }
-              }
+              requestData: { sceneName, sceneItemId, sceneItemTransform: { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: baseW, boundsHeight: baseH } }
             });
             await callObsRpc('obs_call', { requestType: 'SetSceneItemEnabled', requestData: { sceneName, sceneItemId, sceneItemEnabled: true } });
           }
@@ -404,26 +471,17 @@
           let sceneItemId = itemMap.get(sourceName);
           if (!sceneItemId) {
             const addRes = await callObsRpc('obs_call', { requestType: 'CreateSceneItem', requestData: { sceneName, sourceName, sceneItemEnabled: true } });
-            if (addRes.ok && addRes.data) {
-              sceneItemId = addRes.data.sceneItemId;
-              itemMap.set(sourceName, sceneItemId);
-            }
+            if (addRes.ok && addRes.data) { sceneItemId = addRes.data.sceneItemId; itemMap.set(sourceName, sceneItemId); }
           }
           if (sceneItemId && rectNorm) {
-            const pxX = Math.round(rectNorm.x * baseW);
-            const pxY = Math.round(rectNorm.y * baseH);
-            const pxW = Math.max(32, Math.round(rectNorm.w * baseW));
-            const pxH = Math.max(32, Math.round(rectNorm.h * baseH));
             await callObsRpc('obs_call', {
               requestType: 'SetSceneItemTransform',
               requestData: {
-                sceneName,
-                sceneItemId,
+                sceneName, sceneItemId,
                 sceneItemTransform: {
-                  positionX: pxX, positionY: pxY, rotation: 0, alignment: 5,
-                  boundsType: stretchInner ? 'OBS_BOUNDS_SCALE_INNER' : 'OBS_BOUNDS_SCALE_OUTER',
-                  boundsAlignment: 0,
-                  boundsWidth: pxW, boundsHeight: pxH,
+                  positionX: Math.round(rectNorm.x * baseW), positionY: Math.round(rectNorm.y * baseH), rotation: 0, alignment: 5,
+                  boundsType: stretchInner ? 'OBS_BOUNDS_SCALE_INNER' : 'OBS_BOUNDS_SCALE_OUTER', boundsAlignment: 0,
+                  boundsWidth: Math.max(32, Math.round(rectNorm.w * baseW)), boundsHeight: Math.max(32, Math.round(rectNorm.h * baseH)),
                   cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0
                 }
               }
@@ -433,51 +491,46 @@
           return sceneItemId;
         };
 
-        // Подключение аудио-источника (Микрофон комментаторов или Фоновая музыка) прямо в сцену OBS!
-        const ensureAudioSourceInScene = async (audioName, volumeDb = null) => {
+        const ensureAudioSourceInScene = async (audioName, volumeDb = null, startMuted = false) => {
           if (!audioName || !allKnownInputs.has(audioName)) return null;
           let sceneItemId = itemMap.get(audioName);
           if (!sceneItemId) {
             const addRes = await callObsRpc('obs_call', { requestType: 'CreateSceneItem', requestData: { sceneName, sourceName: audioName, sceneItemEnabled: true } });
-            if (addRes.ok && addRes.data) {
-              sceneItemId = addRes.data.sceneItemId;
-              itemMap.set(audioName, sceneItemId);
-            }
+            if (addRes.ok && addRes.data) { sceneItemId = addRes.data.sceneItemId; itemMap.set(audioName, sceneItemId); }
           } else {
             await callObsRpc('obs_call', { requestType: 'SetSceneItemEnabled', requestData: { sceneName, sceneItemId, sceneItemEnabled: true } });
           }
           if (typeof volumeDb === 'number') {
             await callObsRpc('obs_call', { requestType: 'SetInputVolume', requestData: { inputName: audioName, inputVolumeDb: volumeDb } });
           }
-          await callObsRpc('obs_call', { requestType: 'SetInputMute', requestData: { inputName: audioName, inputMuted: false } });
+          await callObsRpc('obs_call', { requestType: 'SetInputMute', requestData: { inputName: audioName, inputMuted: Boolean(startMuted) } });
           return sceneItemId;
         };
 
         const orderedBottomToTop = [];
-        const scObj = state.scenes[scKey] || defaultScenes(state.tableNum)[scKey];
+        const scObj = state.scenes[scKey] || defaultScenes(state.tableNum, state.profile)[scKey];
         const slots = (scObj.slots || []).filter(s => s.enabled !== false);
+        const hasCommSlot = slots.some(s => s.role === 'comm_cam');
 
         const expectedPlayersName = 'ML_Players_' + scKey + '_T' + state.tableNum;
         const keepSet = new Set([
-          state.sources.table_cam, state.sources.comm_cam,
+          state.sources.table_cam,
+          hasCommSlot ? state.sources.comm_cam : '',
           state.chat.mode === 'obs_source' ? state.sources.chat_source : '',
-          state.sources.comm_mic, state.sources.bg_music,
+          (scKey === 'comm' || (scKey === 'night' && state.profile === 'stream_commentators')) ? state.sources.comm_mic : '',
+          state.sources.bg_music,
           'ML_Frame_' + scKey + '_T' + state.tableNum,
           expectedPlayersName,
           'ML_Stinger_T' + state.tableNum
         ].filter(Boolean));
+
         for (const [sName, sId] of Array.from(itemMap.entries())) {
           const isDupPlayers = /^ML_Players_/i.test(sName) && sName !== expectedPlayersName;
-          const isStaleBgOrCam = /^фон/i.test(sName) || /^ML_BG_/i.test(sName) || (!keepSet.has(sName) && /веб|комм|стол|srt/i.test(sName));
+          const isStaleBgOrCam = /^фон/i.test(sName) || /^ML_BG_/i.test(sName) || (!keepSet.has(sName) && /веб|комм|стол|srt|судь/i.test(sName));
           if (sName === ('ML_Players_T' + state.tableNum) || isDupPlayers || isStaleBgOrCam) {
             await callObsRpc('obs_call', { requestType: 'RemoveSceneItem', requestData: { sceneName, sceneItemId: sId } });
             itemMap.delete(sName);
           }
-        }
-        const legacyBgName = 'ML_BG_' + scKey + '_T' + state.tableNum;
-        if (itemMap.has(legacyBgName)) {
-          await callObsRpc('obs_call', { requestType: 'RemoveSceneItem', requestData: { sceneName, sceneItemId: itemMap.get(legacyBgName) } });
-          itemMap.delete(legacyBgName);
         }
 
         for (const sl of slots) {
@@ -493,58 +546,48 @@
           }
         }
 
-        // Автоматически подключаем Микрофон комментаторов в сцены НОЧЬ и СТУДИЯ!
-        if ((scKey === 'night' || scKey === 'comm') && state.sources.comm_mic) {
-          await ensureAudioSourceInScene(state.sources.comm_mic, null);
+        // В сценарии «Судья-комментатор» на сцене НОЧЬ все микрофоны выключены (только музыка -10 dB); на Студии микрофон судьи включён
+        if (state.sources.comm_mic) {
+          if (scKey === 'comm') {
+            await ensureAudioSourceInScene(state.sources.comm_mic, null, false);
+          } else if (scKey === 'night' && state.profile === 'stream_commentators') {
+            await ensureAudioSourceInScene(state.sources.comm_mic, null, false);
+          } else if (scKey === 'night' && state.profile === 'stream_judge_mic') {
+            await callObsRpc('obs_call', { requestType: 'SetInputMute', requestData: { inputName: state.sources.comm_mic, inputMuted: true } });
+          }
         }
 
-        // Автоматически подключаем Фоновую тихую музыку в сцены НОЧЬ и ПЕРЕРЫВ с заданной громкостью в dB!
+        // Фоновая музыка OBS (в режиме «Судья-комментатор» фиксированно -10 dB ночью)
         if ((scKey === 'night' || scKey === 'break') && state.sources.bg_music) {
-          const dbVal = Math.max(-60, Math.min(0, Number(state.sources.bg_music_db) || -18));
-          await ensureAudioSourceInScene(state.sources.bg_music, dbVal);
+          const targetDb = state.profile === 'stream_judge_mic' ? -10 : Math.max(-60, Math.min(0, Number(state.sources.bg_music_db) || -18));
+          await ensureAudioSourceInScene(state.sources.bg_music, targetDb, false);
         }
 
         if (scKey !== 'day') {
-          const frId = await ensureBrowserLayer(
-            'ML_Frame_' + scKey + '_T' + state.tableNum,
-            origin + '/overlay/scene.html?tournament=' + encodeURIComponent(state.tournamentId) + '&scene=' + scKey + '&table=' + state.tableNum + '&layer=stage'
-          );
+          const frId = await ensureBrowserLayer('ML_Frame_' + scKey + '_T' + state.tableNum, origin + '/overlay/scene.html?tournament=' + encodeURIComponent(state.tournamentId) + '&scene=' + scKey + '&table=' + state.tableNum + '&layer=stage');
           if (frId) orderedBottomToTop.push(frId);
         }
-
         if (scKey === 'day' || scKey === 'night') {
           const extraLayout = scKey === 'night' ? '&layout=night_split' : '';
-          const plId = await ensureBrowserLayer(
-            'ML_Players_' + scKey + '_T' + state.tableNum,
-            origin + '/overlay/index.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum + '&game=1' + extraLayout
-          );
+          const plId = await ensureBrowserLayer(expectedPlayersName, origin + '/overlay/index.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum + '&game=1' + extraLayout);
           if (plId) orderedBottomToTop.push(plId);
         }
-
-        const stId = await ensureBrowserLayer(
-          'ML_Stinger_T' + state.tableNum,
-          origin + '/overlay/stinger.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum
-        );
+        const stId = await ensureBrowserLayer('ML_Stinger_T' + state.tableNum, origin + '/overlay/stinger.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum);
         if (stId) orderedBottomToTop.push(stId);
 
         for (let idx = 0; idx < orderedBottomToTop.length; idx++) {
-          await callObsRpc('obs_call', {
-            requestType: 'SetSceneItemIndex',
-            requestData: { sceneName, sceneItemId: orderedBottomToTop[idx], sceneItemIndex: idx }
-          });
+          await callObsRpc('obs_call', { requestType: 'SetSceneItemIndex', requestData: { sceneName, sceneItemId: orderedBottomToTop[idx], sceneItemIndex: idx } });
         }
       }
 
-      btn.disabled = false;
-      btn.textContent = 'Собрать сцены и стингеры в OBS';
-      setStatus('✓ Сцены 30 FPS, микрофоны, музыка и стингеры успешно собраны в OBS!', false);
-      if (msgEl) msgEl.style.color = '#4ADE80';
-      UI.showToast('Сцены 30 FPS успешно собраны в OBS Studio!');
+      setStatus('✓ Сцены OBS собраны (30 FPS · 2K)', false);
+      UI.showToast('Сцены в OBS успешно собраны');
     } catch (err) {
+      setStatus('Ошибка сборки: ' + err.message, true);
+      UI.showToast('Ошибка: ' + err.message, 'error');
+    } finally {
       btn.disabled = false;
-      btn.textContent = 'Собрать сцены и стингеры в OBS';
-      setStatus('Ошибка сборки: ' + (err.message || err), true);
-      UI.showToast('Ошибка сборки OBS: ' + (err.message || err), 'error');
+      btn.textContent = 'Собрать сцены в OBS';
     }
   }
 
@@ -553,13 +596,13 @@
     const pill = backEl.querySelector('#mlsObsPill');
     if (!pill) return;
     if (state.obs.obsConnected) {
-      const w = state.obs.videoSettings?.baseWidth || 1920;
-      const h = state.obs.videoSettings?.baseHeight || 1080;
+      const w = state.obs.videoSettings?.baseWidth || 2560;
+      const h = state.obs.videoSettings?.baseHeight || 1440;
       pill.className = 'mls-status-pill ok';
-      pill.textContent = '● OBS подключён · ' + w + '×' + h + ' · 30 FPS';
+      pill.textContent = '● OBS · ' + w + '×' + h;
     } else {
       pill.className = 'mls-status-pill';
-      pill.textContent = '○ Ожидание OBS Dock';
+      pill.textContent = '○ Ожидание OBS';
     }
   }
 
@@ -574,14 +617,14 @@
     if (!canvas) return;
     const baseW = state.obs.videoSettings?.baseWidth || 2560;
     const baseH = state.obs.videoSettings?.baseHeight || 1440;
-
-    const sc = state.scenes[state.activeScene] || defaultScenes(state.tableNum)[state.activeScene];
+    adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
+    const sc = state.scenes[state.activeScene] || defaultScenes(state.tableNum, state.profile)[state.activeScene];
     const slots = (sc.slots || []).filter(s => s.enabled !== false);
 
     canvas.innerHTML =
       '<div class="mls-guide-v" id="mlsGuideV"></div>' +
       '<div class="mls-guide-h" id="mlsGuideH"></div>' +
-      (state.activeScene === 'night' ? '<div class="mls-cards-zone">Полоса 10 карточек игроков (поверх видео внизу кадра)</div>' : '');
+      (state.activeScene === 'night' ? '<div class="mls-cards-zone">10 карточек игроков внизу кадра</div>' : '');
 
     for (const sl of slots) {
       const el = document.createElement('div');
@@ -590,16 +633,13 @@
       el.style.top = (sl.y * 100) + '%';
       el.style.width = (sl.w * 100) + '%';
       el.style.height = (sl.h * 100) + '%';
-
       const pxW = Math.round(sl.w * baseW);
       const pxH = Math.round(sl.h * baseH);
       const isFullDay = state.activeScene === 'day' && sl.w >= 0.99 && sl.h >= 0.99;
-
       el.innerHTML =
         '<div class="mls-slot-title">' + UI.escapeHtml(sl.label || sl.id) + '</div>' +
-        '<div class="mls-slot-dim">' + pxW + '×' + pxH + (sl.lock169 ? ' · 16:9' : '') + '</div>' +
+        '<div class="mls-slot-dim">' + pxW + '×' + pxH + '</div>' +
         (isFullDay ? '' : '<div class="mls-handle" data-resize="1"></div>');
-
       el.addEventListener('pointerdown', (ev) => startDragOrResize(ev, sl, canvas));
       canvas.appendChild(el);
     }
@@ -607,58 +647,46 @@
 
   function startDragOrResize(ev, slot, canvas) {
     if (state.activeScene === 'day' && slot.w >= 0.99 && slot.h >= 0.99) return;
-    ev.preventDefault();
-    ev.stopPropagation();
+    ev.preventDefault(); ev.stopPropagation();
     state.selectedSlotId = slot.id;
-
     const slotEl = ev.currentTarget;
     Array.from(canvas.querySelectorAll('.mls-slot')).forEach(n => n.classList.toggle('active', n === slotEl));
-
     const isResize = Boolean(ev.target && ev.target.dataset && ev.target.dataset.resize);
     const rect = canvas.getBoundingClientRect();
     const startX = ev.clientX, startY = ev.clientY;
     const orig = { x: slot.x, y: slot.y, w: slot.w, h: slot.h };
     const baseW = state.obs.videoSettings?.baseWidth || 2560;
     const baseH = state.obs.videoSettings?.baseHeight || 1440;
-
     const guideV = canvas.querySelector('#mlsGuideV');
     const guideH = canvas.querySelector('#mlsGuideH');
     const dimEl = slotEl.querySelector('.mls-slot-dim');
     const sc = state.scenes[state.activeScene];
     const otherSlots = (sc.slots || []).filter(s => s.enabled !== false && s.id !== slot.id);
-
-    if (slotEl.setPointerCapture) {
-      try { slotEl.setPointerCapture(ev.pointerId); } catch (_) {}
-    }
+    if (slotEl.setPointerCapture) { try { slotEl.setPointerCapture(ev.pointerId); } catch (_) {} }
 
     const onMove = (me) => {
       const dx = (me.clientX - startX) / rect.width;
       const dy = (me.clientY - startY) / rect.height;
       const snapOn = state.snapEnabled && !me.altKey;
       const SNAP_T = 0.015;
-
       let vLine = null, hLine = null;
-
       if (!isResize) {
         let nx = Math.max(0, Math.min(1 - slot.w, orig.x + dx));
         let ny = Math.max(0, Math.min(1 - slot.h, orig.y + dy));
-
         if (snapOn) {
-          const xTargets = [0, 0.018, 0.028, 0.5, 0.972, 0.982, 1];
-          const yTargets = [0, 0.026, 0.102, 0.108, 0.5, 0.732, 0.95, 1];
+          const xTargets = [0, 0.018, 0.024, 0.5, 0.976, 0.982, 1];
+          const yTargets = [0, 0.022, 0.092, 0.5, 0.728, 0.96, 1];
           for (const o of otherSlots) {
             xTargets.push(o.x, o.x + o.w, o.x + o.w + 0.016, o.x - 0.016);
-            yTargets.push(o.y, o.y + o.h, o.y + o.h + 0.020, o.y - 0.020);
+            yTargets.push(o.y, o.y + o.h, o.y + o.h + 0.018, o.y - 0.018);
           }
           for (const tx of xTargets) {
             if (Math.abs(nx - tx) < SNAP_T) { nx = tx; vLine = tx; break; }
             if (Math.abs((nx + slot.w) - tx) < SNAP_T) { nx = tx - slot.w; vLine = tx; break; }
-            if (Math.abs((nx + slot.w / 2) - tx) < SNAP_T) { nx = tx - slot.w / 2; vLine = tx; break; }
           }
           for (const ty of yTargets) {
             if (Math.abs(ny - ty) < SNAP_T) { ny = ty; hLine = ty; break; }
             if (Math.abs((ny + slot.h) - ty) < SNAP_T) { ny = ty - slot.h; hLine = ty; break; }
-            if (Math.abs((ny + slot.h / 2) - ty) < SNAP_T) { ny = ty - slot.h / 2; hLine = ty; break; }
           }
         }
         slot.x = Number(Math.max(0, Math.min(1 - slot.w, nx)).toFixed(4));
@@ -666,14 +694,6 @@
       } else {
         let nw = Math.max(0.14, Math.min(1 - slot.x, orig.w + dx));
         let nh = Math.max(0.14, Math.min(1 - slot.y, orig.h + dy));
-
-        if (snapOn) {
-          for (const o of otherSlots) {
-            if (Math.abs((slot.x + nw) - (o.x + o.w)) < SNAP_T) { nw = (o.x + o.w) - slot.x; vLine = o.x + o.w; }
-            if (Math.abs((slot.y + nh) - (o.y + o.h)) < SNAP_T) { nh = (o.y + o.h) - slot.y; hLine = o.y + o.h; }
-          }
-        }
-
         if (slot.lock169 || (state.lock169Global && slot.role !== 'chat_box')) {
           nh = nw;
           if (slot.y + nh > 1) { nh = 1 - slot.y; nw = nh; }
@@ -681,23 +701,14 @@
         slot.w = Number(nw.toFixed(4));
         slot.h = Number(nh.toFixed(4));
       }
-
       slotEl.style.left = (slot.x * 100) + '%';
       slotEl.style.top = (slot.y * 100) + '%';
       slotEl.style.width = (slot.w * 100) + '%';
       slotEl.style.height = (slot.h * 100) + '%';
-      if (dimEl) dimEl.textContent = Math.round(slot.w * baseW) + '×' + Math.round(slot.h * baseH) + (slot.lock169 ? ' · 16:9' : '');
-
-      if (guideV) {
-        if (vLine !== null && vLine >= 0 && vLine <= 1) { guideV.style.left = (vLine * 100) + '%'; guideV.style.display = 'block'; }
-        else guideV.style.display = 'none';
-      }
-      if (guideH) {
-        if (hLine !== null && hLine >= 0 && hLine <= 1) { guideH.style.top = (hLine * 100) + '%'; guideH.style.display = 'block'; }
-        else guideH.style.display = 'none';
-      }
+      if (dimEl) dimEl.textContent = Math.round(slot.w * baseW) + '×' + Math.round(slot.h * baseH);
+      if (guideV) { if (vLine !== null) { guideV.style.left = (vLine * 100) + '%'; guideV.style.display = 'block'; } else guideV.style.display = 'none'; }
+      if (guideH) { if (hLine !== null) { guideH.style.top = (hLine * 100) + '%'; guideH.style.display = 'block'; } else guideH.style.display = 'none'; }
     };
-
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
@@ -705,7 +716,6 @@
       if (guideH) guideH.style.display = 'none';
       renderCanvas();
     };
-
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   }
@@ -717,12 +727,10 @@
       document.body.appendChild(backEl);
       backEl.addEventListener('click', (e) => { if (e.target === backEl) closeStudio(); });
     }
-
+    adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
     const activeProf = PROFILES.find(p => p.id === state.profile) || PROFILES[0];
     const allowedTabs = SCENE_TABS.filter(t => activeProf.scenes.includes(t.key));
-    if (allowedTabs.length && !allowedTabs.some(t => t.key === state.activeScene)) {
-      state.activeScene = allowedTabs[0].key;
-    }
+    if (allowedTabs.length && !allowedTabs.some(t => t.key === state.activeScene)) state.activeScene = allowedTabs[0].key;
 
     const makeSourceOpts = (list, curVal) => {
       const set = new Set(list || []);
@@ -731,26 +739,29 @@
         Array.from(set).map(v => '<option value="' + UI.escapeHtml(v) + '"' + (v === curVal ? ' selected' : '') + '>' + UI.escapeHtml(v) + '</option>').join('');
     };
 
-    const curSceneObj = state.scenes[state.activeScene] || defaultScenes(state.tableNum)[state.activeScene];
+    const curSceneObj = state.scenes[state.activeScene] || defaultScenes(state.tableNum, state.profile)[state.activeScene];
+    const canSwapNightCams = state.activeScene === 'night' && (state.profile === 'stream_commentators' || state.profile === 'stream_judge_mic');
+    const isJudgeMode = state.profile === 'stream_judge_mic';
 
     backEl.innerHTML =
       '<div class="mls-win">' +
         '<div class="mls-top">' +
           '<div style="display:flex;align-items:center;gap:10px;">' +
-            '<strong style="font-size:14px;">ТВ-сцены, Стингеры 30 FPS и Мультичат · Стол ' + state.tableNum + '</strong>' +
-            '<span class="mls-status-pill" id="mlsObsPill">○ Ожидание OBS Dock</span>' +
+            '<strong style="font-size:14.5px;">Сцены и чат OBS · Стол ' + state.tableNum + '</strong>' +
+            '<span class="mls-status-pill" id="mlsObsPill">○ Ожидание OBS</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:8px;">' +
-            '<button type="button" class="mls-btn" id="mlsCopyDockBtn">Ссылка Док-панели OBS</button>' +
-            '<button type="button" class="mls-btn" id="mlsCopyOverlayBtn">URL плашек стола</button>' +
-            '<button type="button" class="mls-btn" id="mlsCloseBtn">✕</button>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<button type="button" class="mls-btn" id="mlsCopyDockBtn" title="Скопировать постоянную ссылку OBS Bridge">Ссылка Док-панели</button>' +
+            '<button type="button" class="mls-btn" id="mlsCopyOverlayBtn" title="Скопировать URL игровых плашек">Ссылка плашек</button>' +
+            '<button type="button" class="mls-btn" id="mlsCloseBtn" style="width:32px;padding:0;">✕</button>' +
           '</div>' +
         '</div>' +
 
         '<div class="mls-prof-bar">' +
           PROFILES.map(p =>
             '<button type="button" class="mls-prof-btn' + (state.profile === p.id ? ' active' : '') + '" data-prof="' + p.id + '">' +
-              '<span>' + p.label + '</span><small>' + p.sub + '</small>' +
+              '<span class="mls-prof-lbl">' + p.icon + '<span>' + p.label + '</span></span>' +
+              '<small>' + p.sub + '</small>' +
             '</button>'
           ).join('') +
         '</div>' +
@@ -760,112 +771,108 @@
             '<div class="mls-toolbar">' +
               '<div class="mls-tabs">' +
                 (allowedTabs.length ? allowedTabs.map(t =>
-                  '<button type="button" class="mls-tab' + (state.activeScene === t.key ? ' active' : '') + '" data-tab="' + t.key + '">' + t.label + '</button>'
-                ).join('') : '<span style="padding:4px 10px;font-size:12px;color:#94A3B8;">Режим без OBS</span>') +
+                  '<button type="button" class="mls-tab' + (state.activeScene === t.key ? ' active' : '') + '" data-tab="' + t.key + '">' + t.icon + '<span>' + t.label + '</span></button>'
+                ).join('') : '<span style="padding:4px 10px;font-size:12px;color:#A0A6B4;">Без OBS</span>') +
               '</div>' +
-              '<div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#CBD5E1;">' +
-                '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mlsSnapChk" ' + (state.snapEnabled ? 'checked' : '') + '> Магнит направляющих</label>' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                (canSwapNightCams ? ('<button type="button" class="mls-btn" id="mlsSwapNightCamsBtn" title="Поменять местами окна Стола и Ведущих">' + SVG.swap + '<span>Поменять камеры</span></button>') : '') +
+                '<button type="button" class="mls-btn" id="mlsResetSceneBtn" title="Вернуть стандартное расположение окон">Сброс</button>' +
+                '<button type="button" class="mls-btn" id="mlsPreviewBrowserBtn">Превью ↗</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="mls-stage-wrap"><div class="mls-canvas" id="mlsCanvas"></div></div>' +
+
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+              '<div style="display:flex;align-items:center;gap:12px;font-size:12px;color:#A0A6B4;">' +
+                '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mlsSnapChk" ' + (state.snapEnabled ? 'checked' : '') + '> Магнит сетки</label>' +
                 '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="mlsLock169Chk" ' + (state.lock169Global ? 'checked' : '') + '> 16:9</label>' +
-                '<button type="button" class="mls-btn" id="mlsResetSceneBtn">Сброс</button>' +
-                '<button type="button" class="mls-btn" id="mlsPreviewBrowserBtn">Предпросмотр ↗</button>' +
               '</div>' +
-            '</div>' +
-
-            '<div class="mls-stage-wrap">' +
-              '<div class="mls-canvas" id="mlsCanvas"></div>' +
-            '</div>' +
-
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11.5px;color:#94A3B8;">' +
-              '<span>Адаптивный фон от логотипа: <label style="display:inline-flex;align-items:center;gap:5px;color:#E2E8F0;cursor:pointer;"><input type="checkbox" id="mlsAutoLogoPalChk" ' + (state.auto_logo_palette !== false ? 'checked' : '') + '> Авто-палитра и водяной знак логотипа</label></span>' +
               '<div style="display:flex;gap:6px;">' +
-                '<button type="button" class="mls-btn" id="mlsTestMajorStinger">Тест стингера</button>' +
+                '<button type="button" class="mls-btn" id="mlsTestMajorStinger">Тест перехода</button>' +
                 '<button type="button" class="mls-btn" id="mlsTestDnStinger">Тест День↔Ночь</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
 
           '<div class="mls-right">' +
-            '<div>' +
-              '<div class="mls-sec-title">Источники камер и звука OBS</div>' +
-              '<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">' +
-                '<div class="mls-fg"><label>Камера стола / SRT</label><select class="mls-sel" id="mlsSrcTableCam">' + makeSourceOpts(state.obs.inputs, state.sources.table_cam) + '</select></div>' +
+            '<div class="mls-rtabs">' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'devices' ? ' active' : '') + '" data-rtab="devices">' + SVG.cam + '<span>Камеры и звук</span></button>' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'chat' ? ' active' : '') + '" data-rtab="chat">' + SVG.chat + '<span>Чат</span></button>' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'fx' ? ' active' : '') + '" data-rtab="fx">' + SVG.spark + '<span>Эфир и декор</span></button>' +
+            '</div>' +
+
+            '<div class="mls-rbody">' +
+              (state.rightTab === 'devices' ? (
+                '<div class="mls-fg"><label>Камера игрового стола</label><select class="mls-sel" id="mlsSrcTableCam">' + makeSourceOpts(state.obs.inputs, state.sources.table_cam) + '</select></div>' +
                 (state.profile === 'stream_commentators' || state.profile === 'stream_judge_mic' ? (
-                  '<div class="mls-fg"><label>Камера комментаторов / судьи</label><select class="mls-sel" id="mlsSrcCommCam">' + makeSourceOpts(state.obs.inputs, state.sources.comm_cam) + '</select></div>' +
-                  '<div class="mls-fg"><label>Микрофон комментаторов (Ночь + Студия)</label><select class="mls-sel" id="mlsSrcCommMic">' + makeSourceOpts(state.obs.audioInputs, state.sources.comm_mic) + '</select></div>'
+                  '<div class="mls-fg"><label>' + (isJudgeMode ? 'Камера судьи' : 'Камера комментаторов') + '</label><select class="mls-sel" id="mlsSrcCommCam">' + makeSourceOpts(state.obs.inputs, state.sources.comm_cam) + '</select></div>' +
+                  '<div class="mls-fg"><label>' + (isJudgeMode ? 'Микрофон судьи' : 'Микрофон комментаторов') + ' <span class="ml-help" tabindex="0" data-tip="' + (isJudgeMode ? 'Включается на Студии. На сцене Ночь автоматически выключаются все микрофоны.' : 'Работает на сценах Ночь и Студия.') + '">?</span></label><select class="mls-sel" id="mlsSrcCommMic">' + makeSourceOpts(state.obs.audioInputs, state.sources.comm_mic) + '</select></div>'
                 ) : '') +
-                '<div class="mls-fg"><label>Звук стола (Mute ночью)</label><select class="mls-sel" id="mlsSrcTableAud">' + makeSourceOpts(state.obs.audioInputs, state.sources.table_audio) + '</select></div>' +
-                '<div class="mls-fg"><label>Фоновая музыка OBS (Ночь + Перерыв)</label>' +
-                  '<div style="display:grid;grid-template-columns:1fr 78px;gap:6px;">' +
+                '<div class="mls-fg"><label>Звук зала / стола <span class="ml-help" tabindex="0" data-tip="Автоматически глушится ночью и в трансляции, и в колонках ведущих.">?</span></label><select class="mls-sel" id="mlsSrcTableAud">' + makeSourceOpts(state.obs.audioInputs, state.sources.table_audio) + '</select></div>' +
+                '<div class="mls-fg"><label>Фоновая музыка OBS (дБ)</label>' +
+                  '<div style="display:grid;grid-template-columns:1fr 74px;gap:6px;">' +
                     '<select class="mls-sel" id="mlsSrcBgMusic">' + makeSourceOpts(state.obs.audioInputs, state.sources.bg_music) + '</select>' +
-                    '<input type="number" class="mls-inp" id="mlsBgMusicDb" min="-55" max="0" step="1" value="' + (Number(state.sources.bg_music_db) || -18) + '" title="Громкость фоновой музыки в дБ (например -18)">' +
+                    '<input type="number" class="mls-inp" id="mlsBgMusicDb" min="-55" max="0" step="1" value="' + (isJudgeMode ? -10 : (Number(state.sources.bg_music_db) || -18)) + '"' + (isJudgeMode ? ' disabled title="В режиме Судья-комментатор фиксировано -10 дБ"' : '') + '>' +
                   '</div>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
-                  '<div class="mls-fg"><label>Слово «Ночь» (с)</label><input type="number" class="mls-inp" id="mlsNightDelay" min="0" max="5" step="0.5" value="' + state.sources.night_delay_sec + '"></div>' +
-                  '<div class="mls-fg"><label>Стингер (мс)</label><input type="number" class="mls-inp" id="mlsMajorMs" min="800" max="3200" step="100" value="' + state.stinger.major_ms + '"></div>' +
-                  '<div class="mls-fg"><label>День↔Ночь (мс)</label><input type="number" class="mls-inp" id="mlsDnMs" min="350" max="2000" step="50" value="' + state.stinger.dn_ms + '"></div>' +
-                '</div>' +
-              '</div>' +
-            '</div>' +
+                '<div class="mls-fg"><label>Задержка перехода в «Ночь» (сек)</label><input type="number" class="mls-inp" id="mlsNightDelay" min="0" max="5" step="0.5" value="' + state.sources.night_delay_sec + '"></div>'
+              ) : '') +
 
-            '<div style="border-top:1px solid #1E2230;padding-top:10px;">' +
-              '<div class="mls-sec-title">Режим секретности таблицы</div>' +
-              '<label style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;padding:8px 10px;border-radius:6px;border:1px solid ' + (state.hide_standings ? 'rgba(229,169,60,0.55)' : '#252A3A') + ';background:' + (state.hide_standings ? 'rgba(229,169,60,0.10)' : '#090B10') + ';cursor:pointer;font-size:12px;color:#E2E8F0;line-height:1.35;">' +
-                '<input type="checkbox" id="mlsHideStandingsChk" style="margin-top:2px;" ' + (state.hide_standings ? 'checked' : '') + '>' +
-                '<span><strong>Скрыть баллы и Топ-5 в Студии и Перерыве</strong><br><span style="font-size:11px;color:#94A3B8;">Защита от «игры в таблицу»: заменяет очки лидеров на нейтральный состав стола и статус серии</span></span>' +
-              '</label>' +
-            '</div>' +
-
-            '<div style="border-top:1px solid #1E2230;padding-top:10px;">' +
-              '<div class="mls-sec-title">Мультичат (Ночь + Студия + Перерыв)</div>' +
-              '<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">' +
-                '<div class="mls-fg">' +
-                  '<label>Режим чата</label>' +
+              (state.rightTab === 'chat' ? (
+                '<div class="mls-fg"><label>Источник чата</label>' +
                   '<select class="mls-sel" id="mlsChatMode">' +
-                    '<option value="builtin"' + (state.chat.mode === 'builtin' ? ' selected' : '') + '>Встроенный MafLegend (Twitch + YouTube + VK Live)</option>' +
-                    '<option value="widget_url"' + (state.chat.mode === 'widget_url' ? ' selected' : '') + '>URL виджета (DonationAlerts / StreamVi)</option>' +
-                    '<option value="obs_source"' + (state.chat.mode === 'obs_source' ? ' selected' : '') + '>Свой источник внутри OBS</option>' +
+                    '<option value="builtin"' + (state.chat.mode === 'builtin' ? ' selected' : '') + '>Встроенный (Twitch + YouTube + VK)</option>' +
+                    '<option value="widget_url"' + (state.chat.mode === 'widget_url' ? ' selected' : '') + '>Внешний виджет (URL)</option>' +
+                    '<option value="obs_source"' + (state.chat.mode === 'obs_source' ? ' selected' : '') + '>Источник внутри OBS</option>' +
                   '</select>' +
                 '</div>' +
                 (state.chat.mode === 'builtin' ? (
-                  '<div class="mls-fg"><label>Канал Twitch (ник или ссылка)</label><input type="text" class="mls-inp" id="mlsTwitchInp" placeholder="maflegend" value="' + UI.escapeHtml(state.chat.twitch_channel || '') + '"></div>' +
-                  '<div class="mls-fg"><label>Стрим или @канал YouTube</label><input type="text" class="mls-inp" id="mlsYoutubeInp" placeholder="https://youtube.com/live/... или @maflegend" value="' + UI.escapeHtml(state.chat.youtube_url || '') + '"></div>' +
-                  '<div class="mls-fg"><label>Канал VK Video Live (live.vkvideo.ru)</label><input type="text" class="mls-inp" id="mlsVkInp" placeholder="https://live.vkvideo.ru/maflegend" value="' + UI.escapeHtml(state.chat.vk_channel || '') + '"></div>' +
-                  '<button type="button" class="mls-btn" id="mlsSendTestChatBtn">Отправить тестовое сообщение в чат</button>'
+                  '<div class="mls-fg"><label>Twitch</label><input type="text" class="mls-inp" id="mlsTwitchInp" placeholder="Ник или ссылка канала" value="' + UI.escapeHtml(state.chat.twitch_channel || '') + '"></div>' +
+                  '<div class="mls-fg"><label>YouTube Live</label><input type="text" class="mls-inp" id="mlsYoutubeInp" placeholder="Ссылка на стрим или @канал" value="' + UI.escapeHtml(state.chat.youtube_url || '') + '"></div>' +
+                  '<div class="mls-fg"><label>VK Video Live</label><input type="text" class="mls-inp" id="mlsVkInp" placeholder="https://live.vkvideo.ru/..." value="' + UI.escapeHtml(state.chat.vk_channel || '') + '"></div>' +
+                  '<button type="button" class="mls-btn" id="mlsSendTestChatBtn">Отправить тест в чат</button>'
                 ) : '') +
-                (state.chat.mode === 'widget_url' ? (
-                  '<div class="mls-fg"><label>Ссылка виджета чата</label><input type="text" class="mls-inp" id="mlsWidgetUrlInp" placeholder="https://www.donationalerts.com/widget/chatbox?..." value="' + UI.escapeHtml(state.chat.widget_url || '') + '"></div>'
-                ) : '') +
-                (state.chat.mode === 'obs_source' ? (
-                  '<div class="mls-fg"><label>Источник чата в OBS</label><select class="mls-sel" id="mlsSrcChatObs">' + makeSourceOpts(state.obs.inputs, state.sources.chat_source) + '</select></div>'
-                ) : '') +
-              '</div>' +
-            '</div>' +
+                (state.chat.mode === 'widget_url' ? '<div class="mls-fg"><label>URL виджета</label><input type="text" class="mls-inp" id="mlsWidgetUrlInp" value="' + UI.escapeHtml(state.chat.widget_url || '') + '"></div>' : '') +
+                (state.chat.mode === 'obs_source' ? '<div class="mls-fg"><label>Слой в OBS</label><select class="mls-sel" id="mlsSrcChatObs">' + makeSourceOpts(state.obs.inputs, state.sources.chat_source) + '</select></div>' : '')
+              ) : '') +
 
-            (state.activeScene === 'break' ? (
-              '<div style="border-top:1px solid #1E2230;padding-top:10px;">' +
-                '<div class="mls-sec-title">Таймер перерыва в шапке</div>' +
-                '<div style="display:flex;flex-direction:column;gap:7px;margin-top:5px;">' +
-                  '<div class="mls-fg"><label>Текст статуса</label><input type="text" class="mls-inp" id="mlsBreakHead" value="' + UI.escapeHtml(curSceneObj.headline || 'СКОРО ПРОДОЛЖИМ') + '"></div>' +
-                  '<div style="display:flex;gap:5px;">' +
+              (state.rightTab === 'fx' ? (
+                '<label class="mls-chk-card">' +
+                  '<span>Рождественский декор <span class="ml-help" tabindex="0" data-tip="Мягкий снег на фоне сцен Ночь, Студия и Перерыв (под окнами камер) + шапка Санты на логотипе турнира.">?</span></span>' +
+                  '<input type="checkbox" id="mlsHolidayChk" ' + (state.holiday_mode ? 'checked' : '') + ' style="width:16px;height:16px;">' +
+                '</label>' +
+                '<label class="mls-chk-card">' +
+                  '<span>Скрыть баллы лидеров в Студии <span class="ml-help" tabindex="0" data-tip="Защита от «игры в таблицу»: скрывает очки Топ-5 на Студии и Перерыве.">?</span></span>' +
+                  '<input type="checkbox" id="mlsHideStandingsChk" ' + (state.hide_standings ? 'checked' : '') + ' style="width:16px;height:16px;">' +
+                '</label>' +
+                '<label class="mls-chk-card">' +
+                  '<span>Авто-палитра фона от логотипа</span>' +
+                  '<input type="checkbox" id="mlsAutoLogoPalChk" ' + (state.auto_logo_palette !== false ? 'checked' : '') + ' style="width:16px;height:16px;">' +
+                '</label>' +
+                '<div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:10px;">' +
+                  '<div class="mls-fg"><label>Заголовок на Перерыве</label><input type="text" class="mls-inp" id="mlsBreakHead" value="' + UI.escapeHtml((state.scenes.break && state.scenes.break.headline) || 'СКОРО ПРОДОЛЖИМ') + '"></div>' +
+                  '<div style="display:flex;gap:5px;margin-top:6px;">' +
                     '<button type="button" class="mls-btn" data-brk="5" style="flex:1;">5 мин</button>' +
                     '<button type="button" class="mls-btn" data-brk="10" style="flex:1;">10 мин</button>' +
                     '<button type="button" class="mls-btn" data-brk="15" style="flex:1;">15 мин</button>' +
                     '<button type="button" class="mls-btn" data-brk="0" style="flex:1;">Сброс</button>' +
                   '</div>' +
                 '</div>' +
-              '</div>'
-            ) : '') +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.07);padding-top:10px;">' +
+                  '<div class="mls-fg"><label>Стингер (мс)</label><input type="number" class="mls-inp" id="mlsMajorMs" min="800" max="3200" step="100" value="' + state.stinger.major_ms + '"></div>' +
+                  '<div class="mls-fg"><label>День↔Ночь (мс)</label><input type="number" class="mls-inp" id="mlsDnMs" min="350" max="2000" step="50" value="' + state.stinger.dn_ms + '"></div>' +
+                '</div>'
+              ) : '') +
+            '</div>' +
           '</div>' +
         '</div>' +
 
         '<div class="mls-foot">' +
-          '<div class="mls-foot-left">' +
-            '<span class="mls-foot-msg" id="mlsFootMsg">Сцены создаются как «ML — День / Ночь / Студия / Перерыв» (30 FPS · 2K Broadcast, без удаления ваших старых сцен)</span>' +
-          '</div>' +
-          '<div class="mls-foot-right">' +
-            '<button type="button" class="mls-btn" id="mlsSaveLayoutsBtn">Применить в эфир</button>' +
-            '<button type="button" class="mls-btn primary" id="mlsBuildObsBtn">Собрать сцены и стингеры в OBS</button>' +
+          '<span class="mls-foot-msg" id="mlsFootMsg">Сцены 30 FPS · 2K создаются автоматически без удаления ваших старых сцен</span>' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<button type="button" class="mls-btn" id="mlsSaveLayoutsBtn">Применить настройки</button>' +
+            '<button type="button" class="mls-btn primary" id="mlsBuildObsBtn">Собрать сцены в OBS</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -873,81 +880,94 @@
     updateObsStatusBadge();
     renderCanvas();
 
-    const syncDraftInputsBeforeRerender = () => {
+    const syncDrafts = () => {
       const tw = backEl.querySelector('#mlsTwitchInp'); if (tw) state.chat.twitch_channel = tw.value.trim();
       const yt = backEl.querySelector('#mlsYoutubeInp'); if (yt) state.chat.youtube_url = yt.value.trim();
       const vk = backEl.querySelector('#mlsVkInp'); if (vk) state.chat.vk_channel = vk.value.trim();
       const wg = backEl.querySelector('#mlsWidgetUrlInp'); if (wg) state.chat.widget_url = wg.value.trim();
+      const bh = backEl.querySelector('#mlsBreakHead'); if (bh && state.scenes.break) state.scenes.break.headline = bh.value;
     };
 
     backEl.querySelector('#mlsCloseBtn').onclick = closeStudio;
     backEl.querySelector('#mlsCopyDockBtn').onclick = async () => {
       try {
         const r = await API.request('/auth/obs-dock-token');
-        const url = location.origin + '/obs-bridge.html?token=' + encodeURIComponent(r.token);
-        await UI.copyToClipboard(url, backEl);
-        UI.showToast('Постоянная ссылка Док-панели скопирована (действует для ВСЕХ ваших турниров)');
+        await UI.copyToClipboard(location.origin + '/obs-bridge.html?token=' + encodeURIComponent(r.token), backEl);
+        UI.showToast('Ссылка Док-панели OBS скопирована');
       } catch (_) {
-        const url = location.origin + '/obs-bridge.html?token=' + encodeURIComponent(API.getToken() || '');
-        await UI.copyToClipboard(url, backEl);
+        await UI.copyToClipboard(location.origin + '/obs-bridge.html?token=' + encodeURIComponent(API.getToken() || ''), backEl);
         UI.showToast('Ссылка Док-панели скопирована');
       }
     };
     backEl.querySelector('#mlsCopyOverlayBtn').onclick = async () => {
       const origin = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.BASE_URL) || location.origin;
-      const u = origin + '/overlay/index.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum + '&game=1';
-      await UI.copyToClipboard(u, backEl);
-      UI.showToast('Ссылка плашек стола скопирована');
+      await UI.copyToClipboard(origin + '/overlay/index.html?tournament=' + encodeURIComponent(state.tournamentId) + '&table=' + state.tableNum + '&game=1', backEl);
+      UI.showToast('Ссылка плашек скопирована');
     };
 
     backEl.querySelectorAll('[data-prof]').forEach(b => {
-      b.onclick = () => { syncDraftInputsBeforeRerender(); state.profile = b.dataset.prof; saveLocalSources(); renderModal(); };
+      b.onclick = () => {
+        syncDrafts();
+        state.profile = b.dataset.prof;
+        if (state.profile === 'stream_judge_mic') state.sources.bg_music_db = -10;
+        adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
+        saveLocalSources();
+        renderModal();
+      };
     });
     backEl.querySelectorAll('[data-tab]').forEach(b => {
-      b.onclick = () => { syncDraftInputsBeforeRerender(); state.activeScene = b.dataset.tab; renderModal(); };
+      b.onclick = () => { syncDrafts(); state.activeScene = b.dataset.tab; renderModal(); };
     });
+    backEl.querySelectorAll('[data-rtab]').forEach(b => {
+      b.onclick = () => { syncDrafts(); state.rightTab = b.dataset.rtab; renderModal(); };
+    });
+
+    const swapBtn = backEl.querySelector('#mlsSwapNightCamsBtn');
+    if (swapBtn) {
+      swapBtn.onclick = async () => {
+        if (swapNightCamerasInState()) {
+          renderCanvas();
+          await saveLayoutsToServer(true);
+          await pushNightCameraTransformsToObs();
+          UI.showToast('Камеры Стола и Ведущих поменяны местами');
+        }
+      };
+    }
 
     backEl.querySelector('#mlsSnapChk').onchange = (e) => { state.snapEnabled = e.target.checked; };
     backEl.querySelector('#mlsLock169Chk').onchange = (e) => {
       state.lock169Global = e.target.checked;
       if (state.lock169Global) {
-        const sc = state.scenes[state.activeScene];
-        (sc.slots || []).forEach(sl => { if (sl.role !== 'chat_box') { sl.lock169 = true; enforce169Height(sl); } });
+        (state.scenes[state.activeScene]?.slots || []).forEach(sl => { if (sl.role !== 'chat_box') { sl.lock169 = true; enforce169Height(sl); } });
         renderCanvas();
       }
     };
-    backEl.querySelector('#mlsAutoLogoPalChk').onchange = (e) => { state.auto_logo_palette = e.target.checked; };
+    const holChk = backEl.querySelector('#mlsHolidayChk');
+    if (holChk) holChk.onchange = (e) => { state.holiday_mode = e.target.checked; };
     const hsChk = backEl.querySelector('#mlsHideStandingsChk');
     if (hsChk) hsChk.onchange = (e) => { state.hide_standings = e.target.checked; };
+    const palChk = backEl.querySelector('#mlsAutoLogoPalChk');
+    if (palChk) palChk.onchange = (e) => { state.auto_logo_palette = e.target.checked; };
 
     backEl.querySelector('#mlsResetSceneBtn').onclick = () => {
-      state.scenes[state.activeScene] = defaultScenes(state.tableNum)[state.activeScene];
+      state.scenes[state.activeScene] = defaultScenes(state.tableNum, state.profile)[state.activeScene];
       renderModal();
     };
     backEl.querySelector('#mlsPreviewBrowserBtn').onclick = async () => {
-      syncDraftInputsBeforeRerender();
+      syncDrafts();
       await saveLayoutsToServer(true);
       window.open('/overlay/scene.html?tournament=' + encodeURIComponent(state.tournamentId) + '&scene=' + state.activeScene + '&table=' + state.tableNum + '&layer=preview', '_blank');
     };
 
     backEl.querySelector('#mlsTestMajorStinger').onclick = () => {
       ensureSocket();
-      if (sock) sock.emit('trigger_stinger', {
-        tournamentId: state.tournamentId, table: state.tableNum, style: 'major',
-        durationMs: Number(state.stinger.major_ms) || 1500,
-        title: state.tournamentName || 'ПРЯМОЙ ЭФИР',
-        subtitle: 'СТУДИЯ АНАЛИТИКИ' + (state.totalTables > 1 ? (' · СТОЛ ' + state.tableNum) : ''),
-        logoUrl: state.logoUrl || ''
-      });
-      UI.showToast('Стингер отправлен в сцену OBS');
+      if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'major', durationMs: Number(state.stinger.major_ms) || 1200, title: state.tournamentName || 'ПРЯМОЙ ЭФИР', subtitle: 'СТУДИЯ', logoUrl: state.logoUrl || '' });
+      UI.showToast('Переход отправлен в OBS');
     };
     backEl.querySelector('#mlsTestDnStinger').onclick = () => {
       ensureSocket();
-      if (sock) sock.emit('trigger_stinger', {
-        tournamentId: state.tournamentId, table: state.tableNum, style: 'day_night',
-        durationMs: Number(state.stinger.dn_ms) || 560
-      });
-      UI.showToast('Затвор День↔Ночь отправлен в OBS');
+      if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'day_night', durationMs: Number(state.stinger.dn_ms) || 600 });
+      UI.showToast('Переход День↔Ночь отправлен');
     };
 
     const bindSel = (selId, fn) => { const el = backEl.querySelector(selId); if (el) el.onchange = () => { fn(el.value); saveLocalSources(); }; };
@@ -963,54 +983,44 @@
     const ndInp = backEl.querySelector('#mlsNightDelay');
     if (ndInp) ndInp.onchange = () => { state.sources.night_delay_sec = Math.max(0, Math.min(5, parseFloat(ndInp.value) || 0)); saveLocalSources(); };
     const majInp = backEl.querySelector('#mlsMajorMs');
-    if (majInp) majInp.onchange = () => { state.stinger.major_ms = Math.max(800, Math.min(3200, parseInt(majInp.value, 10) || 1500)); saveLocalSources(); };
+    if (majInp) majInp.onchange = () => { state.stinger.major_ms = Math.max(800, Math.min(3200, parseInt(majInp.value, 10) || 1200)); saveLocalSources(); };
     const dnInp = backEl.querySelector('#mlsDnMs');
-    if (dnInp) dnInp.onchange = () => { state.stinger.dn_ms = Math.max(350, Math.min(2000, parseInt(dnInp.value, 10) || 560)); saveLocalSources(); };
+    if (dnInp) dnInp.onchange = () => { state.stinger.dn_ms = Math.max(350, Math.min(2000, parseInt(dnInp.value, 10) || 600)); saveLocalSources(); };
 
     const cmSel = backEl.querySelector('#mlsChatMode');
-    if (cmSel) cmSel.onchange = () => { syncDraftInputsBeforeRerender(); state.chat.mode = cmSel.value; renderModal(); };
-
-    const twInp = backEl.querySelector('#mlsTwitchInp');
-    if (twInp) twInp.oninput = () => { state.chat.twitch_channel = twInp.value.trim(); };
-    const ytInp = backEl.querySelector('#mlsYoutubeInp');
-    if (ytInp) ytInp.oninput = () => { state.chat.youtube_url = ytInp.value.trim(); };
-    const vkInp = backEl.querySelector('#mlsVkInp');
-    if (vkInp) vkInp.oninput = () => { state.chat.vk_channel = vkInp.value.trim(); };
-    const wgInp = backEl.querySelector('#mlsWidgetUrlInp');
-    if (wgInp) wgInp.oninput = () => { state.chat.widget_url = wgInp.value.trim(); };
+    if (cmSel) cmSel.onchange = () => { syncDrafts(); state.chat.mode = cmSel.value; renderModal(); };
 
     const testChatBtn = backEl.querySelector('#mlsSendTestChatBtn');
     if (testChatBtn) {
       testChatBtn.onclick = async () => {
-        syncDraftInputsBeforeRerender();
+        syncDrafts();
         await saveLayoutsToServer(true);
         ensureSocket();
         if (sock) sock.emit('send_test_chat', { tournamentId: state.tournamentId });
-        UI.showToast('Тестовое сообщение отправлено в Мультичат');
+        UI.showToast('Тестовое сообщение отправлено');
       };
     }
 
-    const bHead = backEl.querySelector('#mlsBreakHead');
-    if (bHead) bHead.oninput = () => { state.scenes.break.headline = bHead.value; };
     backEl.querySelectorAll('[data-brk]').forEach(b => {
       b.onclick = async () => {
+        syncDrafts();
         const mins = parseInt(b.dataset.brk, 10) || 0;
         state.scenes.break.break_until_ms = mins > 0 ? (Date.now() + mins * 60 * 1000) : 0;
         await saveLayoutsToServer(true);
-        UI.showToast(mins > 0 ? ('Таймер перерыва запущен на ' + mins + ' мин') : 'Таймер перерыва сброшен');
+        UI.showToast(mins > 0 ? ('Таймер на ' + mins + ' мин запущен') : 'Таймер сброшен');
       };
     });
 
-    backEl.querySelector('#mlsSaveLayoutsBtn').onclick = () => { syncDraftInputsBeforeRerender(); saveLayoutsToServer(false); };
-    backEl.querySelector('#mlsBuildObsBtn').onclick = () => { syncDraftInputsBeforeRerender(); assembleAllInObs(); };
+    backEl.querySelector('#mlsSaveLayoutsBtn').onclick = () => { syncDrafts(); saveLayoutsToServer(false); };
+    backEl.querySelector('#mlsBuildObsBtn').onclick = () => { syncDrafts(); assembleAllInObs(); };
   }
 
   async function openStudio(opts = {}) {
     const uParams = new URLSearchParams(location.search);
     state.tournamentId = opts.tournamentId || uParams.get('id') || uParams.get('tournament') || '';
     state.tableNum = Number(opts.table) || Number(window.selectedAdminTable) || parseInt(uParams.get('table'), 10) || 1;
-    state.scenes = defaultScenes(state.tableNum);
     loadLocalSources();
+    state.scenes = defaultScenes(state.tableNum, state.profile);
     ensureSocket();
 
     if (state.tournamentId) {
@@ -1018,11 +1028,14 @@
         const t = await API.getTournament(state.tournamentId);
         state.tournamentName = t.name || '';
         state.totalTables = Math.max(1, Number(t.total_tables) || 1);
-        state.logoUrl = (t.overlay_settings && t.overlay_settings.logo_url) ? t.overlay_settings.logo_url : '';
+        state.overlaySettings = t.overlay_settings || {};
+        state.logoUrl = state.overlaySettings.logo_url || '';
+        state.holiday_mode = Boolean(state.overlaySettings.holiday_mode || t.scene_layouts?.holiday_mode);
         if (t.scene_layouts && typeof t.scene_layouts === 'object') {
           if (t.scene_layouts.profile) state.profile = t.scene_layouts.profile;
           if (typeof t.scene_layouts.auto_logo_palette === 'boolean') state.auto_logo_palette = t.scene_layouts.auto_logo_palette;
           if (typeof t.scene_layouts.hide_standings === 'boolean') state.hide_standings = t.scene_layouts.hide_standings;
+          if (typeof t.scene_layouts.holiday_mode === 'boolean') state.holiday_mode = t.scene_layouts.holiday_mode || state.holiday_mode;
           if (t.scene_layouts.stinger) state.stinger = { ...state.stinger, ...t.scene_layouts.stinger };
           if (t.scene_layouts.chat) state.chat = { ...state.chat, ...t.scene_layouts.chat };
           if (t.scene_layouts.sources && typeof t.scene_layouts.sources === 'object') {
@@ -1032,12 +1045,9 @@
             saveLocalSources();
           }
           if (t.scene_layouts.scenes) {
-            state.scenes = { ...defaultScenes(state.tableNum), ...t.scene_layouts.scenes };
-            // Авто-миграция старой сцены Перерыва без чата -> добавляем окно мультичата, если его там не было
-            if (state.scenes.break && Array.isArray(state.scenes.break.slots) && !state.scenes.break.slots.some(s => s.role === 'chat_box')) {
-              state.scenes.break.slots = defaultScenes(state.tableNum).break.slots;
-            }
+            state.scenes = { ...defaultScenes(state.tableNum, state.profile), ...t.scene_layouts.scenes };
           }
+          adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
         }
       } catch (_) {}
     }
@@ -1058,28 +1068,6 @@
     state.open = false;
     if (backEl) backEl.classList.remove('open');
   }
-
-  function injectTournamentHeaderButton() {
-    const actions = document.querySelector('.page-header-actions');
-    if (!actions) return;
-    Array.from(actions.querySelectorAll('button')).forEach(b => {
-      if (/ТВ-сцены/i.test(b.textContent || '') && b.id !== 'mlOpenSceneStudioBtn') b.remove();
-    });
-    if (!document.getElementById('mlOpenSceneStudioBtn')) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'mlOpenSceneStudioBtn';
-      btn.className = 'btn btn-secondary';
-      btn.textContent = 'ТВ-сцены и Мультичат';
-      btn.addEventListener('click', () => openStudio({ table: window.selectedAdminTable || 1 }));
-      const themeBtn = document.getElementById('openOverlayThemeBtn');
-      if (themeBtn && themeBtn.parentNode === actions) actions.insertBefore(btn, themeBtn.nextSibling);
-      else actions.appendChild(btn);
-    }
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectTournamentHeaderButton);
-  else injectTournamentHeaderButton();
 
   window.MafLegendSceneStudio = { open: openStudio, close: closeStudio };
 })();

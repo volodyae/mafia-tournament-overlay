@@ -64,6 +64,9 @@
     max-height: 11.2vh; max-width: 18vw; object-fit: contain;
     filter: drop-shadow(0 12px 32px rgba(0,0,0,0.92));
   }
+  body.holiday-mode .st-logo-wrap { margin-top: 3.2vh; }
+  .st-santa-hat { display: none; position: absolute; top: -46%; left: -12%; width: 132%; height: auto; aspect-ratio: 120 / 92; pointer-events: none; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.9)); }
+  body.holiday-mode .st-logo-wrap .st-santa-hat { display: block; }
   .st-kicker {
     display: inline-flex; align-items: center; gap: 0.7vw;
     font-family: 'Inter', sans-serif; font-size: 0.92vw; font-weight: 700;
@@ -111,7 +114,7 @@
     <div class="blade blade-core" id="bCore"></div>
     <div class="blade blade-sheen" id="bGold"></div>
     <div class="center-lockup" id="bLockup">
-      <div class="st-logo-wrap" id="stLogoWrap"><img class="st-logo" id="stLogo" alt=""></div>
+      <div class="st-logo-wrap" id="stLogoWrap"><img class="st-logo" id="stLogo" alt=""><svg class="st-santa-hat" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 60C38 45 68 45 94 59" stroke="#0F172A" stroke-width="16" stroke-linecap="round" opacity="0.32"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><path d="M15 61C39 47 67 47 91 60" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/><circle cx="104" cy="53" r="3.5" fill="#F8FAFC"/></svg></div>
       <div class="st-kicker" id="stKicker">ПРЯМАЯ ТРАНСЛЯЦИЯ</div>
       <div class="st-title" id="stTitle">ТУРНИР</div>
       <div class="st-bar"></div>
@@ -204,7 +207,7 @@
         const t = await r.json();
         if (t && t.name) cachedName = t.name;
         if (t && t.total_tables) cachedTotalTables = Math.max(1, Number(t.total_tables) || 1);
-        const ov = (t && t.overlay_settings) || {};
+        const ov = (t && t.overlay_settings) || {}; window.__mlStLang = ov.broadcast_lang === 'en' ? 'en' : 'ru'; document.body.classList.toggle('holiday-mode', Boolean(ov.holiday_mode || (t && t.scene_layouts && t.scene_layouts.holiday_mode)));
         document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
         setColors(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
         autoPalette = !(t && t.scene_layouts && t.scene_layouts.auto_logo_palette === false);
@@ -255,11 +258,13 @@
       }
 
       const dur = Math.max(800, Math.min(3400, snap30Fps(pkt.durationMs, 1200)));
+      const en = window.__mlStLang === 'en';
+      const defLive = en ? 'LIVE BROADCAST' : 'ПРЯМАЯ ТРАНСЛЯЦИЯ';
       const passed = (pkt.title && !/^maflegend$/i.test(pkt.title.trim())) ? pkt.title.trim() : '';
-      stTitle.textContent = passed || cachedName || 'ПРЯМОЙ ЭФИР';
-      let subText = pkt.subtitle || (cachedTotalTables > 1 ? ('СТОЛ ' + tableNum + ' · ПРЯМАЯ ТРАНСЛЯЦИЯ') : 'ПРЯМАЯ ТРАНСЛЯЦИЯ');
-      if (cachedTotalTables <= 1) subText = subText.replace(/\s*·\s*СТОЛ\s+\d+/gi, '').trim();
-      stKicker.textContent = subText || 'ПРЯМАЯ ТРАНСЛЯЦИЯ';
+      stTitle.textContent = passed || cachedName || (en ? 'LIVE' : 'ПРЯМОЙ ЭФИР');
+      let subText = pkt.subtitle || (cachedTotalTables > 1 ? ((en ? 'TABLE ' : 'СТОЛ ') + tableNum + ' · ' + defLive) : defLive);
+      if (cachedTotalTables <= 1) subText = subText.replace(/\s*·\s*(?:СТОЛ|TABLE)\s+\d+/gi, '').trim();
+      stKicker.textContent = subText || defLive;
       const logo = pkt.logoUrl || cachedLogo || '';
       if (logo) {
         stLogo.src = logo;
