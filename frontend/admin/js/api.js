@@ -198,6 +198,19 @@ const API = {
   async deleteTournament(id) {
     return this.request(`/tournaments/${id}`, { method: 'DELETE' });
   },
+  async uploadPlayerPhoto(file) {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append('photo', file);
+    const resp = await fetch(`${API_BASE_URL}/upload/player-photo`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || 'Ошибка загрузки фотографии игрока');
+    return { ...data, url: data.photo_url };
+  },
   async uploadTournamentLogo(file) {
     const token = this.getToken();
     const formData = new FormData();
