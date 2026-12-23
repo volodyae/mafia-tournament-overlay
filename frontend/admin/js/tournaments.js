@@ -9,6 +9,15 @@ const tournamentsPane = document.getElementById('tournamentsPane');
 const createTournamentBtn = document.getElementById('createTournamentBtn');
 const createTournamentModal = document.getElementById('createTournamentModal');
 const createTournamentForm = document.getElementById('createTournamentForm');
+if (createTournamentForm && !document.getElementById('createIsTeamTournament')) {
+    const actionsEl = createTournamentForm.querySelector('.form-actions') || createTournamentForm.lastElementChild;
+    const wrap = document.createElement('div');
+    wrap.className = 'form-group';
+    wrap.style.cssText = 'margin:8px 0 4px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--line,rgba(255,255,255,0.08));';
+    wrap.innerHTML = '<label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;color:var(--tx-0);cursor:pointer;margin:0;"><input type="checkbox" id="createIsTeamTournament" style="width:16px;height:16px;accent-color:var(--acc);flex-shrink:0;"><span>Командный турнир (командный зачёт и разведение сокомандников)</span></label>';
+    if (actionsEl && actionsEl.parentNode === createTournamentForm) createTournamentForm.insertBefore(wrap, actionsEl);
+    else createTournamentForm.appendChild(wrap);
+}
 const closeModal = document.getElementById('closeModal');
 const cancelBtn = document.getElementById('cancelBtn');
 
@@ -162,7 +171,7 @@ function renderTournaments() {
           </div>
           <div class="tc-subline">
             ${seriesBadge}
-            <span class="tc-sys">${sysLabel}</span>
+            ${tournament.is_team_tournament ? `<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:4px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:var(--tx-0);font-size:11px;font-weight:600;">КОМАНДНЫЙ</span><span class="tc-dot">·</span>` : ''}<span class="tc-sys">${sysLabel}</span>
             <span class="tc-dot">·</span>
             <span style="display:inline-flex;align-items:center;gap:4px;"><svg class="ic" viewBox="0 0 24 24" style="width:12.5px;height:12.5px;color:var(--tx-2);"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>${tournament.total_games} игр</span>
             ${tournament.total_tables > 1 ? `<span class="tc-dot">·</span><span>${tournament.total_tables} ст.</span>` : ''}
@@ -219,7 +228,8 @@ createTournamentForm.addEventListener('submit', async (e) => {
     total_tables: parseInt(document.getElementById('totalTables').value, 10),
     preset_id: presetSelVal,
     series_id: seriesSelVal || null,
-    player_ids: []
+    is_team_tournament: Boolean(document.getElementById('createIsTeamTournament')?.checked),
+        player_ids: []
   };
   try {
     const created = await API.createTournament(data);

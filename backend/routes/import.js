@@ -129,9 +129,9 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
       }
 
       await client.query(
-        `INSERT INTO tournaments (id, name, total_games, total_tables, scoring_system, owner_id, overlay_theme, overlay_settings, scene_layouts, series_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)`,
-        [tournamentId, name, totalGames, totalTables, scoring, req.user.id, impOverlayTheme, JSON.stringify(impOverlaySettings), JSON.stringify(impSceneLayouts), impSeriesId]
+        `INSERT INTO tournaments (id, name, total_games, total_tables, scoring_system, owner_id, overlay_theme, overlay_settings, scene_layouts, series_id, is_team_tournament)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11)`,
+        [tournamentId, name, totalGames, totalTables, scoring, req.user.id, impOverlayTheme, JSON.stringify(impOverlaySettings), JSON.stringify(impSceneLayouts), impSeriesId, Boolean(tournament_meta?.is_team_tournament) || (Array.isArray(player_mappings) && player_mappings.some(m => !m.skip && m.matched_player_id !== '__skip__' && m.team_name && String(m.team_name).trim()))]
       );
     }
 
@@ -202,10 +202,11 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
 
       resolvedIdByExtKey.set(item.external_key, finalPlayerId);
       await client.query(
-        `INSERT INTO tournament_players (id, tournament_id, player_id)
-         VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING`,
-        [uuidv4(), tournamentId, finalPlayerId]
+        `INSERT INTO tournament_players (id, tournament_id, player_id, team_name)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (tournament_id, player_id) DO UPDATE
+         SET team_name = COALESCE(EXCLUDED.team_name, tournament_players.team_name)`,
+        [uuidv4(), tournamentId, finalPlayerId, item.team_name && String(item.team_name).trim() ? String(item.team_name).trim().slice(0, 160) : null]
       );
     }
 
@@ -253,6 +254,8 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
     }
 
     await client.query('COMMIT');
+    const io = req.app.get('io');
+    if (io && tournamentId) io.to(`scene_t_${tournamentId}`).emit('tournament_meta_updated', { tournamentId });
     res.json({
       success: true,
       tournament_id: tournamentId,

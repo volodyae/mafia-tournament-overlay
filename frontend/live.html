@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Live-портал турнира — MafLegend</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23F4F4F6'/><path d='M8 22V10l8 6.5L24 10v12' fill='none' stroke='%23090A0D' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-0: #090A0D; --bg-1: #101217; --bg-2: #161922; --bg-3: #1E222E;
+      --line: rgba(255,255,255,0.08); --line-strong: rgba(255,255,255,0.16);
+      --tx-0: #F4F4F6; --tx-1: #A0A6B4; --tx-2: #686E7E;
+      --ok: #10B981; --warn: #F59E0B; --danger: #E11D48;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg-0); color: var(--tx-0); min-height: 100vh; -webkit-font-smoothing: antialiased; padding-bottom: 44px; }
+    .lv-head {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(9,10,13,0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .lv-head-inner { max-width: 780px; margin: 0 auto; padding: 12px 14px 0; }
+    .lv-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .lv-brand { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--tx-1); letter-spacing: -0.01em; }
+    .lv-mark { width: 20px; height: 20px; border-radius: 5px; background: var(--tx-0); color: var(--bg-0); display: inline-flex; align-items: center; justify-content: center; }
+    .lv-live-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(16,185,129,0.12); color: #34D399; border: 1px solid rgba(16,185,129,0.28); }
+    .lv-live-dot { width: 6px; height: 6px; border-radius: 50%; background: #10B981; }
+    .lv-title-row { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+    .lv-logo { width: 38px; height: 38px; object-fit: contain; flex-shrink: 0; display: none; }
+    .lv-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+    .lv-sub { font-size: 12px; color: var(--tx-1); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .lv-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .lv-tab {
+      position: relative; padding: 10px 4px 11px; border: none; background: transparent;
+      color: var(--tx-1); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .lv-tab.active { color: var(--tx-0); }
+    .lv-tab.active::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--tx-0); border-radius: 2px; }
+
+    .lv-wrap { max-width: 780px; margin: 0 auto; padding: 14px; }
+    .lv-card { background: var(--bg-1); border: 1px solid var(--line); border-radius: 11px; padding: 13px; margin-bottom: 10px; }
+    .lv-sel, .lv-inp {
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 8px;
+      border: 1px solid var(--line-strong); background: var(--bg-0); color: var(--tx-0); font-size: 15px; outline: none;
+    }
+    .lv-my-row {
+      display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+      padding: 11px 13px; border-radius: 10px; background: var(--bg-1); border: 1px solid var(--line); margin-bottom: 8px;
+    }
+    .lv-seat-badge {
+      min-width: 54px; height: 46px; border-radius: 8px; background: var(--tx-0); color: var(--bg-0);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+    }
+    .lv-seat-badge small { font-size: 9px; font-weight: 700; text-transform: uppercase; opacity: 0.7; line-height: 1; }
+    .lv-seat-badge b { font-size: 19px; font-weight: 800; line-height: 1.1; }
+    .lv-status { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .lv-status.done { background: rgba(16,185,129,0.12); color: #34D399; }
+    .lv-status.live { background: rgba(245,158,11,0.15); color: #FBBF24; }
+    .lv-status.wait { background: var(--bg-2); color: var(--tx-1); }
+
+    .lv-games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; }
+    .lv-game-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    .lv-seat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; }
+    @media (max-width: 400px) { .lv-seat-list { grid-template-columns: 1fr; } }
+    .lv-seat-item { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 13px; min-width: 0; }
+    .lv-seat-item.is-me { background: rgba(244,244,246,0.12); outline: 1px solid rgba(244,244,246,0.35); }
+    .lv-s-num { width: 18px; font-size: 12px; font-weight: 700; color: var(--tx-2); text-align: center; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .lv-s-ava { width: 24px; aspect-ratio: 3 / 3.25; border-radius: 4px; object-fit: cover; background: var(--bg-2); flex-shrink: 0; }
+    .lv-s-nick { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+    .lv-s-pts { font-size: 12px; font-weight: 700; color: var(--tx-0); font-variant-numeric: tabular-nums; }
+
+    .lv-st-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .lv-st-table th { text-align: left; padding: 9px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tx-2); border-bottom: 1px solid var(--line); }
+    .lv-st-table td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+    .lv-st-table tr:last-child td { border-bottom: none; }
+    .lv-st-table tr.is-cut { opacity: 0.45; }
+    .lv-st-table tr.is-cut-line td { border-bottom: 2px solid var(--line-strong); }
+    .lv-st-table tr.is-me td { background: rgba(244,244,246,0.08); }
+    .lv-empty { padding: 34px 16px; text-align: center; color: var(--tx-2); font-size: 13.5px; background: var(--bg-1); border: 1px dashed var(--line-strong); border-radius: 11px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header class="lv-head">
+    <div class="lv-head-inner">
+      <div class="lv-brand-row">
+        <div class="lv-brand">
+          <span class="lv-mark"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 6.5L20 6v12"/></svg></span>
+          <span>MafLegend Live</span>
+        </div>
+        <span class="lv-live-pill"><span class="lv-live-dot"></span><span>Обновляется онлайн</span></span>
+      </div>
+      <div class="lv-title-row">
+        <img id="lvLogo" class="lv-logo" alt="">
+        <div style="min-width:0;">
+          <div class="lv-title" id="lvTitle">Загрузка турнира...</div>
+          <div class="lv-sub" id="lvSub"></div>
+        </div>
+      </div>
+      <div class="lv-tabs">
+        <button type="button" class="lv-tab active" data-tab="my">Моя рассадка</button>
+        <button type="button" class="lv-tab" data-tab="games">Все игры</button>
+        <button type="button" class="lv-tab" data-tab="standings">Таблица</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="lv-wrap">
+    <section id="lvPaneMy">
+      <div class="lv-card">
+        <label style="display:block;font-size:12px;color:var(--tx-1);margin-bottom:6px;font-weight:500;">Выберите ваш игровой ник</label>
+        <select id="lvPlayerSelect" class="lv-sel"><option value="">— Выберите игрока —</option></select>
+      </div>
+      <div id="lvMySchedule"></div>
+    </section>
+
+    <section id="lvPaneGames" style="display:none;">
+      <div id="lvTableFilterBar" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+      <div id="lvGamesList" class="lv-games-grid"></div>
+    </section>
+
+    <section id="lvPaneStandings" style="display:none;">
+      <div id="lvStandingsBox"></div>
+    </section>
+  </main>
+
+  <script src="/config.js"></script>
+  <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+  <script>
+  (function() {
+    const params = new URLSearchParams(location.search);
+    const tid = params.get('t') || params.get('id') || params.get('tournament') || '';
+    const MY_PLAYER_KEY = 'ml_live_my_player_' + tid;
+    const apiBase = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api');
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    let liveData = null;
+    let activeTab = 'my';
+    let selectedPlayerId = localStorage.getItem(MY_PLAYER_KEY) || '';
+    let selectedTable = 0;
+
+    async function fetchLive() {
+      if (!tid) {
+        document.getElementById('lvTitle').textContent = 'Не указан ID турнира';
+        return;
+      }
+      try {
+        const r = await fetch(apiBase + '/tournaments/' + encodeURIComponent(tid) + '/public-live');
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Турнир не найден');
+        liveData = data;
+        renderAll();
+      } catch (err) {
+        document.getElementById('lvTitle').textContent = err.message || 'Ошибка загрузки';
+      }
+    }
+
+    function renderAll() {
+      if (!liveData) return;
+      const t = liveData.tournament;
+      document.title = t.name + ' — Live';
+      document.getElementById('lvTitle').textContent = t.name;
+      const sys = t.scoring_system === 'msl' ? 'МСЛ' : 'BMF';
+      document.getElementById('lvSub').textContent =
+        (t.series_name ? t.series_name + ' · ' : '') + sys + ' · Сыграно ' + t.confirmed_games_count + ' из ' + t.total_scheduled_games;
+
+      const logo = document.getElementById('lvLogo');
+      if (t.logo_url) { logo.src = t.logo_url; logo.style.display = 'block'; logo.onerror = () => { logo.style.display = 'none'; }; }
+      else logo.style.display = 'none';
+
+      const sel = document.getElementById('lvPlayerSelect');
+      const players = liveData.players || [];
+      sel.innerHTML = '<option value="">— Выберите ваш никнейм —</option>' +
+        players.map(p => `<option value="${esc(p.id)}" ${p.id === selectedPlayerId ? 'selected' : ''}>${esc(p.nickname)}</option>`).join('');
+
+      renderMySchedule();
+      renderGamesGrid();
+      renderStandings();
+    }
+
+    function renderMySchedule() {
+      const box = document.getElementById('lvMySchedule');
+      if (!selectedPlayerId) {
+        box.innerHTML = '<div class="lv-empty">Выберите себя в списке выше — здесь сразу появятся ваши столы и игровые номера на каждый тур.</div>';
+        return;
+      }
+      const myGames = [];
+      for (const g of (liveData.games || [])) {
+        const seat = (g.seats || []).find(s => s.player_id === selectedPlayerId);
+        if (seat) myGames.push({ game: g, seat });
+      }
+      if (!myGames.length) {
+        box.innerHTML = '<div class="lv-empty">Рассадка с вашим участием ещё не опубликована судьёй.</div>';
+        return;
+      }
+      const multiTable = (liveData.tournament.total_tables || 1) > 1;
+      box.innerHTML = myGames.map(({ game, seat }) => {
+        let stCls = 'wait', stTxt = 'Ожидание';
+        if (game.confirmed) { stCls = 'done'; stTxt = seat.total_score !== null ? ((seat.total_score >= 0 ? '+' : '') + seat.total_score + ' б.') : 'Завершена'; }
+        else if (game.status === 'in_progress') { stCls = 'live'; stTxt = 'Идёт игра'; }
+        return `<div class="lv-my-row">
+          <div class="lv-seat-badge"><small>Слот</small><b>№${seat.position}</b></div>
+          <div>
+            <div style="font-size:15px;font-weight:700;">Игра ${game.game_number}${multiTable ? ` · Стол ${game.table_number}` : ''}</div>
+            <div style="font-size:12px;color:var(--tx-1);margin-top:2px;">${multiTable ? `Стол №${game.table_number}, кресло №${seat.position}` : `Игровой номер №${seat.position}`}</div>
+          </div>
+          <span class="lv-status ${stCls}">${esc(stTxt)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function renderGamesGrid() {
+      const fBar = document.getElementById('lvTableFilterBar');
+      const totalTables = liveData.tournament.total_tables || 1;
+      if (totalTables > 1) {
+        fBar.style.display = 'flex';
+        let html = `<button type="button" class="lv-status ${selectedTable === 0 ? 'live' : 'wait'}" data-tbl="0" style="border:none;padding:6px 11px;cursor:pointer;">Все столы</button>`;
+        for (let i = 1; i <= totalTables; i++) {
+          html += `<button type="button" class="lv-status ${selectedTable === i ? 'live' : 'wait'}" data-tbl="${i}" style="border:none;padding:6px 11px;cursor:pointer;">Стол ${i}</button>`;
+        }
+        fBar.innerHTML = html;
+        fBar.querySelectorAll('[data-tbl]').forEach(b => {
+          b.onclick = () => { selectedTable = parseInt(b.dataset.tbl, 10) || 0; renderGamesGrid(); };
+        });
+      } else fBar.style.display = 'none';
+
+      const list = (liveData.games || []).filter(g => !selectedTable || g.table_number === selectedTable);
+      const wrap = document.getElementById('lvGamesList');
+      if (!list.length) { wrap.innerHTML = '<div class="lv-empty">Нет запланированных игр</div>'; return; }
+
+      wrap.innerHTML = list.map(g => {
+        const stCls = g.confirmed ? 'done' : (g.status === 'in_progress' ? 'live' : 'wait');
+        const stTxt = g.confirmed ? (g.winner_team === 'red' ? 'Победа мирных' : (g.winner_team === 'black' ? 'Победа мафии' : 'Ничья')) : (g.status === 'in_progress' ? 'Идёт игра' : 'Не начата');
+        const seatsHtml = g.seats.length
+          ? `<div class="lv-seat-list">${g.seats.map(s => `
+              <div class="lv-seat-item ${s.player_id === selectedPlayerId ? 'is-me' : ''}">
+                <span class="lv-s-num">${s.position}</span>
+                ${s.photo_url ? `<img class="lv-s-ava" src="${esc(s.photo_url)}" alt="">` : `<span class="lv-s-ava"></span>`}
+                <span class="lv-s-nick">${esc(s.nickname)}</span>
+                ${s.total_score !== null ? `<span class="lv-s-pts">${s.total_score}</span>` : ''}
+              </div>`).join('')}</div>`
+          : '<div style="font-size:12.5px;color:var(--tx-2);padding:6px 0;">Рассадка ещё не сформирована</div>';
+        return `<div class="lv-card" style="margin-bottom:0;">
+          <div class="lv-game-head">
+            <strong style="font-size:14px;">Игра ${g.game_number}${totalTables > 1 ? ` · Стол ${g.table_number}` : ''}</strong>
+            <span class="lv-status ${stCls}">${esc(stTxt)}</span>
+          </div>
+          ${seatsHtml}
+        </div>`;
+      }).join('');
+    }
+
+    function renderStandings() {
+      const box = document.getElementById('lvStandingsBox');
+      if (liveData.hidden) {
+        box.innerHTML =
+          '<div class="lv-empty" style="margin-bottom:12px;">' +
+            '<strong style="color:var(--tx-0);display:block;margin-bottom:4px;">Турнирная таблица скрыта судьёй</strong>' +
+            'Включён режим защиты от «игры в таблицу». Итоговые баллы откроются по решению судейской коллегии.' +
+          '</div>' +
+          '<div class="lv-card"><div style="font-size:11.5px;color:var(--tx-2);text-transform:uppercase;margin-bottom:8px;font-weight:600;">Участники турнира (' + (liveData.players || []).length + ')</div>' +
+            (liveData.players || []).map(p => `<div style="padding:7px 4px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:500;">${esc(p.nickname)}</div>`).join('') +
+          '</div>';
+        return;
+      }
+      const rows = liveData.standings || [];
+      if (!rows.length) {
+        box.innerHTML = '<div class="lv-empty">Ещё нет подтверждённых результатов игр.</div>';
+        return;
+      }
+      const cutoff = liveData.tournament.cutoff_after_game || 0;
+      box.innerHTML = `<div class="lv-card" style="padding:4px 8px;overflow-x:auto;">
+        <table class="lv-st-table">
+          <thead><tr><th style="width:34px;">#</th><th>Игрок</th><th>И</th><th>В</th><th>Доп</th><th style="text-align:right;">Баллы</th></tr></thead>
+          <tbody>${rows.map((r, i) => {
+            const tot = Number(r.total_score) || 0;
+            const ex = Number(r.total_extra) || 0;
+            const cutLine = (cutoff > 0 && rows.length > 10 && i === 9) ? 'is-cut-line' : '';
+            const cls = [r.is_eliminated_after_cutoff ? 'is-cut' : '', cutLine, r.player_id === selectedPlayerId ? 'is-me' : ''].filter(Boolean).join(' ');
+            return `<tr class="${cls}">
+              <td style="color:var(--tx-2);font-weight:600;">${i + 1}</td>
+              <td style="font-weight:600;">${esc(r.nickname)}${r.is_eliminated_after_cutoff ? ' <small style="color:var(--tx-2);font-weight:400;">· выбыл</small>' : ''}</td>
+              <td>${Number(r.games_played) || 0}</td>
+              <td>${Number(r.wins) || 0}</td>
+              <td>${ex > 0 ? '+' + ex.toFixed(2).replace(/\.00$/, '') : ex.toFixed(2).replace(/\.00$/, '')}</td>
+              <td style="text-align:right;font-weight:700;">${tot.toFixed(2).replace(/\.00$/, '')}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>`;
+    }
+
+    document.getElementById('lvPlayerSelect').addEventListener('change', (e) => {
+      selectedPlayerId = e.target.value;
+      localStorage.setItem(MY_PLAYER_KEY, selectedPlayerId);
+      renderMySchedule();
+      renderGamesGrid();
+      renderStandings();
+    });
+
+    document.querySelectorAll('.lv-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll('.lv-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('lvPaneMy').style.display = activeTab === 'my' ? '' : 'none';
+        document.getElementById('lvPaneGames').style.display = activeTab === 'games' ? '' : 'none';
+        document.getElementById('lvPaneStandings').style.display = activeTab === 'standings' ? '' : 'none';
+      });
+    });
+
+    fetchLive();
+
+    if (window.io && tid) {
+      const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
+      const sock = window.io(socketUrl, { transports: ['websocket', 'polling'] });
+      sock.on('connect', () => sock.emit('join_scene_overlay', tid));
+      sock.on('tournament_meta_updated', (p) => { if (!p || !p.tournamentId || p.tournamentId === tid) fetchLive(); });
+      sock.on('scene_layouts_updated', (p) => { if (!p || !p.tournamentId || p.tournamentId === tid) fetchLive(); });
+      sock.on('overlay_theme_updated', (p) => { if (!p || !p.tournamentId || p.tournamentId === tid) fetchLive(); });
+    }
+  })();
+  </script>
+<script>
+(function(){
+  const tId = new URLSearchParams(location.search).get('t') || new URLSearchParams(location.search).get('id');
+  if (!tId) return;
+  async function checkLiveTeamTab() {
+    try {
+      const [pubResp, tmResp] = await Promise.all([
+        fetch('/api/tournaments/' + encodeURIComponent(tId) + '/public-live'),
+        fetch('/api/tournaments/' + encodeURIComponent(tId) + '/team-standings')
+      ]);
+      if (!pubResp.ok || !tmResp.ok) return;
+      const pub = await pubResp.json();
+      const tm = await tmResp.json();
+      if (pub.hide_standings || !tm.teams || !tm.teams.length) return;
+      const pane = document.getElementById('paneStandings') || document.querySelector('[data-pane="standings"]');
+      if (!pane || document.getElementById('liveTeamBox')) return;
+      const box = document.createElement('div');
+      box.id = 'liveTeamBox';
+      box.style.cssText = 'margin-bottom:14px;';
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      box.innerHTML = '<div style="font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#9CA3AF; margin:4px 0 8px;">Командный зачёт</div>' +
+        '<div style="border:1px solid rgba(255,255,255,0.08); border-radius:10px; background:#101216; overflow:hidden;">' +
+        tm.teams.map((t, i) => {
+          const members = (t.members || []).map(m => esc(m.nickname) + ' (' + Number(m.total_score).toFixed(2).replace(/\.?0+$/, '') + ')').join(' · ');
+          return '<div style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-top:' + (i ? '1px solid rgba(255,255,255,0.06)' : 'none') + ';">' +
+            '<div style="width:24px; font-weight:700; color:' + (i < 3 ? '#F59E0B' : '#9CA3AF') + '; font-variant-numeric:tabular-nums;">' + (i + 1) + '</div>' +
+            '<div style="flex:1; min-width:0;"><div style="font-weight:600; font-size:14px; color:#F4F4F6;">' + esc(t.team_name) + '</div><div style="font-size:11.5px; color:#8A8F98; margin-top:2px;">' + members + '</div></div>' +
+            '<div style="font-weight:700; font-size:15px; color:#F4F4F6; font-variant-numeric:tabular-nums;">' + Number(t.total_score).toFixed(2).replace(/\.?0+$/, '') + '</div>' +
+          '</div>';
+        }).join('') + '</div><div style="font-size:12px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:#9CA3AF; margin:16px 0 8px;">Личный зачёт</div>';
+      pane.insertBefore(box, pane.firstChild);
+    } catch (_) {}
+  }
+  setTimeout(checkLiveTeamTab, 600);
+})();
+</script>
+</body>
+</html>

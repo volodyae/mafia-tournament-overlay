@@ -227,6 +227,28 @@ function syncInGameCutoffBanner() {
 }
 
 function syncStandingsButtonLabel() {
+  if (showStandingsBtn && gameData) {
+    let teamBtn = document.getElementById('showTeamStandingsBtn');
+    if (!teamBtn && showStandingsBtn.parentElement) {
+      teamBtn = document.createElement('button');
+      teamBtn.type = 'button';
+      teamBtn.id = 'showTeamStandingsBtn';
+      teamBtn.className = 'btn btn-secondary';
+      teamBtn.style.display = 'none';
+      teamBtn.title = 'Вывести командный зачёт в эфир OBS';
+      teamBtn.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Командный зачёт</span>';
+      teamBtn.addEventListener('click', () => {
+        if (!gameData) return;
+        socket.emit('show_team_standings', { gameId: gameIdFromData(), tournamentId });
+        UI.showToast('Командный зачёт выведен в эфир');
+      });
+      showStandingsBtn.parentElement.insertBefore(teamBtn, showStandingsBtn.nextSibling);
+    }
+    if (teamBtn) {
+      const isTeam = Boolean(gameData.is_team_tournament) || (Array.isArray(gameData.seating) && gameData.seating.some(s => s.team_name));
+      teamBtn.style.display = isTeam ? 'inline-flex' : 'none';
+    }
+  }
   if (!showStandingsBtn || !gameData) return;
   const total = Number(gameData.tournament_total_games || gameData.total_games) || 0;
   const isFinalGame = total > 0 && Number(gameData.game_number || gameNumber) >= total;

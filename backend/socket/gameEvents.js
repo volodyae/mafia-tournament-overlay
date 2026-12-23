@@ -146,7 +146,12 @@ function setupGameEvents(io) {
       io.to('scene_t_' + tid).emit('studio_player_dossier', data);
     });
 
-    socket.on('show_tournament_standings', async (data = {}) => {
+    socket.on('show_team_standings', async (data = {}) => {
+    if (!(await canWriteGame(socket, data.gameId))) return;
+    io.to('game_' + data.gameId).emit('show_team_standings', data);
+  });
+
+  socket.on('show_tournament_standings', async (data = {}) => {
       if (!(await canWriteGame(socket, data.gameId))) return;
       io.to('game_' + data.gameId).emit('show_tournament_standings', data);
     });

@@ -28,6 +28,9 @@ function remember(rel) {
 try {
   for (const op of ops) {
     const abs = path.join(root, op.file);
+    const act = op.action || op.op;
+    if (act !== 'replace' && act !== 'write') throw new Error('Invalid action in apply.js: ' + act);
+    op.action = act;
     if (op.action === 'replace') {
       if (!fs.existsSync(abs)) throw new Error('File not found: ' + op.file);
       const cur = fs.readFileSync(abs, 'utf8');

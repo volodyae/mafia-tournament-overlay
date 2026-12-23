@@ -462,7 +462,8 @@
         matched_player_id: selects[idx] ? (selects[idx].value || null) : null,
         create_nickname: p.clean_nickname,
         remote_photo_url: p.remote_photo_url || null,
-        use_remote_photo: useRemotePhotos
+        use_remote_photo: useRemotePhotos,
+        team_name: p.team_name || null
       }));
 
       const tournamentMeta = currentMode === 'create' ? {

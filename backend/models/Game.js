@@ -41,7 +41,7 @@ class Game {
 
       // Подтягиваем название и общее количество игр турнира
       const tournamentResult = await pool.query(
-        'SELECT name, total_games, total_tables, scoring_system, overlay_theme, overlay_settings, cutoff_after_game, final_multiplier, reset_scores_on_cutoff FROM tournaments WHERE id = $1',
+        'SELECT name, total_games, total_tables, scoring_system, overlay_theme, overlay_settings, cutoff_after_game, final_multiplier, reset_scores_on_cutoff, COALESCE(is_team_tournament, FALSE) AS is_team_tournament FROM tournaments WHERE id = $1',
         [game.tournament_id]
       );
       const tournamentName = tournamentResult.rows[0]?.name || null;
@@ -56,7 +56,7 @@ class Game {
 
       // Рассадка с информацией об игроках (с учётом персонального портрета игрока в этом турнире)
       const seating = await pool.query(
-        `SELECT gs.*, p.nickname, COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url
+        `SELECT gs.*, p.nickname, COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url, tp.team_name
          FROM game_seating gs
          INNER JOIN players p ON gs.player_id = p.id
          LEFT JOIN tournament_players tp ON tp.tournament_id = $2 AND tp.player_id = p.id
@@ -118,6 +118,7 @@ class Game {
         cutoff_after_game: cutoffAfterGame,
         final_multiplier: finalMultiplier,
         reset_scores_on_cutoff: resetScoresOnCutoff,
+        is_team_tournament: Boolean(tournamentResult.rows[0]?.is_team_tournament),
         seating: seating.rows,
         rounds: processedRounds,
         best_move: bestMove.rows[0] || null,

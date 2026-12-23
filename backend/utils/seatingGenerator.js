@@ -38,12 +38,23 @@ function seatZone(pos) {
 function generateMultiTableStageSeating({
   activePlayerIds,
   totalTables,
-  targetRoundTables, // Map<roundNum, number[] of mutable tableNumbers>
-  lockedGames        // Array<{ game_number, table_number, seats: [{position, player_id}] }>
+  targetRoundTables,
+  lockedGames,
+  teamByPlayerId = null,
+  separateTeammates = false
 }) {
   const N = activePlayerIds.length;
   const T = Math.max(1, totalTables || 1);
   const pIndex = new Map(activePlayerIds.map((id, idx) => [id, idx]));
+  const uTeam = new Array(N).fill('');
+  if (separateTeammates && teamByPlayerId) {
+    for (let u = 0; u < N; u++) {
+      const pid = activePlayerIds[u];
+      const rawT = teamByPlayerId instanceof Map ? teamByPlayerId.get(pid) : teamByPlayerId[pid];
+      if (rawT && String(rawT).trim()) uTeam[u] = String(rawT).trim().toLowerCase();
+    }
+  }
+  const isSameTeam = (u, v) => Boolean(separateTeammates && uTeam[u] && uTeam[u] === uTeam[v]);
 
   const roundNums = Array.from(targetRoundTables.keys()).sort((a, b) => a - b);
 
@@ -111,7 +122,22 @@ function generateMultiTableStageSeating({
       return 0;
     });
 
-    const chosen = shuffled.slice(0, need);
+    let chosen;
+    if (separateTeammates && tables.length >= 2 && avail.length > need) {
+      chosen = [];
+      const deferred = [];
+      const teamCntInRound = new Map();
+      for (const u of shuffled) {
+        if (chosen.length >= need) break;
+        const tk = uTeam[u];
+        if (tk && (teamCntInRound.get(tk) || 0) >= tables.length) { deferred.push(u); continue; }
+        chosen.push(u);
+        if (tk) teamCntInRound.set(tk, (teamCntInRound.get(tk) || 0) + 1);
+      }
+      for (const u of deferred) { if (chosen.length >= need) break; chosen.push(u); }
+    } else {
+      chosen = shuffled.slice(0, need);
+    }
     const chosenSet = new Set(chosen);
     for (let u = 0; u < N; u++) {
       if (chosenSet.has(u)) {
@@ -157,7 +183,7 @@ function generateMultiTableStageSeating({
         if (buckets[m].length >= 10) continue;
         const tIdx = Math.max(0, Math.min(T - 1, tables[m] - 1));
         let sc = tableFreq[u][tIdx] * 25 + (lastTableOfPlayer[u] === tIdx ? 18 : 0);
-        for (const mate of buckets[m]) sc += pairMeet[u][mate] * 4;
+        for (const mate of buckets[m]) { sc += pairMeet[u][mate] * 4; if (isSameTeam(u, mate)) sc += 250000; }
         if (sc < bestScore) {
           bestScore = sc;
           bestM = m;
@@ -198,6 +224,20 @@ function generateMultiTableStageSeating({
         for (let v = u + 1; v < N; v++) {
           const dm = pairMeet[u][v] - avgMeet;
           cost += dm * dm * 14;
+        }
+      }
+      if (separateTeammates) {
+        for (let ri = 0; ri < roundNums.length; ri++) {
+          const tables = targetRoundTables.get(roundNums[ri]);
+          if (tables.length < 2) continue;
+          for (let m = 0; m < tables.length; m++) {
+            const b = roundTables[ri][m];
+            for (let i = 0; i < b.length; i++) {
+              for (let j = i + 1; j < b.length; j++) {
+                if (isSameTeam(b[i], b[j])) cost += 250000;
+              }
+            }
+          }
         }
       }
       // Штраф за сидение на одном и том же столе 2 тура подряд
@@ -492,6 +532,8 @@ function buildFairnessReport(playersList, gamesSeatingRows, totalTables = 1) {
 
   const statsMap = new Map();
   const nickById = new Map(playersList.map(p => [p.id, p.nickname]));
+  const teamById = new Map(playersList.map(p => [p.id, p.team_name ? String(p.team_name).trim() : '']));
+  let teammateCollisionsCount = 0;
 
   for (const p of playersList) {
     statsMap.set(p.id, {
@@ -572,6 +614,13 @@ function buildFairnessReport(playersList, gamesSeatingRows, totalTables = 1) {
         const b = seats[(i + 1) % 10].player_id;
         const key = a < b ? (a + '|' + b) : (b + '|' + a);
         neighborMatrix.set(key, (neighborMatrix.get(key) || 0) + 1);
+        const ta = (teamById.get(a) || '').toLowerCase();
+        if (ta && T > 1) {
+          for (let j = i + 1; j < 10; j++) {
+            const tb = (teamById.get(seats[j].player_id) || '').toLowerCase();
+            if (ta === tb) teammateCollisionsCount++;
+          }
+        }
       }
     }
   }
@@ -598,6 +647,7 @@ function buildFairnessReport(playersList, gamesSeatingRows, totalTables = 1) {
   return {
     total_tables: T,
     seated_games_count: schedule.length,
+    teammate_collisions_count: teammateCollisionsCount,
     player_stats: playerStats,
     schedule
   };

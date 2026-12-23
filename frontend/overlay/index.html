@@ -2257,7 +2257,116 @@ if (overlayLayoutMode === 'night_split') {
     // =====================================================================
     // 2. ПРОМЕЖУТОЧНЫЙ РЕЙТИНГ И 3. ФИНАЛЬНАЯ ТАБЛИЦА ЧЕМПИОНА ТУРНИРА
     // =====================================================================
-    async function showTournamentStandings(tId) {
+    async function showTeamStandings(tId) {
+            try {
+                const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/team-standings');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                const allTeams = data.teams || [];
+                const maxRows = allTeams.length <= 12 ? 12 : 10;
+                const teams = allTeams.slice(0, maxRows);
+                if (teams.length === 0) return;
+
+                const isEn = (typeof currentSettings !== 'undefined' && currentSettings && currentSettings.broadcast_lang === 'en');
+                const leader = teams[0];
+                const leaderPhoto = (leader.members && leader.members.find(m => m.photo_url)?.photo_url) || '';
+                const overlay = document.getElementById('resultsOverlay');
+                const content = document.getElementById('resultsContent');
+                const wm = document.getElementById('resultsWatermark');
+
+                const isFinalStandings = Boolean(data.all_games_confirmed);
+                overlay.classList.toggle('is-grand-finale', isFinalStandings);
+                overlay.classList.toggle('is-standings-12', teams.length >= 11);
+
+                const root = document.documentElement;
+                root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
+                root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+                if (wm) wm.textContent = isFinalStandings ? 'CHAMPIONS' : (isEn ? 'TEAMS' : 'КОМАНДЫ');
+
+                const leaderScoreNum = Number(leader.total_score) || 0;
+                const tName = escapeHtml(data.tournament_name || gameData?.tournament_name || '');
+                const heroKickerHtml = isFinalStandings
+                    ? (CROWN_SVG + '<span>' + (isEn ? 'CHAMPION TEAM' : 'КОМАНДА-ЧЕМПИОН') + '</span>')
+                    : '<span>' + (isEn ? 'LEADING TEAM' : 'ЛИДЕР КОМАНДНОГО ЗАЧЁТА') + '</span>';
+                const mainTitle = isFinalStandings
+                    ? (isEn ? 'FINAL TEAM STANDINGS' : 'ИТОГОВЫЙ КОМАНДНЫЙ ЗАЧЁТ')
+                    : (isEn ? 'TEAM STANDINGS' : 'КОМАНДНЫЙ ЗАЧЁТ');
+                const subTitleHtml = '<div class="subtitle' + (isFinalStandings ? ' win-gold' : '') + '">' +
+                    (tName ? tName + ' · ' : '') +
+                    (isEn ? ('GAMES PLAYED: ' + (data.confirmed_games_count || 0) + ' / ' + (data.total_scheduled_games || 0)) : ('СЫГРАНО ИГР: ' + (data.confirmed_games_count || 0) + ' ИЗ ' + (data.total_scheduled_games || 0))) +
+                    '</div>';
+
+                const rowsClass = teams.length >= 11 ? 'is-compact-12' : '';
+                const rowsHtml = teams.map((tm, i) => {
+                    const gp = Number(tm.games_played) || 0;
+                    const winsNum = Number(tm.wins) || 0;
+                    const extraNum = Number(tm.total_extra) || 0;
+                    const totalNum = Number(tm.total_score) || 0;
+                    const avgStr = gp > 0 ? (totalNum / gp).toFixed(2) : '';
+                    const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
+                    const notStartedCls = gp === 0 ? 'is-not-started' : '';
+                    const ava = (tm.members && tm.members.find(m => m.photo_url)?.photo_url) || '';
+                    const membersLine = (tm.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
+
+                    return '<div class="bcast-row bcast-grid-standings ' + topCls + ' ' + notStartedCls + '" style="animation-delay:' + (70 + i * 30) + 'ms">' +
+                        '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
+                        '<div class="bcast-avatar-wrap">' +
+                            (ava
+                                ? '<img src="' + escapeHtml(ava) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                                : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
+                        '</div>' +
+                        '<div class="bcast-tier-bar"></div>' +
+                        '<div class="bcast-nick-cell" style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0;">' +
+                            '<span class="bcast-nick" style="line-height:1.1;">' + escapeHtml(tm.team_name) + '</span>' +
+                            (membersLine ? '<span style="font-size:12px; font-weight:500; color:rgba(255,255,255,0.52); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; margin-top:2px;">' + membersLine + '</span>' : '') +
+                        '</div>' +
+                        '<div class="bcast-val">' + (gp > 0 ? gp : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val">' + (gp > 0 && winsNum > 0 ? winsNum : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + (gp > 0 ? formatScoreCell(extraNum) : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        '<div class="bcast-val is-avg">' + (gp > 0 ? avgStr : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                        (gp > 0
+                            ? '<div class="bcast-total" data-count-to="' + totalNum + '">' + formatScoreTotal(totalNum) + '</div>'
+                            : '<div class="bcast-total" style="color:rgba(255,255,255,0.32);">0</div>') +
+                    '</div>';
+                }).join('');
+
+                const leaderMembers = (leader.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
+                content.innerHTML =
+                    '<div class="results-hero">' +
+                        (leaderPhoto
+                            ? '<img src="' + escapeHtml(leaderPhoto) + '" alt="' + escapeHtml(leader.team_name) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                            : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                        '<div class="results-hero-caption">' +
+                            '<div class="results-hero-kicker">' + heroKickerHtml + '</div>' +
+                            '<div class="results-hero-name">' + escapeHtml(leader.team_name) + '</div>' +
+                            (leaderMembers ? '<div style="font-size:13px; color:rgba(255,255,255,0.68); margin-top:2px; text-align:center;">' + leaderMembers + '</div>' : '') +
+                            '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + leaderScoreNum + '">' + formatScoreTotal(leaderScoreNum) + '</span><span>' + pluralizePoints(leaderScoreNum) + '</span></div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="results-table-wrapper">' +
+                        '<div class="results-title-row">' +
+                            '<div class="results-title"><h2>' + mainTitle + '</h2>' + subTitleHtml + '</div>' +
+                            getBrandLogoHtml() +
+                        '</div>' +
+                        '<div class="bcast-head bcast-grid-standings">' +
+                            '<div>' + (isEn ? 'RANK' : 'МЕСТО') + '</div><div></div><div></div><div class="al-left">' + (isEn ? 'TEAM' : 'КОМАНДА') + '</div>' +
+                            '<div>' + (isEn ? 'GP' : 'ИГРЫ') + '</div><div>' + (isEn ? 'WINS' : 'ПОБЕДЫ') + '</div><div>' + (isEn ? 'EXTRA' : 'ДОП.') + '</div><div>' + (isEn ? 'AVG' : 'СРЕД.') + '</div><div class="al-right">' + (isEn ? 'POINTS' : 'БАЛЛЫ') + '</div>' +
+                        '</div>' +
+                        '<div class="bcast-rows ' + rowsClass + '">' + rowsHtml + '</div>' +
+                    '</div>';
+
+                const container = document.querySelector('.overlay-container');
+                if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
+                overlay.classList.add('active', 'fade-in');
+                overlay.classList.remove('fade-out');
+                animateScoreCounters(overlay);
+                setTimeout(() => overlay.classList.remove('fade-in'), 650);
+            } catch (error) {
+                console.error('Team standings render error:', error);
+            }
+        }
+
+        async function showTournamentStandings(tId) {
         try {
             const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/standings');
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -2462,6 +2571,11 @@ if (overlayLayoutMode === 'night_split') {
         socket.on('game_scores_confirmed', (data) => {
             if (!data || !gameData || data.gameId !== gameData.id) return;
             loadGameData().then(() => showGameScores(data.gameId));
+        });
+
+        socket.on('show_team_standings', (data) => {
+            if (!data || !data.tournamentId) return;
+            showTeamStandings(data.tournamentId);
         });
 
         socket.on('show_tournament_standings', (data) => {
