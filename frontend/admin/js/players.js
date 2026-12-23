@@ -84,7 +84,7 @@ function renderPlayers() {
         const safePhoto = player.photo_url ? UI.escapeHtml(player.photo_url) : '';
         const cnt = Number(player.photos_count) || (safePhoto ? 1 : 0);
         return `
-        <div class="player-card">
+        <div class="player-card open-player-profile" data-id="${player.id}" style="cursor:pointer;">
             ${safePhoto
                 ? `<img src="${safePhoto}" alt="${safeNick}" class="player-photo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                    <div class="player-placeholder" style="display: none;"><svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>`
@@ -108,6 +108,12 @@ function renderPlayers() {
         </div>`;
     }).join('');
 
+    document.querySelectorAll('.open-player-profile').forEach(card => {
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            if (window.MafLegendPlayerProfile) window.MafLegendPlayerProfile.open(card.dataset.id);
+        });
+    });
     document.querySelectorAll('.media-player').forEach(btn => {
         btn.addEventListener('click', () => {
             if (window.MafLegendPlayerPhotos) {

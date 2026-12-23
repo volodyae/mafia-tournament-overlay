@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Игроки — MafLegend</title>
-    <link rel="stylesheet" href="css/admin.css?v=38">
+    <title>Игроки и рейтинг — MafLegend</title>
+    <link rel="stylesheet" href="css/admin.css?v=41">
 </head>
 <body>
     <div class="container">
@@ -15,16 +15,62 @@
                     <span class="ml-subtab-cnt" id="playersCountChip">0</span>
                 </div>
                 <div class="page-header-actions">
-                    <button class="btn btn-primary" id="addPlayerBtn" data-i18n="add_player">+ Добавить игрока</button>
+                    <button class="btn btn-primary" id="addPlayerBtn"><svg class="ic" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span data-i18n="add_player">Добавить игрока</span></button>
                 </div>
             </div>
 
-            <div class="search-bar">
-                <svg class="ic search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="text" id="searchInput" class="form-input" placeholder="Поиск игрока по никнейму...">
+            <div class="ml-subtabs-bar">
+                <div class="ml-subtabs">
+                    <button type="button" class="ml-subtab active" data-pl-tab="roster">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                        <span>База игроков</span>
+                    </button>
+                    <button type="button" class="ml-subtab" data-pl-tab="leaderboard">
+                        <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M4 22h16"/></svg>
+                        <span>Глобальный рейтинг</span>
+                    </button>
+                </div>
             </div>
 
-            <div id="playersList" class="players-list"></div>
+            <!-- Вкладка 1: Карточки базы игроков -->
+            <div id="plPaneRoster">
+                <div class="search-bar">
+                    <svg class="ic search-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="searchInput" class="form-input" placeholder="Поиск игрока по никнейму (клик по карточке — статистика)...">
+                </div>
+                <div id="playersList" class="players-list"></div>
+            </div>
+
+            <!-- Вкладка 2: Сквозной рейтинг по всем турнирам -->
+            <div id="plPaneLeaderboard" style="display:none;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <select id="lbScoringFilter" class="form-input" style="width:auto; height:34px;">
+                            <option value="">Все системы (BMF + МСЛ)</option>
+                            <option value="bmf">Только BMF</option>
+                            <option value="msl">Только МСЛ</option>
+                        </select>
+                        <select id="lbSeriesFilter" class="form-input" style="width:auto; height:34px;">
+                            <option value="">Все турниры и сезоны</option>
+                        </select>
+                        <select id="lbMinGamesFilter" class="form-input" style="width:auto; height:34px;">
+                            <option value="1">Все (вкл. калибровку)</option>
+                            <option value="5">От 5 игр</option>
+                            <option value="10">Калиброванные (10+ игр)</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <select id="lbSortMode" class="form-input" style="width:auto; height:34px;">
+                            <option value="mlr">Сортировка: Рейтинг MLR</option>
+                            <option value="avg">По среднему баллу</option>
+                            <option value="wr">По винрейту (%)</option>
+                            <option value="pts">По сумме очков</option>
+                        </select>
+                        <span class="ml-help" tabindex="0" data-tip="MLR (1000 = средний уровень зала) учитывает качество игры на дистанции (Байесовский буфер 15 игр) и приводит МСЛ и BMF к единой шкале. Большое число слабых игр снижает MLR, а 1–2 случайные победы не выводят в топ без дистанции.">?</span>
+                    </div>
+                </div>
+                <div id="lbTableWrap" class="ml-table-wrap"></div>
+            </div>
         </div>
     </div>
 
@@ -42,7 +88,7 @@
                         <input type="text" id="playerNickname" class="form-input" placeholder="Например: Волчара" required>
                     </div>
                     <div class="form-group">
-                        <label>Фотография <span class="ml-help" tabindex="0" data-tip="Портрет автоматически кадрируется в пропорцию 3:3.25 для эфирных карточек. Несколько образов можно загрузить позже через кнопку «Фото».">?</span></label>
+                        <label>Фотография <span class="ml-help" tabindex="0" data-tip="Портрет автоматически кадрируется в пропорцию 3:3.25 для эфирных карточек.">?</span></label>
                         <div style="display:flex; align-items:center; gap:12px; margin-top:4px;">
                             <div id="photoPreview" style="width:52px; aspect-ratio:3/3.25; border-radius:7px; background:var(--bg-2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
                                 <span id="photoPlaceholder" style="font-size:11px; color:var(--tx-2);">Нет</span>
@@ -67,12 +113,94 @@
         </div>
     </div>
 
-    <script src="js/ui.js?v=38"></script>
+    <script src="js/ui.js?v=41"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js?v=38"></script>
-    <script src="js/shell.js?v=38"></script>
-    <script src="js/players.js?v=38"></script>
-    <script src="js/audioLibraryModal.js?v=38"></script>
-    <script src="js/playerPhotosModal.js?v=38"></script>
+    <script src="js/api.js?v=45?v=41"></script>
+    <script src="js/shell.js?v=41"></script>
+    <script src="js/playerProfileModal.js?v=41"></script>
+    <script src="js/players.js?v=41"></script>
+    <script src="js/audioLibraryModal.js?v=41"></script>
+    <script src="js/playerPhotosModal.js?v=41"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const sSel = document.getElementById('lbSeriesFilter');
+        try {
+            const series = await API.getSeries();
+            if (Array.isArray(series) && series.length && sSel) {
+                sSel.innerHTML = '<option value="">Все турниры и сезоны</option>' + series.map(s => `<option value="${UI.escapeHtml(s.id)}">${UI.escapeHtml(s.name)}</option>`).join('');
+            }
+        } catch (_) {}
+
+        async function loadGlobalLb() {
+            const wrap = document.getElementById('lbTableWrap');
+            if (!wrap) return;
+            wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--tx-2);">Расчёт рейтинга...</div>';
+            try {
+                const res = await API.getGlobalLeaderboard({
+                    scoring: document.getElementById('lbScoringFilter')?.value || '',
+                    series_id: document.getElementById('lbSeriesFilter')?.value || '',
+                    min_games: document.getElementById('lbMinGamesFilter')?.value || '1'
+                });
+                const rawRows = (res.leaderboard || []).slice();
+                if (!rawRows.length) {
+                    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--tx-2);">Нет подтверждённых партий по выбранному фильтру.</div>';
+                    return;
+                }
+                const sortMode = document.getElementById('lbSortMode')?.value || 'mlr';
+                rawRows.sort((a, b) => {
+                    if (sortMode === 'avg') return b.norm_avg - a.norm_avg || b.mlr - a.mlr;
+                    if (sortMode === 'wr') return b.winrate - a.winrate || b.games_played - a.games_played;
+                    if (sortMode === 'pts') return b.total_score - a.total_score || b.mlr - a.mlr;
+                    return b.mlr - a.mlr || b.adj_avg - a.adj_avg;
+                });
+                wrap.innerHTML = `<table class="ml-table">
+                    <thead><tr>
+                        <th style="width:44px;">#</th>
+                        <th>Игрок</th>
+                        <th>Рейтинг MLR</th>
+                        <th>Игры</th>
+                        <th>Победы (WR)</th>
+                        <th>Эфф. ср.</th>
+                        <th>Доп.</th>
+                        <th style="text-align:right;color:var(--tx-2);">Сумма</th>
+                    </tr></thead>
+                    <tbody>${rawRows.map((r, idx) => {
+                        const mlrCol = r.mlr >= 1100 ? '#34D399' : (r.mlr < 960 ? '#94A3B8' : 'var(--tx-0)');
+                        const calTag = !r.calibrated ? ` <span style="font-size:10.5px;color:var(--tx-2);font-weight:500;">· калибр. ${r.games_played}/10</span>` : '';
+                        return `<tr class="lb-player-row" data-pid="${UI.escapeHtml(r.id)}" style="cursor:pointer;">
+                            <td style="color:var(--tx-2);font-weight:600;">${idx + 1}</td>
+                            <td style="font-weight:600;">${UI.escapeHtml(r.nickname)}${calTag}</td>
+                            <td><span style="display:inline-block;padding:2px 8px;border-radius:5px;background:var(--bg-2);border:1px solid var(--line-strong);font-weight:700;color:${mlrCol};">${r.mlr}</span></td>
+                            <td>${r.games_played} <small style="color:var(--tx-2);">(${r.tournaments_count} турн.)</small></td>
+                            <td>${r.wins} <span style="color:var(--tx-1);">(${r.winrate}%)</span></td>
+                            <td style="font-weight:600;">${r.norm_avg}</td>
+                            <td>${r.judge_bonus_sum >= 0 ? '+' + r.judge_bonus_sum : r.judge_bonus_sum}</td>
+                            <td style="text-align:right;color:var(--tx-1);">${r.total_score}</td>
+                        </tr>`;
+                    }).join('')}</tbody>
+                </table>`;
+                wrap.querySelectorAll('.lb-player-row').forEach(tr => {
+                    tr.addEventListener('click', () => window.MafLegendPlayerProfile && window.MafLegendPlayerProfile.open(tr.dataset.pid));
+                });
+            } catch (e) {
+                wrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--danger);">Ошибка загрузки рейтинга</div>';
+            }
+        }
+
+        ['lbScoringFilter', 'lbSeriesFilter', 'lbMinGamesFilter', 'lbSortMode'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', loadGlobalLb);
+        });
+
+        document.querySelectorAll('[data-pl-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.plTab;
+                document.querySelectorAll('[data-pl-tab]').forEach(b => b.classList.toggle('active', b === btn));
+                document.getElementById('plPaneRoster').style.display = tab === 'roster' ? '' : 'none';
+                document.getElementById('plPaneLeaderboard').style.display = tab === 'leaderboard' ? '' : 'none';
+                if (tab === 'leaderboard') loadGlobalLb();
+            });
+        });
+    });
+    </script>
 </body>
 </html>

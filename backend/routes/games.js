@@ -566,12 +566,14 @@ router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
       [gameId]
     );
 
+    const seatingTournamentId = await getTournamentIdByGame(client, gameId);
     if (await isGameConfirmed(client, gameId)) {
-      const tournamentId = await getTournamentIdByGame(client, gameId);
-      if (tournamentId) await recalcTournamentCiAndLh(client, tournamentId);
+      if (seatingTournamentId) await recalcTournamentCiAndLh(client, seatingTournamentId);
     }
 
     await client.query('COMMIT');
+    const io = getIO(req);
+    if (io && seatingTournamentId) io.to(`scene_t_${seatingTournamentId}`).emit('tournament_meta_updated', { tournamentId: seatingTournamentId, gameId });
     res.json({ success: true });
   } catch (error) {
     await client.query('ROLLBACK');

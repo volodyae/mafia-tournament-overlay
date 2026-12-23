@@ -19,6 +19,10 @@
                     <div id="tournamentMeta" class="tc-subline" style="margin-top:4px;"></div>
                 </div>
                 <div class="page-header-actions" id="trnTopActions">
+                    <button class="btn btn-secondary" id="openLiveQrBtn" type="button" title="Открыть QR-код и публичную ссылку с рассадкой для игроков в зале">
+                        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2v2h-2zM19 14h2v2h-2z"/></svg>
+                        <span>QR для зала</span>
+                    </button>
                     <button class="btn btn-secondary" id="importIntoTournamentBtn" type="button" title="Загрузить состав и рассадку с MafiaUniverse или Shiffer">
                         <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         <span data-i18n="import_btn">Импорт</span>
@@ -91,7 +95,15 @@
                     <div id="trnStandingsMeta" style="font-size:12.5px; color:var(--tx-1);"></div>
                     <button type="button" class="btn btn-secondary btn-sm" id="refreshTrnStandingsBtn">Обновить</button>
                 </div>
-                <div id="trnStandingsWrap" class="ml-table-wrap"></div>
+                <div id="trnStandingsModeBar" style="display:none; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+                <div style="display:inline-flex; gap:4px; padding:3px; border-radius:8px; background:var(--bg-1); border:1px solid var(--line);">
+                    <button type="button" class="btn btn-sm" id="trnStModeIndivBtn" style="background:var(--acc); color:#090A0D; font-weight:600; border-color:transparent;">Личный зачёт</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="trnStModeTeamBtn" style="background:transparent;">Командный зачёт</button>
+                </div>
+                <div id="trnTeamStandingsSummary" style="font-size:12px; color:var(--tx-2);"></div>
+            </div>
+            <div id="trnStandingsWrap" class="ml-table-wrap"></div>
+            <div id="trnTeamStandingsWrap" class="ml-table-wrap" style="display:none;"></div>
             </div>
 
             <!-- ВКЛАДКА 4: ТРАНСЛЯЦИЯ (OBS) -->
@@ -443,11 +455,32 @@
       </div>
     </div>
 
+    <!-- Модалка QR-кода и ссылки Live-портала для зала -->
+    <div id="liveQrModal" class="modal">
+      <div class="modal-content" style="max-width:400px;">
+        <div class="modal-header">
+          <h3>QR-код рассадки и таблицы <span class="ml-help" tabindex="0" data-tip="Игроки в зале сканируют код камерой смартфона и видят свои столы, номера мест и живую таблицу без пароля.">?</span></h3>
+          <button class="close-btn" id="closeLiveQrModal">&times;</button>
+        </div>
+        <div class="modal-body" style="text-align:center;">
+          <div id="liveQrSvgBox" style="width:230px;height:230px;margin:4px auto 14px;padding:10px;background:#FFFFFF;border-radius:12px;"></div>
+          <input type="text" id="liveQrUrlInput" class="form-input" readonly style="text-align:center;font-size:12px;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="copyLivePortalBtn" style="flex:1;">Скопировать ссылку</button>
+            <button type="button" class="btn btn-secondary" id="printLiveQrBtn">Печать A4</button>
+            <a class="btn btn-secondary" id="openLivePortalTabBtn" href="#" target="_blank">Открыть ↗</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/qrCodeSvg.js?v=41"></script>
+    <script src="js/playerProfileModal.js?v=41"></script>
     <script src="js/ui.js?v=38"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js?v=38"></script>
+    <script src="js/api.js?v=44?v=38"></script>
     <script src="js/shell.js?v=38"></script>
-    <script src="js/tournament.js?v=38"></script>
+    <script src="js/tournament.js?v=44?v=38"></script>
     <script src="js/importModal.js?v=38"></script>
     <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
     <script src="js/audioLibraryModal.js?v=38"></script>
@@ -458,6 +491,34 @@
     <script>
     document.addEventListener('DOMContentLoaded', () => {
         const tid = new URLSearchParams(location.search).get('id') || '';
+
+        // QR & Public Live Portal
+        const qrModal = document.getElementById('liveQrModal');
+        document.getElementById('openLiveQrBtn')?.addEventListener('click', () => {
+            const base = window.OVERLAY_CONFIG?.BASE_URL || location.origin;
+            const liveUrl = `${base}/live.html?t=${encodeURIComponent(tid)}`;
+            const inp = document.getElementById('liveQrUrlInput');
+            const box = document.getElementById('liveQrSvgBox');
+            const openA = document.getElementById('openLivePortalTabBtn');
+            if (inp) inp.value = liveUrl;
+            if (openA) openA.href = liveUrl;
+            if (box && window.MafLegendQR) box.innerHTML = window.MafLegendQR.toSvg(liveUrl, { margin: 2 });
+            qrModal?.classList.add('active');
+        });
+        document.getElementById('closeLiveQrModal')?.addEventListener('click', () => qrModal?.classList.remove('active'));
+        qrModal?.addEventListener('click', (e) => { if (e.target === qrModal) qrModal.classList.remove('active'); });
+        document.getElementById('copyLivePortalBtn')?.addEventListener('click', async function() {
+            const val = document.getElementById('liveQrUrlInput')?.value || '';
+            if (val && await UI.copyToClipboard(val, this)) UI.showToast('Публичная ссылка скопирована');
+        });
+        document.getElementById('printLiveQrBtn')?.addEventListener('click', () => {
+            const tTitle = document.getElementById('tournamentName')?.textContent || 'Турнир';
+            const svgMarkup = document.getElementById('liveQrSvgBox')?.innerHTML || '';
+            const w = window.open('', '_blank');
+            if (!w) return;
+            w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR — ${UI.escapeHtml(tTitle)}</title><style>body{font-family:Inter,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:92vh;margin:0;text-align:center;color:#090A0D;}h1{font-size:32px;margin:0 0 10px;}p{font-size:18px;color:#475569;margin:0 0 28px;}.qr{width:340px;height:340px;border:2px solid #E2E8F0;border-radius:18px;padding:18px;}</style></head><body><h1>${UI.escapeHtml(tTitle)}</h1><p>Наведите камеру смартфона — рассадка по столам и живая таблица</p><div class="qr">${svgMarkup}</div><script>setTimeout(()=>window.print(),250);<\/script></body></html>`);
+            w.document.close();
+        });
 
         // Links & Broadcast cards
         const anBtn = document.getElementById('openSeriesAnalyticsBtn');
@@ -488,7 +549,90 @@
         });
 
         // 4-Tab switcher + Standings loader
+        let currentTrnStandingsMode = 'indiv';
+        function setTrnStandingsMode(mode) {
+            currentTrnStandingsMode = mode === 'team' ? 'team' : 'indiv';
+            const bInd = document.getElementById('trnStModeIndivBtn');
+            const bTm = document.getElementById('trnStModeTeamBtn');
+            const wInd = document.getElementById('trnStandingsWrap');
+            const wTm = document.getElementById('trnTeamStandingsWrap');
+            if (bInd && bTm && wInd && wTm) {
+                if (currentTrnStandingsMode === 'team') {
+                    bTm.style.background = 'var(--acc)'; bTm.style.color = '#090A0D'; bTm.style.fontWeight = '600';
+                    bInd.style.background = 'transparent'; bInd.style.color = 'var(--tx-1)'; bInd.style.fontWeight = '500';
+                    wInd.style.display = 'none';
+                    wTm.style.display = '';
+                } else {
+                    bInd.style.background = 'var(--acc)'; bInd.style.color = '#090A0D'; bInd.style.fontWeight = '600';
+                    bTm.style.background = 'transparent'; bTm.style.color = 'var(--tx-1)'; bTm.style.fontWeight = '500';
+                    wTm.style.display = 'none';
+                    wInd.style.display = '';
+                }
+            }
+        }
+        document.getElementById('trnStModeIndivBtn')?.addEventListener('click', () => setTrnStandingsMode('indiv'));
+        document.getElementById('trnStModeTeamBtn')?.addEventListener('click', () => { setTrnStandingsMode('team'); loadTrnTeamStandings(); });
+
+        async function loadTrnTeamStandings() {
+            const modeBar = document.getElementById('trnStandingsModeBar');
+            const tWrap = document.getElementById('trnTeamStandingsWrap');
+            const sumEl = document.getElementById('trnTeamStandingsSummary');
+            if (!tWrap) return;
+            try {
+                const tData = await API.request(`/tournaments/${encodeURIComponent(tid)}/team-standings`);
+                const teams = Array.isArray(tData.teams) ? tData.teams : [];
+                const isTeamTrn = Boolean(tData.is_team_tournament) || Boolean(window.tournament?.is_team_tournament) || teams.length > 0;
+                if (modeBar) modeBar.style.display = isTeamTrn ? 'flex' : 'none';
+                if (!isTeamTrn && currentTrnStandingsMode === 'team') setTrnStandingsMode('indiv');
+                if (sumEl) {
+                    sumEl.textContent = teams.length ? `Команд: ${teams.length}` : (isTeamTrn ? 'Команды ещё не распределены' : '');
+                }
+                if (!teams.length) {
+                    tWrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--tx-2);">Участникам ещё не назначены команды. Откройте вкладку «Участники и рассадка» → «Составы команд».</div>';
+                    return;
+                }
+                const fmt = (n) => Number(n || 0).toFixed(2).replace(/\.?0+$/, '');
+                tWrap.innerHTML = `<table class="ml-table"><thead><tr>
+                    <th style="width:52px;text-align:center;">#</th>
+                    <th style="text-align:left;">КОМАНДА И СОСТАВ</th>
+                    <th style="width:90px;text-align:center;">ИГРЫ</th>
+                    <th style="width:100px;text-align:center;">ПОБЕДЫ</th>
+                    <th style="width:95px;text-align:center;">СРЕД.</th>
+                    <th style="width:95px;text-align:center;">ДОП.</th>
+                    <th style="width:120px;text-align:right;">СУММА</th>
+                </tr></thead><tbody>` + teams.map((tm, idx) => {
+                    const gp = Number(tm.games_played) || 0;
+                    const wins = Number(tm.wins) || 0;
+                    const wr = gp > 0 ? Math.round((wins / gp) * 100) + '%' : '—';
+                    const avg = gp > 0 ? (Number(tm.total_score || 0) / gp).toFixed(2) : '—';
+                    const ex = Number(tm.total_extra) || 0;
+                    const rankBadge = idx === 0 ? '<span style="color:#F59E0B;font-weight:800;">1</span>' : (idx === 1 ? '<span style="color:#D1D5DB;font-weight:700;">2</span>' : (idx === 2 ? '<span style="color:#D97706;font-weight:700;">3</span>' : (idx + 1)));
+                    const membersHtml = (tm.members || []).map(m => {
+                        const mSc = fmt(m.total_score);
+                        return `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:5px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.08);font-size:12px;"><span style="color:var(--tx-0);font-weight:500;">${UI.escapeHtml(m.nickname)}</span><span style="color:var(--tx-2);font-variant-numeric:tabular-nums;">${mSc}</span></span>`;
+                    }).join(' ');
+                    return `<tr>
+                        <td style="text-align:center;font-variant-numeric:tabular-nums;">${rankBadge}</td>
+                        <td>
+                            <div style="font-weight:600;font-size:14px;color:var(--tx-0);">${UI.escapeHtml(tm.team_name)} <span style="font-size:11.5px;font-weight:400;color:var(--tx-2);">(${tm.members_count} чел.)</span></div>
+                            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${membersHtml}</div>
+                        </td>
+                        <td style="text-align:center;font-variant-numeric:tabular-nums;">${gp}</td>
+                        <td style="text-align:center;font-variant-numeric:tabular-nums;">${wins} <span style="color:var(--tx-2);font-size:11.5px;">(${wr})</span></td>
+                        <td style="text-align:center;font-variant-numeric:tabular-nums;color:var(--tx-1);">${avg}</td>
+                        <td style="text-align:center;font-variant-numeric:tabular-nums;color:${ex < 0 ? 'var(--danger)' : 'var(--tx-1)'};">${ex > 0 ? '+' : ''}${fmt(ex)}</td>
+                        <td style="text-align:right;font-weight:700;font-size:15px;color:var(--tx-0);font-variant-numeric:tabular-nums;">${fmt(tm.total_score)}</td>
+                    </tr>`;
+                }).join('') + '</tbody></table>';
+            } catch (err) {
+                console.error('Team standings load error:', err);
+                tWrap.innerHTML = '<div style="padding:28px;text-align:center;color:var(--danger);">Ошибка загрузки командного зачёта</div>';
+            }
+        }
+        window.__mlRefreshTeamStandingsBar = loadTrnTeamStandings;
+
         async function loadTrnStandings() {
+            loadTrnTeamStandings();
             const wrap = document.getElementById('trnStandingsWrap');
             const meta = document.getElementById('trnStandingsMeta');
             if (!wrap || !tid) return;

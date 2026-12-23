@@ -192,11 +192,39 @@ const API = {
   async createTournament(data) {
     return this.request('/tournaments', { method: 'POST', body: JSON.stringify(data) });
   },
+  async getTournamentTeamStandings(id) {
+    return this.request(`/tournaments/${id}/team-standings`);
+  },
+  async bulkUpdateTournamentTeam(tournamentId, oldTeamName, newTeamName) {
+    return this.request(`/tournaments/${tournamentId}/teams/bulk`, {
+      method: 'PUT',
+      body: JSON.stringify({ old_team_name: oldTeamName, new_team_name: newTeamName || null })
+    });
+  },
+  async setTournamentPlayerTeam(tournamentId, playerId, teamName) {
+    return this.request(`/tournaments/${tournamentId}/players/${playerId}/team`, {
+      method: 'PUT',
+      body: JSON.stringify({ team_name: teamName || null })
+    });
+  },
   async updateTournament(id, data) {
     return this.request(`/tournaments/${id}`, { method: 'PUT', body: JSON.stringify(data) });
   },
   async deleteTournament(id) {
     return this.request(`/tournaments/${id}`, { method: 'DELETE' });
+  },
+  async uploadPlayerPhoto(file) {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append('photo', file);
+    const resp = await fetch(`${API_BASE_URL}/upload/player-photo`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || 'Ошибка загрузки фотографии игрока');
+    return { ...data, url: data.photo_url };
   },
   async uploadTournamentLogo(file) {
     const token = this.getToken();
@@ -455,6 +483,16 @@ async revokeTournamentAccess(tournamentId, userId) {
       method: 'POST',
       body: JSON.stringify(payload)
     });
+  },
+  async getGlobalLeaderboard(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.scoring) qs.set('scoring', params.scoring);
+    if (params.series_id) qs.set('series_id', params.series_id);
+    if (params.min_games) qs.set('min_games', String(params.min_games));
+    return this.request('/players/leaderboard' + (qs.toString() ? '?' + qs.toString() : ''));
+  },
+  async getPlayerProfile(playerId) {
+    return this.request(`/players/${encodeURIComponent(playerId)}/profile`);
   }
 };
 

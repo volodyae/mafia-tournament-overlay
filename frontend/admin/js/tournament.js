@@ -179,6 +179,50 @@ function renderPlayers() {
         </div>`;
     }).join('');
 
+    (function enhancePlayerCardsWithTeams() {
+        const hasAnyTeam = Boolean(tournament?.is_team_tournament) || (players || []).some(p => p.team_name && String(p.team_name).trim());
+        const managePlBtn = document.getElementById('managePlayers');
+        let openTeamsMgrBtn = document.getElementById('openTeamsBuilderBtn');
+        if (managePlBtn && managePlBtn.parentElement && !openTeamsMgrBtn) {
+            openTeamsMgrBtn = document.createElement('button');
+            openTeamsMgrBtn.type = 'button';
+            openTeamsMgrBtn.id = 'openTeamsBuilderBtn';
+            openTeamsMgrBtn.className = 'btn btn-secondary';
+            openTeamsMgrBtn.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Составы команд</span>';
+            openTeamsMgrBtn.addEventListener('click', () => window.openTeamsBuilderModal());
+            managePlBtn.parentElement.insertBefore(openTeamsMgrBtn, managePlBtn.nextSibling);
+        }
+        if (openTeamsMgrBtn) openTeamsMgrBtn.style.display = hasAnyTeam ? 'inline-flex' : 'none';
+        if (!hasAnyTeam) return;
+        tournamentPlayers.querySelectorAll('.tourn-photo-btn').forEach(photoBtn => {
+            const pid = photoBtn.dataset.playerId;
+            const pl = (players || []).find(x => String(x.id) === String(pid));
+            if (!pl || photoBtn.parentElement.querySelector('.tourn-team-btn')) return;
+            const tLabel = pl.team_name ? String(pl.team_name).trim() : '';
+            const infoEl = photoBtn.parentElement.querySelector('.player-info');
+            if (infoEl && !infoEl.querySelector('.ml-pl-team-pill')) {
+                const pill = document.createElement('div');
+                pill.className = 'ml-pl-team-pill';
+                pill.style.cssText = 'margin-top:3px;';
+                pill.innerHTML = tLabel
+                    ? `<span style="display:inline-block;font-size:11px;color:var(--tx-0);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.13);padding:1px 6px;border-radius:4px;">${UI.escapeHtml(tLabel)}</span>`
+                    : `<span style="font-size:11px;color:var(--tx-3);">Без команды</span>`;
+                infoEl.appendChild(pill);
+            }
+            const tBtn = document.createElement('button');
+            tBtn.type = 'button';
+            tBtn.className = 'btn btn-secondary btn-sm tourn-team-btn';
+            tBtn.title = tLabel ? ('Команда: ' + tLabel) : 'Назначить команду';
+            tBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;flex-shrink:0;';
+            tBtn.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Команда</span>';
+            tBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                window.openAssignTeamDialog(pl.id, pl.nickname, tLabel);
+            });
+            photoBtn.parentElement.insertBefore(tBtn, photoBtn);
+        });
+    })();
+
     tournamentPlayers.querySelectorAll('.tourn-photo-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             if (window.MafLegendPlayerPhotos) {
@@ -582,6 +626,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (cutoffInput) cutoffInput.value = parseInt(tournament.cutoff_after_game, 10) || 0;
       if (multInput) multInput.value = Number(tournament.final_multiplier) || 1;
       if (resetScoresInput) resetScoresInput.checked = Boolean(tournament.reset_scores_on_cutoff);
+      let editIsTeamInp = document.getElementById('editIsTeamTournament');
+      if (!editIsTeamInp && editForm) {
+        const rowWrap = document.createElement('div');
+        rowWrap.className = 'form-group';
+        rowWrap.style.cssText = 'margin:10px 0 6px; padding:10px 12px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--line, rgba(255,255,255,0.08));';
+        rowWrap.innerHTML = '<label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;color:var(--tx-0);cursor:pointer;margin:0;"><input type="checkbox" id="editIsTeamTournament" style="width:16px;height:16px;accent-color:var(--acc);flex-shrink:0;"><span>Командный турнир (командный зачёт и разведение сокомандников)</span></label>';
+        const actions = editForm.querySelector('.form-actions') || document.getElementById('saveEditTournamentBtn')?.parentElement;
+        if (actions && actions.parentElement) actions.parentElement.insertBefore(rowWrap, actions);
+        else editForm.appendChild(rowWrap);
+        editIsTeamInp = document.getElementById('editIsTeamTournament');
+      }
+      if (editIsTeamInp) editIsTeamInp.checked = Boolean(tournament.is_team_tournament);
       const editSeriesSel = document.getElementById('editSeriesSelect');
       const editWeightInp = document.getElementById('editStageWeight');
       if (editWeightInp) editWeightInp.value = Number(tournament.stage_weight) || 1;
@@ -596,6 +652,352 @@ document.addEventListener('DOMContentLoaded', () => {
       editModal.classList.add('active');
     });
 
+    window.openTeamsBuilderModal = function() {
+      let modal = document.getElementById('mlTeamsBuilderModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'mlTeamsBuilderModal';
+        modal.className = 'modal';
+        modal.innerHTML = `
+          <div class="modal-content" style="max-width:880px; width:95vw;">
+            <div class="modal-header">
+              <div>
+                <h3 style="margin:0;">Составы команд</h3>
+                <div id="mlTbSub" style="font-size:12px; color:var(--tx-2); margin-top:2px;">Создайте команды слева и кликайте по игрокам справа для добавления в активную команду</div>
+              </div>
+              <button class="close-btn" type="button" id="mlTbClose">&times;</button>
+            </div>
+            <div class="modal-body" style="padding-top:12px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; align-items:start;">
+                <div style="border:1px solid var(--line, rgba(255,255,255,0.08)); border-radius:10px; background:var(--bg-1, #101216); padding:12px;">
+                  <form id="mlTbCreateForm" style="display:flex; gap:8px; margin-bottom:10px;">
+                    <input type="text" id="mlTbNewTeamInput" class="form-input" placeholder="Название новой команды..." maxlength="160" style="flex:1; height:36px;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="height:36px; padding:0 14px; flex-shrink:0;">+ Создать</button>
+                  </form>
+                  <div id="mlTbTeamsList" style="display:flex; flex-direction:column; gap:8px; max-height:58vh; overflow-y:auto; padding-right:2px;"></div>
+                </div>
+                <div style="border:1px solid var(--line, rgba(255,255,255,0.08)); border-radius:10px; background:var(--bg-1, #101216); padding:12px;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                    <div id="mlTbTargetLabel" style="font-size:12.5px; font-weight:600; color:var(--tx-0);">Выберите или создайте команду слева</div>
+                  </div>
+                  <input type="text" id="mlTbSearchInput" class="form-input" placeholder="Поиск участника по нику..." style="height:34px; margin-bottom:10px;">
+                  <div id="mlTbPlayersPool" style="display:flex; flex-direction:column; gap:6px; max-height:54vh; overflow-y:auto; padding-right:2px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('#mlTbClose').addEventListener('click', () => modal.classList.remove('active'));
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.classList.remove('active'); });
+      }
+
+      const emptyTeamsDraft = window.__mlDraftTeamNames || (window.__mlDraftTeamNames = []);
+      let selectedTeam = '';
+
+      function collectTeamNames() {
+        const set = new Map();
+        emptyTeamsDraft.forEach(t => { if (t && !set.has(t.toLowerCase())) set.set(t.toLowerCase(), t); });
+        (players || []).forEach(p => {
+          const t = p.team_name ? String(p.team_name).trim() : '';
+          if (t && !set.has(t.toLowerCase())) set.set(t.toLowerCase(), t);
+        });
+        return Array.from(set.values()).sort((a, b) => a.localeCompare(b, 'ru'));
+      }
+
+      async function assignPlayerQuick(pid, tName) {
+        const pl = (players || []).find(x => String(x.id) === String(pid));
+        if (!pl) return;
+        const prev = pl.team_name;
+        pl.team_name = tName || null;
+        renderBuilder();
+        renderPlayers();
+        try {
+          await API.setTournamentPlayerTeam(tournamentId, pid, tName || null);
+          if (window.__mlRefreshTeamStandingsBar) window.__mlRefreshTeamStandingsBar();
+        } catch (err) {
+          pl.team_name = prev;
+          renderBuilder();
+          renderPlayers();
+          UI.showToast(err.message || 'Ошибка назначения команды', 'error');
+        }
+      }
+
+      function renderBuilder() {
+        const teamNames = collectTeamNames();
+        if (selectedTeam && !teamNames.some(t => t.toLowerCase() === selectedTeam.toLowerCase())) selectedTeam = '';
+        if (!selectedTeam && teamNames.length > 0) selectedTeam = teamNames[0];
+
+        const freeCnt = (players || []).filter(p => !(p.team_name && String(p.team_name).trim())).length;
+        modal.querySelector('#mlTbSub').textContent = `Команд: ${teamNames.length} · Распределено: ${(players || []).length - freeCnt} из ${(players || []).length} игр.`;
+
+        const targetLbl = modal.querySelector('#mlTbTargetLabel');
+        targetLbl.innerHTML = selectedTeam
+          ? `Добавляем в: <span style="padding:2px 8px; border-radius:5px; background:var(--acc); color:#090A0D; font-weight:700;">${UI.escapeHtml(selectedTeam)}</span>`
+          : '<span style="color:var(--tx-2);">Сначала создайте команду слева</span>';
+
+        const listEl = modal.querySelector('#mlTbTeamsList');
+        if (!teamNames.length) {
+          listEl.innerHTML = '<div style="padding:22px 12px; text-align:center; color:var(--tx-2); font-size:13px;">Команд пока нет. Введите название выше и нажмите «+ Создать».</div>';
+        } else {
+          listEl.innerHTML = teamNames.map(tName => {
+            const isSel = selectedTeam && selectedTeam.toLowerCase() === tName.toLowerCase();
+            const members = (players || []).filter(p => p.team_name && String(p.team_name).trim().toLowerCase() === tName.toLowerCase());
+            const chips = members.length
+              ? members.map(m => `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); font-size:12px; color:var(--tx-0);">${UI.escapeHtml(m.nickname)}<button type="button" data-kick-pid="${m.id}" title="Убрать из команды" style="background:none; border:none; color:var(--tx-2); cursor:pointer; padding:0 2px; font-size:14px; line-height:1;">&times;</button></span>`).join('')
+              : '<span style="font-size:12px; color:var(--tx-3);">Нажмите на участников справа, чтобы добавить в состав</span>';
+            return `<div data-select-team="${UI.escapeHtml(tName)}" style="padding:10px 11px; border-radius:8px; cursor:pointer; background:${isSel ? 'rgba(244,244,246,0.08)' : 'rgba(255,255,255,0.025)'}; border:1px solid ${isSel ? 'var(--acc, #F4F4F6)' : 'rgba(255,255,255,0.08)'}; transition:border-color .15s;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <div style="font-weight:600; font-size:13.5px; color:var(--tx-0); display:flex; align-items:center; gap:6px; min-width:0;">
+                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${UI.escapeHtml(tName)}</span>
+                  <span style="font-size:11px; padding:1px 6px; border-radius:10px; background:rgba(255,255,255,0.08); color:var(--tx-1);">${members.length}</span>
+                </div>
+                <div style="display:flex; gap:4px; flex-shrink:0;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-rename-team="${UI.escapeHtml(tName)}" title="Переименовать команду" style="padding:2px 7px; font-size:11px;">Изм.</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-dissolve-team="${UI.escapeHtml(tName)}" title="Расформировать команду" style="padding:2px 7px; font-size:11px; color:#FF6B6B;">&times;</button>
+                </div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px;">${chips}</div>
+            </div>`;
+          }).join('');
+        }
+
+        listEl.querySelectorAll('[data-select-team]').forEach(card => {
+          card.addEventListener('click', (ev) => {
+            if (ev.target.closest('button')) return;
+            selectedTeam = card.getAttribute('data-select-team');
+            renderBuilder();
+          });
+        });
+        listEl.querySelectorAll('[data-kick-pid]').forEach(btn => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            assignPlayerQuick(btn.getAttribute('data-kick-pid'), null);
+          });
+        });
+        listEl.querySelectorAll('[data-rename-team]').forEach(btn => {
+          btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const oldN = btn.getAttribute('data-rename-team');
+            const nextN = (prompt('Новое название команды:', oldN) || '').trim();
+            if (!nextN || nextN === oldN) return;
+            try {
+              const dIdx = emptyTeamsDraft.findIndex(x => x.toLowerCase() === oldN.toLowerCase());
+              if (dIdx !== -1) emptyTeamsDraft[dIdx] = nextN;
+              else emptyTeamsDraft.push(nextN);
+              await API.bulkUpdateTournamentTeam(tournamentId, oldN, nextN);
+              players = await API.getTournamentPlayers(tournamentId);
+              selectedTeam = nextN;
+              renderBuilder();
+              renderPlayers();
+              if (window.__mlRefreshTeamStandingsBar) window.__mlRefreshTeamStandingsBar();
+            } catch (e) { UI.showToast(e.message || 'Ошибка переименования', 'error'); }
+          });
+        });
+        listEl.querySelectorAll('[data-dissolve-team]').forEach(btn => {
+          btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const oldN = btn.getAttribute('data-dissolve-team');
+            if (!confirm(`Расформировать команду «${oldN}»? Игроки останутся в турнире без команды.`)) return;
+            try {
+              const dIdx = emptyTeamsDraft.findIndex(x => x.toLowerCase() === oldN.toLowerCase());
+              if (dIdx !== -1) emptyTeamsDraft.splice(dIdx, 1);
+              await API.bulkUpdateTournamentTeam(tournamentId, oldN, null);
+              players = await API.getTournamentPlayers(tournamentId);
+              if (selectedTeam.toLowerCase() === oldN.toLowerCase()) selectedTeam = '';
+              renderBuilder();
+              renderPlayers();
+              if (window.__mlRefreshTeamStandingsBar) window.__mlRefreshTeamStandingsBar();
+            } catch (e) { UI.showToast(e.message || 'Ошибка удаления команды', 'error'); }
+          });
+        });
+
+        const q = (modal.querySelector('#mlTbSearchInput').value || '').trim();
+        const filterFn = (p) => !q || (typeof mlSmartPlayerMatch === 'function' ? mlSmartPlayerMatch(p.nickname, q) > 0 : p.nickname.toLowerCase().includes(q.toLowerCase()));
+        const freePlayers = (players || []).filter(p => !(p.team_name && String(p.team_name).trim()) && filterFn(p));
+        const busyPlayers = (players || []).filter(p => (p.team_name && String(p.team_name).trim()) && (!selectedTeam || String(p.team_name).trim().toLowerCase() !== selectedTeam.toLowerCase()) && filterFn(p));
+
+        const poolEl = modal.querySelector('#mlTbPlayersPool');
+        const renderPoolRow = (p, subText) => `
+          <button type="button" data-add-pid="${p.id}" ${!selectedTeam ? 'disabled' : ''} style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; text-align:left; padding:7px 10px; border-radius:7px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); color:var(--tx-0); cursor:${selectedTeam ? 'pointer' : 'not-allowed'}; opacity:${selectedTeam ? '1' : '0.55'};">
+            <span style="font-size:13px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${UI.escapeHtml(p.nickname)}</span>
+            <span style="font-size:11.5px; color:var(--tx-2); flex-shrink:0;">${subText}</span>
+          </button>`;
+
+        let poolHtml = '';
+        if (freePlayers.length) {
+          poolHtml += `<div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--tx-2); margin:2px 0 4px;">Без команды (${freePlayers.length})</div>`;
+          poolHtml += freePlayers.map(p => renderPoolRow(p, selectedTeam ? '+ В команду' : '')).join('');
+        } else if (!q) {
+          poolHtml += `<div style="padding:12px; text-align:center; font-size:12.5px; color:#34D399; border:1px dashed rgba(52,211,153,0.28); border-radius:8px;">Все участники распределены по командам</div>`;
+        }
+        if (busyPlayers.length) {
+          poolHtml += `<div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--tx-3); margin:10px 0 4px;">В других командах (${busyPlayers.length})</div>`;
+          poolHtml += busyPlayers.map(p => renderPoolRow(p, '⇄ ' + UI.escapeHtml(p.team_name))).join('');
+        }
+        poolEl.innerHTML = poolHtml || '<div style="padding:16px; text-align:center; color:var(--tx-2); font-size:12.5px;">Ничего не найдено</div>';
+        poolEl.querySelectorAll('[data-add-pid]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!selectedTeam) return;
+            assignPlayerQuick(btn.getAttribute('data-add-pid'), selectedTeam);
+          });
+        });
+      }
+
+      const createForm = modal.querySelector('#mlTbCreateForm');
+      const newInp = modal.querySelector('#mlTbNewTeamInput');
+      createForm.onsubmit = (ev) => {
+        ev.preventDefault();
+        const val = newInp.value.trim();
+        if (!val) return;
+        if (!emptyTeamsDraft.some(x => x.toLowerCase() === val.toLowerCase())) emptyTeamsDraft.push(val);
+        selectedTeam = val;
+        newInp.value = '';
+        renderBuilder();
+      };
+      modal.querySelector('#mlTbSearchInput').oninput = () => renderBuilder();
+
+      renderBuilder();
+      modal.classList.add('active');
+      setTimeout(() => newInp.focus(), 40);
+    };
+
+    window.openAssignTeamDialog = function(playerId, nick, currentTeam) {
+      let modal = document.getElementById('mlTeamAssignModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'mlTeamAssignModal';
+        modal.className = 'modal';
+        modal.innerHTML = `
+          <div class="modal-content" style="max-width:440px;">
+            <div class="modal-header">
+              <h3 id="mlTeamAssignTitle">Команда игрока</h3>
+              <button class="close-btn" type="button" id="mlTeamAssignClose">&times;</button>
+            </div>
+            <div class="modal-body">
+              <form id="mlTeamAssignForm">
+                <div class="form-group">
+                  <label>Название команды</label>
+                  <input type="text" id="mlTeamAssignInput" class="form-input" list="mlTeamExistingDatalist" placeholder="Например: Belarus Mafia Family" maxlength="160">
+                  <datalist id="mlTeamExistingDatalist"></datalist>
+                </div>
+                <div id="mlTeamQuickPills" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;"></div>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-secondary" id="mlTeamAssignClear">Без команды</button>
+                  <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+              </form>
+            </div>
+          </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('#mlTeamAssignClose').addEventListener('click', () => modal.classList.remove('active'));
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.classList.remove('active'); });
+      }
+      const counts = new Map();
+      (players || []).forEach(p => {
+        const t = p.team_name ? String(p.team_name).trim() : '';
+        if (t) counts.set(t, (counts.get(t) || 0) + 1);
+      });
+      modal.querySelector('#mlTeamExistingDatalist').innerHTML = Array.from(counts.keys()).map(t => `<option value="${UI.escapeHtml(t)}"></option>`).join('');
+      const pills = modal.querySelector('#mlTeamQuickPills');
+      pills.innerHTML = Array.from(counts.entries()).map(([t, c]) =>
+        `<button type="button" class="btn btn-secondary btn-sm" data-pick-team="${UI.escapeHtml(t)}" style="font-size:11.5px; padding:3px 9px;">${UI.escapeHtml(t)} <span style="opacity:0.6;">(${c})</span></button>`
+      ).join('');
+      const inp = modal.querySelector('#mlTeamAssignInput');
+      inp.value = currentTeam || '';
+      modal.querySelector('#mlTeamAssignTitle').textContent = 'Команда · ' + nick;
+      pills.querySelectorAll('[data-pick-team]').forEach(b => b.addEventListener('click', () => { saveTeam(b.getAttribute('data-pick-team')); }));
+
+      const saveTeam = async (val) => {
+        try {
+          await API.setTournamentPlayerTeam(tournamentId, playerId, val);
+          tournament = await API.getTournament(tournamentId);
+          players = await API.getTournamentPlayers(tournamentId);
+          renderTournamentHeader();
+          renderPlayers();
+          if (window.__mlRefreshTeamStandingsBar) window.__mlRefreshTeamStandingsBar();
+          modal.classList.remove('active');
+          UI.showToast(val ? `Назначена команда «${val}»` : 'Игрок убран из команды');
+        } catch (err) {
+          UI.showToast(err.message || 'Ошибка сохранения команды', 'error');
+        }
+      };
+      modal.querySelector('#mlTeamAssignForm').onsubmit = (ev) => { ev.preventDefault(); saveTeam(inp.value.trim()); };
+      modal.querySelector('#mlTeamAssignClear').onclick = () => saveTeam('');
+      modal.classList.add('active');
+      setTimeout(() => inp.focus(), 40);
+    };
+
+    (function setupTeamStandingsTabEnhancer() {
+      function ensureBar() {
+        const stBox = document.getElementById('mlStandingsTableWrap') || document.getElementById('standingsContainer') || document.querySelector('#tab-standings table')?.parentElement;
+        if (!stBox || document.getElementById('mlTeamModeSwitchBar')) return;
+        const bar = document.createElement('div');
+        bar.id = 'mlTeamModeSwitchBar';
+        bar.style.cssText = 'display:none; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap;';
+        bar.innerHTML = '<div style="display:inline-flex; gap:4px; padding:3px; border-radius:8px; background:var(--bg-1); border:1px solid var(--line);">' +
+          '<button type="button" class="btn btn-sm" id="mlStModeIndiv" style="background:var(--acc); color:#090A0D; font-weight:600;">Личный зачёт</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="mlStModeTeam">Командный зачёт</button>' +
+        '</div><div id="mlTeamStandingsHint" style="font-size:12px; color:var(--tx-2);"></div>';
+        stBox.parentNode.insertBefore(bar, stBox);
+        const teamWrap = document.createElement('div');
+        teamWrap.id = 'mlTeamStandingsWrap';
+        teamWrap.style.display = 'none';
+        stBox.parentNode.insertBefore(teamWrap, stBox.nextSibling);
+
+        const btnInd = bar.querySelector('#mlStModeIndiv');
+        const btnTeam = bar.querySelector('#mlStModeTeam');
+        function setMode(m) {
+          if (m === 'team') {
+            btnTeam.style.background = 'var(--acc)'; btnTeam.style.color = '#090A0D'; btnTeam.classList.remove('btn-secondary');
+            btnInd.style.background = 'transparent'; btnInd.style.color = 'var(--tx-1)'; btnInd.classList.add('btn-secondary');
+            stBox.style.display = 'none'; teamWrap.style.display = 'block';
+            refreshTeamData();
+          } else {
+            btnInd.style.background = 'var(--acc)'; btnInd.style.color = '#090A0D'; btnInd.classList.remove('btn-secondary');
+            btnTeam.style.background = 'transparent'; btnTeam.style.color = 'var(--tx-1)'; btnTeam.classList.add('btn-secondary');
+            teamWrap.style.display = 'none'; stBox.style.display = '';
+          }
+        }
+        btnInd.addEventListener('click', () => setMode('indiv'));
+        btnTeam.addEventListener('click', () => setMode('team'));
+
+        async function refreshTeamData() {
+          try {
+            const data = await API.getTournamentTeamStandings(tournamentId);
+            const teams = data.teams || [];
+            bar.style.display = (Boolean(tournament?.is_team_tournament) || data.is_team_tournament || teams.length > 0) ? 'flex' : 'none';
+            const hint = document.getElementById('mlTeamStandingsHint');
+            if (hint) hint.textContent = teams.length ? ('Команд: ' + teams.length + ' · Подтверждено игр: ' + (data.confirmed_games_count || 0) + ' из ' + (data.total_scheduled_games || 0)) : '';
+            if (!teams.length) {
+              teamWrap.innerHTML = '<div style="padding:24px; text-align:center; color:var(--tx-2); border:1px solid var(--line); border-radius:10px;">Участникам ещё не назначены команды. Откройте вкладку «Участники и рассадка» и укажите команды игроков.</div>';
+              return;
+            }
+            teamWrap.innerHTML = '<div style="overflow-x:auto; border:1px solid var(--line); border-radius:10px; background:var(--bg-1);"><table class="ml-table" style="width:100%; border-collapse:collapse;"><thead><tr>' +
+              '<th style="width:52px; text-align:center;">#</th><th style="text-align:left;">Команда и состав</th><th style="text-align:center;">Игры</th><th style="text-align:center;">Победы</th><th style="text-align:center;">Доп.</th><th style="text-align:right;">Сумма баллов</th>' +
+            '</tr></thead><tbody>' + teams.map((tm, idx) => {
+              const roster = (tm.members || []).map(m => UI.escapeHtml(m.nickname) + ' <span style="color:var(--tx-2);">(' + Number(m.total_score).toFixed(2).replace(/\.?0+$/, '') + ')</span>').join(' · ');
+              return '<tr style="border-top:1px solid var(--line);">' +
+                '<td style="text-align:center; font-weight:700; font-variant-numeric:tabular-nums;">' + (idx + 1) + '</td>' +
+                '<td style="padding:10px 12px;"><div style="font-weight:600; color:var(--tx-0);">' + UI.escapeHtml(tm.team_name) + '</div><div style="font-size:12px; color:var(--tx-2); margin-top:2px;">' + roster + '</div></td>' +
+                '<td style="text-align:center; font-variant-numeric:tabular-nums;">' + tm.games_played + '</td>' +
+                '<td style="text-align:center; font-variant-numeric:tabular-nums;">' + tm.wins + '</td>' +
+                '<td style="text-align:center; font-variant-numeric:tabular-nums;">' + (tm.total_extra > 0 ? '+' : '') + Number(tm.total_extra).toFixed(2).replace(/\.?0+$/, '') + '</td>' +
+                '<td style="text-align:right; font-weight:700; font-size:15px; font-variant-numeric:tabular-nums; padding-right:14px;">' + Number(tm.total_score).toFixed(2).replace(/\.?0+$/, '') + '</td>' +
+              '</tr>';
+            }).join('') + '</tbody></table></div>';
+          } catch (_) {}
+        }
+        window.__mlRefreshTeamStandingsBar = refreshTeamData;
+        refreshTeamData();
+      }
+      setTimeout(ensureBar, 400);
+      document.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-tab="standings"], [data-t-tab="standings"]')) {
+          setTimeout(() => { ensureBar(); if (window.__mlRefreshTeamStandingsBar) window.__mlRefreshTeamStandingsBar(); }, 120);
+        }
+      });
+    })();
+
     editForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const saveBtn = document.getElementById('saveEditTournamentBtn');
@@ -608,6 +1010,7 @@ document.addEventListener('DOMContentLoaded', () => {
           cutoff_after_game: parseInt(cutoffInput?.value, 10) || 0,
           final_multiplier: Number(String(multInput?.value || '1').replace(',', '.')) || 1,
           reset_scores_on_cutoff: Boolean(resetScoresInput?.checked),
+          is_team_tournament: Boolean(document.getElementById('editIsTeamTournament')?.checked),
           series_id: document.getElementById('editSeriesSelect')?.value || null,
           stage_weight: Number(String(document.getElementById('editStageWeight')?.value || '1').replace(',', '.')) || 1
         };

@@ -105,7 +105,8 @@ router.get('/:id', async (req, res) => {
 router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { name, total_games, total_tables, scoring_system, preset_id, series_id, stage_weight } = req.body;
+    const { name, total_games, total_tables, scoring_system, preset_id, series_id, stage_weight, is_team_tournament } = req.body;
+    const isTeamFlag = Boolean(is_team_tournament);
     let system = scoring_system === 'msl' ? 'msl' : 'bmf';
     const totalGamesNum = parseInt(total_games, 10);
     if (!name || !totalGamesNum || totalGamesNum < 1) {
@@ -146,10 +147,10 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     }
 
     const tournamentResult = await client.query(
-      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts, series_id, stage_weight)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11)
+      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts, series_id, stage_weight, is_team_tournament)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11, $12)
        RETURNING *`,
-      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts), validSeriesId, weightNum]
+      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts), validSeriesId, weightNum, isTeamFlag]
     );
 
     for (let tNum = 1; tNum <= tablesCount; tNum++) {
@@ -210,8 +211,10 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       overlay_theme,
       overlay_settings,
       series_id,
-      stage_weight
+      stage_weight,
+      is_team_tournament
     } = req.body;
+    const nextIsTeam = (is_team_tournament !== undefined && is_team_tournament !== null) ? Boolean(is_team_tournament) : null;
 
     let nextScoring = null;
     if (scoring_system === 'bmf' || scoring_system === 'msl') {
@@ -397,7 +400,8 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
            final_multiplier = COALESCE($9, final_multiplier),
            reset_scores_on_cutoff = COALESCE($10, reset_scores_on_cutoff),
            series_id = CASE WHEN $12::boolean THEN $13::uuid ELSE series_id END,
-           stage_weight = COALESCE($14, stage_weight)
+           stage_weight = COALESCE($14, stage_weight),
+           is_team_tournament = COALESCE($15, is_team_tournament)
        WHERE id = $11
        RETURNING *`,
       [
@@ -414,7 +418,8 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
         req.params.id,
         updateSeriesFlag,
         nextSeriesId,
-        nextStageWeight
+        nextStageWeight,
+        nextIsTeam
       ]
     );
 
@@ -480,11 +485,12 @@ router.get('/:id/players', async (req, res) => {
               tp.custom_photo_url,
               COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
               (SELECT COUNT(*)::int FROM player_photos pp WHERE pp.player_id = p.id) AS photos_count,
-              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff,
+              tp.team_name
        FROM players p
        INNER JOIN tournament_players tp ON p.id = tp.player_id
        WHERE tp.tournament_id = $1
-       ORDER BY tp.is_eliminated_after_cutoff ASC, p.nickname ASC`,
+       ORDER BY tp.is_eliminated_after_cutoff ASC, COALESCE(tp.team_name, 'яяя') ASC, p.nickname ASC`,
       [req.params.id]
     );
     res.json(result.rows);
@@ -564,6 +570,106 @@ router.put('/:id/players/:playerId/photo', requireAuth, requireActiveSubscriptio
     res.json({ success: true, custom_photo_url: upd.rows[0].custom_photo_url });
   } catch (error) {
     console.error('Error setting tournament player photo:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/:id/teams/bulk', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  try {
+    const oldName = req.body?.old_team_name ? String(req.body.old_team_name).trim() : '';
+    const newName = req.body?.new_team_name && String(req.body.new_team_name).trim() ? String(req.body.new_team_name).trim().slice(0, 160) : null;
+    if (!oldName) return res.status(400).json({ error: 'Не указана исходная команда' });
+    await pool.query(
+      `UPDATE tournament_players SET team_name = $1 WHERE tournament_id = $2 AND LOWER(BTRIM(team_name)) = LOWER($3)`,
+      [newName, req.params.id, oldName]
+    );
+    const io = req.app.get('io');
+    if (io) io.to('scene_t_' + req.params.id).emit('tournament_meta_updated', { tournamentId: req.params.id });
+    res.json({ success: true, team_name: newName });
+  } catch (error) {
+    console.error('Error updating team in bulk:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/:id/players/:playerId/team', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  try {
+    const rawTeam = req.body?.team_name !== undefined ? req.body.team_name : req.body?.team;
+    const cleanTeam = rawTeam && String(rawTeam).trim() ? String(rawTeam).trim().slice(0, 160) : null;
+    const upd = await pool.query('UPDATE tournament_players SET team_name = $1 WHERE tournament_id = $2 AND player_id = $3 RETURNING *', [cleanTeam, req.params.id, req.params.playerId]);
+    if (!upd.rows.length) return res.status(404).json({ error: 'Участник турнира не найден' });
+    if (cleanTeam) await pool.query('UPDATE tournaments SET is_team_tournament = TRUE WHERE id = $1 AND is_team_tournament = FALSE', [req.params.id]);
+    const io = req.app.get('io');
+    if (io) io.to('scene_t_' + req.params.id).emit('tournament_meta_updated', { tournamentId: req.params.id });
+    res.json({ success: true, team_name: upd.rows[0].team_name });
+  } catch (error) {
+    console.error('Error setting tournament player team:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/:id/team-standings', async (req, res) => {
+  try {
+    const tournamentId = req.params.id;
+    const tRes = await pool.query(
+      `SELECT name, total_games, COALESCE(total_tables, 1)::int AS total_tables, COALESCE(is_team_tournament, FALSE) AS is_team_tournament,
+              (SELECT COUNT(*)::int FROM games ga WHERE ga.tournament_id = $1) AS total_scheduled_games,
+              (SELECT COUNT(*)::int FROM games gc INNER JOIN game_results grc ON grc.game_id = gc.id AND grc.confirmed = TRUE WHERE gc.tournament_id = $1) AS confirmed_games_count
+       FROM tournaments t WHERE t.id = $1`,
+      [tournamentId]
+    );
+    if (!tRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const tMeta = tRes.rows[0];
+    const pRes = await pool.query(
+      `SELECT tp.team_name, p.id AS player_id, p.nickname,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff,
+              COUNT(DISTINCT g.id) FILTER (WHERE gr.confirmed = TRUE)::int AS games_played,
+              COALESCE(SUM(gps.total_score) FILTER (WHERE gr.confirmed = TRUE), 0) AS total_score,
+              COALESCE(SUM(gps.total_score - gps.win_score) FILTER (WHERE gr.confirmed = TRUE), 0) AS total_extra,
+              COUNT(DISTINCT g.id) FILTER (WHERE gr.confirmed = TRUE AND gps.win_score > 0)::int AS wins,
+              COUNT(DISTINCT g.id) FILTER (WHERE gr.confirmed = TRUE AND gps.win_score > 0 AND gs.role IN ('don', 'sheriff'))::int AS wins_as_don_sheriff
+       FROM tournament_players tp
+       INNER JOIN players p ON p.id = tp.player_id
+       LEFT JOIN game_player_scores gps ON gps.player_id = p.id
+       LEFT JOIN games g ON g.id = gps.game_id AND g.tournament_id = $1
+       LEFT JOIN game_results gr ON gr.game_id = g.id
+       LEFT JOIN game_seating gs ON gs.game_id = g.id AND gs.player_id = p.id
+       WHERE tp.tournament_id = $1 AND tp.team_name IS NOT NULL AND BTRIM(tp.team_name) <> ''
+       GROUP BY tp.team_name, p.id, p.nickname, p.photo_url, tp.custom_photo_url, tp.is_eliminated_after_cutoff
+       ORDER BY total_score DESC, p.nickname ASC`,
+      [tournamentId]
+    );
+    const byTeamKey = new Map();
+    for (const row of pRes.rows) {
+      const label = String(row.team_name).trim();
+      const key = label.toLowerCase();
+      if (!byTeamKey.has(key)) byTeamKey.set(key, { team_name: label, members_count: 0, games_played: 0, wins: 0, wins_as_don_sheriff: 0, total_score: 0, total_extra: 0, members: [] });
+      const tm = byTeamKey.get(key);
+      const gp = Number(row.games_played) || 0;
+      const sc = Math.round((Number(row.total_score) || 0) * 100) / 100;
+      const ex = Math.round((Number(row.total_extra) || 0) * 100) / 100;
+      const w = Number(row.wins) || 0;
+      const wds = Number(row.wins_as_don_sheriff) || 0;
+      tm.members_count += 1; tm.games_played += gp; tm.wins += w; tm.wins_as_don_sheriff += wds;
+      tm.total_score = Math.round((tm.total_score + sc) * 100) / 100;
+      tm.total_extra = Math.round((tm.total_extra + ex) * 100) / 100;
+      tm.members.push({ player_id: row.player_id, nickname: row.nickname, photo_url: row.photo_url, is_eliminated_after_cutoff: Boolean(row.is_eliminated_after_cutoff), games_played: gp, wins: w, total_score: sc, total_extra: ex });
+    }
+    const teams = Array.from(byTeamKey.values()).sort((a, b) => {
+      const aS = a.games_played > 0 ? 1 : 0, bS = b.games_played > 0 ? 1 : 0;
+      if (aS !== bS) return bS - aS;
+      if (b.total_score !== a.total_score) return b.total_score - a.total_score;
+      if (b.total_extra !== a.total_extra) return b.total_extra - a.total_extra;
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      if (b.wins_as_don_sheriff !== a.wins_as_don_sheriff) return b.wins_as_don_sheriff - a.wins_as_don_sheriff;
+      return a.team_name.localeCompare(b.team_name, 'ru');
+    });
+    const totalSched = parseInt(tMeta.total_scheduled_games, 10) || 0;
+    const confirmedCnt = parseInt(tMeta.confirmed_games_count, 10) || 0;
+    res.json({ tournament_name: tMeta.name || '', is_team_tournament: Boolean(tMeta.is_team_tournament) || teams.length > 0, total_games: parseInt(tMeta.total_games, 10) || 0, total_tables: parseInt(tMeta.total_tables, 10) || 1, total_scheduled_games: totalSched, confirmed_games_count: confirmedCnt, all_games_confirmed: totalSched > 0 && confirmedCnt >= totalSched, teams });
+  } catch (error) {
+    console.error('Error getting team standings:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -927,7 +1033,7 @@ router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, req
     }
 
     const playersRes = await client.query(
-      `SELECT p.id, p.nickname, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
+      `SELECT p.id, p.nickname, tp.team_name, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_eliminated_after_cutoff
        FROM tournament_players tp
        INNER JOIN players p ON p.id = tp.player_id
        WHERE tp.tournament_id = $1
@@ -1045,11 +1151,18 @@ router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, req
       });
     }
 
+    const teamByPlayerId = new Map();
+    for (const p of allPlayers) {
+      if (p.team_name && String(p.team_name).trim()) teamByPlayerId.set(p.id, String(p.team_name).trim().toLowerCase());
+    }
+    const separateTeammates = (Boolean(tournament.is_team_tournament) || teamByPlayerId.size > 0) && stage !== 'finals' && stageTablesLimit > 1;
     const generated = generateMultiTableStageSeating({
       activePlayerIds,
       totalTables: stageTablesLimit,
       targetRoundTables,
-      lockedGames
+      lockedGames,
+      teamByPlayerId,
+      separateTeammates
     });
 
     for (const gPlan of generated) {
@@ -1081,6 +1194,8 @@ router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, req
       [tournamentId]
     );
     const report = buildFairnessReport(allPlayers, finalSeatsRes.rows, totalTables);
+    const io = req.app.get('io');
+    if (io) io.to(`scene_t_${tournamentId}`).emit('tournament_meta_updated', { tournamentId });
 
     res.json({
       success: true,
@@ -1144,6 +1259,164 @@ router.delete('/:id/access/:userId', requireAuth, requireSuperadmin, async (req,
     res.json({ success: true, message: 'Доступ отозван' });
   } catch (error) {
     console.error('Error revoking tournament access:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Публичный Read-Only портал турнира для смартфонов игроков в зале и зрителей по QR (/live.html?t=:id)
+router.get('/:id/public-live', async (req, res) => {
+  try {
+    const tournamentId = req.params.id;
+    const tRes = await pool.query(
+      `SELECT t.id, t.name, t.total_games, COALESCE(t.total_tables, 1)::int AS total_tables,
+              t.scoring_system, t.status, t.cutoff_after_game, t.final_multiplier, t.reset_scores_on_cutoff,
+              t.overlay_settings, t.scene_layouts, t.series_id, ts.name AS series_name, t.created_at
+       FROM tournaments t
+       LEFT JOIN tournament_series ts ON ts.id = t.series_id
+       WHERE t.id = $1`,
+      [tournamentId]
+    );
+    if (!tRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const trn = tRes.rows[0];
+    const hideStandings = Boolean(trn.scene_layouts && trn.scene_layouts.hide_standings);
+
+    // Участники турнира
+    const pRes = await pool.query(
+      `SELECT p.id, p.nickname, COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut
+       FROM tournament_players tp
+       INNER JOIN players p ON p.id = tp.player_id
+       WHERE tp.tournament_id = $1
+       ORDER BY p.nickname ASC`,
+      [tournamentId]
+    );
+
+    // Все игры и их рассадки (ВНИМАНИЕ: роли отдаются ТОЛЬКО для подтверждённых завершённых партий — 0% риска спойлера в зале!)
+    const gRes = await pool.query(
+      `SELECT g.id, g.game_number, COALESCE(g.table_number, 1)::int AS table_number, g.status,
+              COALESCE(gr.confirmed, FALSE) AS confirmed, gr.winner_team
+       FROM games g
+       LEFT JOIN game_results gr ON gr.game_id = g.id
+       WHERE g.tournament_id = $1
+       ORDER BY g.game_number ASC, COALESCE(g.table_number, 1) ASC`,
+      [tournamentId]
+    );
+
+    const seatsRes = await pool.query(
+      `SELECT gs.game_id, gs.position, gs.player_id, p.nickname,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              gs.role, gs.team,
+              gps.total_score, gps.win_score, gps.judge_bonus
+       FROM game_seating gs
+       INNER JOIN games g ON g.id = gs.game_id
+       INNER JOIN players p ON p.id = gs.player_id
+       LEFT JOIN tournament_players tp ON tp.tournament_id = g.tournament_id AND tp.player_id = p.id
+       LEFT JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
+       LEFT JOIN game_player_scores gps ON gps.game_id = g.id AND gps.player_id = p.id AND gr.confirmed = TRUE
+       WHERE g.tournament_id = $1
+       ORDER BY gs.position ASC`,
+      [tournamentId]
+    );
+
+    const confirmedMap = new Map(gRes.rows.map(g => [g.id, Boolean(g.confirmed)]));
+    const seatsByGame = new Map();
+    for (const s of seatsRes.rows) {
+      const isConf = confirmedMap.get(s.game_id);
+      if (!seatsByGame.has(s.game_id)) seatsByGame.set(s.game_id, []);
+      seatsByGame.get(s.game_id).push({
+        position: s.position,
+        player_id: s.player_id,
+        nickname: s.nickname,
+        photo_url: s.photo_url,
+        role: isConf ? s.role : null,
+        team: isConf ? s.team : null,
+        total_score: (isConf && !hideStandings && s.total_score !== null) ? Number(s.total_score) : null
+      });
+    }
+
+    const games = gRes.rows.map(g => ({
+      id: g.id,
+      game_number: g.game_number,
+      table_number: g.table_number,
+      status: g.confirmed ? 'finished' : g.status,
+      confirmed: Boolean(g.confirmed),
+      winner_team: g.confirmed ? g.winner_team : null,
+      seats: seatsByGame.get(g.id) || []
+    }));
+
+    // Если включена защита от «игры в таблицу» — НЕ отдаём очки и места!
+    let standingsPayload = { hidden: hideStandings, standings: [] };
+    if (!hideStandings) {
+      const cutoff = parseInt(trn.cutoff_after_game, 10) || 0;
+      const resetOnCutoff = Boolean(trn.reset_scores_on_cutoff);
+      const hasConfFinals = games.some(g => g.confirmed && cutoff > 0 && g.game_number > cutoff);
+      const hasCutPlayers = pRes.rows.some(p => p.is_cut);
+      const finalsActive = cutoff > 0 && (hasConfFinals || hasCutPlayers);
+      const applyReset = resetOnCutoff && finalsActive;
+
+      const stRes = await pool.query(
+        `WITH participant_ids AS (
+           SELECT tp.player_id, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut, tp.custom_photo_url
+           FROM tournament_players tp WHERE tp.tournament_id = $1
+           UNION
+           SELECT DISTINCT gps2.player_id, FALSE AS is_cut, NULL::text AS custom_photo_url
+           FROM game_player_scores gps2
+           INNER JOIN games g2 ON g2.id = gps2.game_id
+           INNER JOIN game_results gres2 ON gres2.game_id = g2.id AND gres2.confirmed = TRUE
+           WHERE g2.tournament_id = $1
+             AND NOT EXISTS (SELECT 1 FROM tournament_players tp2 WHERE tp2.tournament_id = $1 AND tp2.player_id = gps2.player_id)
+         ),
+         confirmed_scores AS (
+           SELECT gps.player_id, gps.game_id, g.game_number, gps.total_score, gps.win_score, gres.winner_team, gs.role, gs.team, gr1.mafia_kill_player_id, gr1.mafia_miss
+           FROM game_player_scores gps
+           INNER JOIN games g ON g.id = gps.game_id
+           INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
+           LEFT JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
+           LEFT JOIN game_rounds gr1 ON gr1.game_id = gps.game_id AND gr1.round_number = 1
+           WHERE g.tournament_id = $1
+         )
+         SELECT
+           p.id AS player_id, p.nickname,
+           COALESCE(NULLIF(pids.custom_photo_url, ''), p.photo_url) AS photo_url,
+           pids.is_cut AS is_eliminated_after_cutoff,
+           COUNT(DISTINCT cs.game_id)::int AS games_played,
+           COALESCE(SUM(cs.total_score), 0) AS total_score,
+           COALESCE(SUM(cs.total_score - cs.win_score), 0) AS total_extra,
+           COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0)::int AS wins,
+           COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0 AND cs.role IN ('don', 'sheriff'))::int AS wins_as_don_sheriff,
+           COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.mafia_kill_player_id = p.id AND cs.mafia_miss = FALSE AND cs.team = 'red')::int AS first_night_deaths,
+           COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score = 0 AND cs.winner_team != 'draw' AND cs.role IN ('don', 'sheriff'))::int AS losses_as_don_sheriff
+         FROM participant_ids pids
+         INNER JOIN players p ON p.id = pids.player_id
+         LEFT JOIN confirmed_scores cs ON cs.player_id = p.id
+           AND (CASE WHEN pids.is_cut AND $2 > 0 THEN cs.game_number <= $2 WHEN $3 = TRUE AND NOT pids.is_cut AND $2 > 0 THEN cs.game_number > $2 ELSE TRUE END)
+         GROUP BY p.id, p.nickname, p.photo_url, pids.custom_photo_url, pids.is_cut
+         ORDER BY pids.is_cut ASC, (COUNT(DISTINCT cs.game_id) = 0) ASC, total_score DESC, total_extra DESC, wins DESC, wins_as_don_sheriff DESC, first_night_deaths DESC, losses_as_don_sheriff ASC, p.nickname ASC`,
+        [tournamentId, cutoff, applyReset]
+      );
+      standingsPayload = { hidden: false, finals_active: finalsActive, standings: stRes.rows };
+    }
+
+    res.json({
+      tournament: {
+        id: trn.id,
+        name: trn.name,
+        series_name: trn.series_name || '',
+        scoring_system: trn.scoring_system || 'bmf',
+        total_games: trn.total_games,
+        total_tables: trn.total_tables,
+        cutoff_after_game: parseInt(trn.cutoff_after_game, 10) || 0,
+        final_multiplier: Number(trn.final_multiplier) || 1,
+        logo_url: (trn.overlay_settings && trn.overlay_settings.logo_url) || '',
+        confirmed_games_count: games.filter(g => g.confirmed).length,
+        total_scheduled_games: games.length
+      },
+      players: pRes.rows,
+      games,
+      ...standingsPayload
+    });
+  } catch (error) {
+    console.error('Error in public-live:', error);
     res.status(500).json({ error: error.message });
   }
 });
