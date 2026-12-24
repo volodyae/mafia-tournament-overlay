@@ -364,6 +364,14 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       cleanSettings.hide_vignette = Boolean(overlay_settings.hide_vignette);
       cleanSettings.holiday_mode = Boolean(overlay_settings.holiday_mode);
       cleanSettings.broadcast_lang = pick(overlay_settings.broadcast_lang, ['ru', 'en'], 'ru');
+      cleanSettings.overlay_template = pick(overlay_settings.overlay_template, ['classic', 'apex', 'monolith', 'console'], 'classic');
+      cleanSettings.decor_pack = pick(overlay_settings.decor_pack, ['none', 'holiday', 'gold_finale', 'noir_amber'], cleanSettings.holiday_mode ? 'holiday' : 'none');
+      if (cleanSettings.decor_pack === 'holiday') cleanSettings.holiday_mode = true;
+      cleanSettings.da_enabled = overlay_settings.da_enabled !== false;
+      cleanSettings.da_duration_sec = Math.max(4, Math.min(20, Math.round(Number(overlay_settings.da_duration_sec) || 8)));
+      if (typeof overlay_settings.da_token === 'string') {
+        cleanSettings.da_token = overlay_settings.da_token.trim().slice(0, 300);
+      }
 
       if (typeof overlay_settings.logo_url === 'string') {
         cleanSettings.logo_url = overlay_settings.logo_url.trim().slice(0, 500);
@@ -438,6 +446,11 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
     if (validTheme || cleanSettings || nextName || nextTotalGames) {
       const io = req.app.get('io');
       if (io) {
+        try {
+          const { updateTournamentDonationWatch } = require('../utils/donationAlertsPoller');
+          const ov = updatedRow.overlay_settings || {};
+          updateTournamentDonationWatch(io, req.params.id, ov.da_token || '', ov.da_enabled !== false);
+        } catch (_) {}
         io.emit('overlay_theme_updated', {
           tournamentId: req.params.id,
           tournament_name: updatedRow.name,
