@@ -1212,6 +1212,230 @@ router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, req
   }
 });
 
+// ===== ПОЛНЫЙ ПЕРЕНОС СЛЕПКА ТУРНИРА МЕЖДУ СЕРВЕРАМИ (только superadmin) =====
+router.post('/sync-full-snapshot', requireAuth, requireSuperadmin, async (req, res) => {
+  const { randomUUID } = require('crypto');
+  const snap = req.body || {};
+  const t = snap.tournament;
+  if (!t || !t.id || !t.name) {
+    return res.status(400).json({ error: 'Некорректный слепок турнира' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const players = Array.isArray(snap.players) ? snap.players : [];
+    const playerIdMap = new Map();
+    for (const rp of players) {
+      const byId = await client.query('SELECT id, photo_url FROM players WHERE id = $1', [rp.id]);
+      if (byId.rows.length > 0) {
+        playerIdMap.set(rp.id, rp.id);
+        if (!byId.rows[0].photo_url && rp.default_photo_url) {
+          await client.query('UPDATE players SET photo_url = $1 WHERE id = $2', [rp.default_photo_url, rp.id]);
+        }
+        continue;
+      }
+      const byNick = await client.query('SELECT id, photo_url FROM players WHERE LOWER(BTRIM(nickname)) = LOWER(BTRIM($1)) LIMIT 1', [rp.nickname]);
+      if (byNick.rows.length > 0) {
+        const cid = byNick.rows[0].id;
+        playerIdMap.set(rp.id, cid);
+        if (!byNick.rows[0].photo_url && rp.default_photo_url) {
+          await client.query('UPDATE players SET photo_url = $1 WHERE id = $2', [rp.default_photo_url, cid]);
+        }
+        continue;
+      }
+      await client.query('INSERT INTO players (id, nickname, photo_url) VALUES ($1, $2, $3)', [rp.id, String(rp.nickname).trim(), rp.default_photo_url || null]);
+      playerIdMap.set(rp.id, rp.id);
+    }
+    const mapPid = (pid) => (pid ? (playerIdMap.get(pid) || pid) : null);
+
+    const safeJson = (v) => {
+      if (!v) return '{}';
+      if (typeof v === 'string') { try { return JSON.stringify(JSON.parse(v)); } catch (_) { return '{}'; } }
+      if (typeof v === 'object') { try { return JSON.stringify(v); } catch (_) { return '{}'; } }
+      return '{}';
+    };
+
+    await client.query(
+      `INSERT INTO tournaments (
+         id, name, total_games, total_tables, status, owner_id,
+         scoring_system, overlay_theme, overlay_settings, scene_layouts,
+         cutoff_after_game, final_multiplier, reset_scores_on_cutoff, is_team_tournament
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         total_games = EXCLUDED.total_games,
+         total_tables = EXCLUDED.total_tables,
+         status = EXCLUDED.status,
+         scoring_system = EXCLUDED.scoring_system,
+         overlay_theme = EXCLUDED.overlay_theme,
+         overlay_settings = EXCLUDED.overlay_settings,
+         scene_layouts = EXCLUDED.scene_layouts,
+         cutoff_after_game = EXCLUDED.cutoff_after_game,
+         final_multiplier = EXCLUDED.final_multiplier,
+         reset_scores_on_cutoff = EXCLUDED.reset_scores_on_cutoff,
+         is_team_tournament = EXCLUDED.is_team_tournament`,
+      [
+        t.id,
+        t.name,
+        parseInt(t.total_games, 10) || 5,
+        parseInt(t.total_tables, 10) || 1,
+        t.status || 'active',
+        req.user.id,
+        t.scoring_system || 'bmf',
+        t.overlay_theme || 'obsidian',
+        safeJson(t.overlay_settings),
+        safeJson(t.scene_layouts),
+        parseInt(t.cutoff_after_game, 10) || 0,
+        Number(t.final_multiplier) || 1,
+        Boolean(t.reset_scores_on_cutoff),
+        Boolean(t.is_team_tournament)
+      ]
+    );
+
+    await client.query('DELETE FROM tournament_players WHERE tournament_id = $1', [t.id]);
+    for (const rp of players) {
+      const cid = mapPid(rp.id);
+      if (!cid) continue;
+      await client.query(
+        `INSERT INTO tournament_players (id, tournament_id, player_id, custom_photo_url, is_eliminated_after_cutoff, team_name)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (tournament_id, player_id) DO UPDATE SET
+           custom_photo_url = EXCLUDED.custom_photo_url,
+           is_eliminated_after_cutoff = EXCLUDED.is_eliminated_after_cutoff,
+           team_name = EXCLUDED.team_name`,
+        [randomUUID(), t.id, cid, rp.custom_photo_url || null, Boolean(rp.is_eliminated_after_cutoff), rp.team_name || null]
+      );
+    }
+
+    const games = Array.isArray(snap.games) ? snap.games : [];
+    let syncedGames = 0;
+    let confirmedGames = 0;
+
+    for (const g of games) {
+      const tNum = parseInt(g.table_number, 10) || 1;
+      const gNum = parseInt(g.game_number, 10) || 1;
+      const exG = await client.query(
+        'SELECT id FROM games WHERE tournament_id = $1 AND COALESCE(table_number, 1) = $2 AND game_number = $3 LIMIT 1',
+        [t.id, tNum, gNum]
+      );
+      let gid;
+      if (exG.rows.length > 0) {
+        gid = exG.rows[0].id;
+        await client.query('UPDATE games SET status = $1, series_name = $2 WHERE id = $3', [g.status || 'not_started', g.series_name || null, gid]);
+      } else {
+        gid = g.id || randomUUID();
+        await client.query(
+          'INSERT INTO games (id, tournament_id, game_number, table_number, series_name, status) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status',
+          [gid, t.id, gNum, tNum, g.series_name || null, g.status || 'not_started']
+        );
+      }
+
+      await client.query('DELETE FROM game_player_scores WHERE game_id = $1', [gid]);
+      await client.query('DELETE FROM game_results WHERE game_id = $1', [gid]);
+      await client.query('DELETE FROM best_move WHERE game_id = $1', [gid]);
+      await client.query('DELETE FROM game_rounds WHERE game_id = $1', [gid]);
+      await client.query('DELETE FROM game_seating WHERE game_id = $1', [gid]);
+
+      if (Array.isArray(g.seating)) {
+        for (const s of g.seating) {
+          const spid = mapPid(s.player_id);
+          if (!spid) continue;
+          await client.query(
+            `INSERT INTO game_seating (id, game_id, player_id, position, role, team, is_eliminated, elimination_reason, card, is_critical, fouls)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [
+              randomUUID(), gid, spid, parseInt(s.position, 10) || 1,
+              s.role || 'civilian', s.team || 'red',
+              Boolean(s.is_eliminated), s.elimination_reason || null,
+              s.card || 'none', Boolean(s.is_critical), parseInt(s.fouls, 10) || 0
+            ]
+          );
+        }
+      }
+
+      if (Array.isArray(g.rounds)) {
+        for (const rnd of g.rounds) {
+          let vOut = rnd.voted_out_players;
+          if (typeof vOut === 'string') { try { vOut = JSON.parse(vOut); } catch (_) { vOut = []; } }
+          const mappedVoted = Array.isArray(vOut) ? vOut.map(x => mapPid(x)).filter(Boolean) : [];
+          await client.query(
+            `INSERT INTO game_rounds (
+               id, game_id, round_number,
+               mafia_kill_player_id, mafia_miss,
+               don_check_player_id, don_check_none,
+               sheriff_check_player_id, sheriff_check_none,
+               voted_out_players, nobody_voted_out
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [
+              randomUUID(), gid, parseInt(rnd.round_number, 10) || 1,
+              mapPid(rnd.mafia_kill_player_id), Boolean(rnd.mafia_miss),
+              mapPid(rnd.don_check_player_id), Boolean(rnd.don_check_none),
+              mapPid(rnd.sheriff_check_player_id), Boolean(rnd.sheriff_check_none),
+              JSON.stringify(mappedVoted), Boolean(rnd.nobody_voted_out)
+            ]
+          );
+        }
+      }
+
+      if (g.best_move && (g.best_move.first_killed_player_id || g.best_move.suspect_1 || g.best_move.suspect_2 || g.best_move.suspect_3)) {
+        await client.query(
+          `INSERT INTO best_move (id, game_id, first_killed_player_id, suspect_1, suspect_2, suspect_3)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [
+            randomUUID(), gid,
+            mapPid(g.best_move.first_killed_player_id),
+            mapPid(g.best_move.suspect_1),
+            mapPid(g.best_move.suspect_2),
+            mapPid(g.best_move.suspect_3)
+          ]
+        );
+      }
+
+      if (g.result && g.result.winner_team) {
+        await client.query(
+          'INSERT INTO game_results (id, game_id, winner_team, confirmed) VALUES ($1,$2,$3,$4)',
+          [randomUUID(), gid, g.result.winner_team, Boolean(g.result.confirmed)]
+        );
+        if (g.result.confirmed) confirmedGames++;
+      }
+
+      if (Array.isArray(g.scores)) {
+        for (const sc of g.scores) {
+          const spid = mapPid(sc.player_id);
+          if (!spid) continue;
+          await client.query(
+            `INSERT INTO game_player_scores (
+               id, game_id, player_id, position,
+               win_score, judge_bonus, penalty_score, card_penalty, lh_score, ci_score, total_score
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [
+              randomUUID(), gid, spid, parseInt(sc.position, 10) || 1,
+              Number(sc.win_score) || 0,
+              Number(sc.judge_bonus) || 0,
+              Number(sc.penalty_score) || 0,
+              Number(sc.card_penalty) || 0,
+              Number(sc.lh_score) || 0,
+              Number(sc.ci_score) || 0,
+              Number(sc.total_score) || 0
+            ]
+          );
+        }
+      }
+      syncedGames++;
+    }
+
+    await client.query('COMMIT');
+    res.json({ success: true, tournament_id: t.id, synced_games: syncedGames, confirmed_games: confirmedGames });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error syncing full tournament snapshot:', error);
+    res.status(500).json({ error: error.message });
+  } finally {
+    client.release();
+  }
+});
+
 // ===== УПРАВЛЕНИЕ ДОСТУПОМ К ТУРНИРУ (только superadmin) =====
 
 router.get('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
