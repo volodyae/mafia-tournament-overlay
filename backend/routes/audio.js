@@ -24,24 +24,14 @@ const upload = multer({
   limits: { fileSize: 65 * 1024 * 1024, files: 25 }
 });
 
+const { runPendingMigrations } = require('../config/migrations');
 let schemaReadyPromise = null;
 function ensureAudioSchema() {
   if (!schemaReadyPromise) {
-    schemaReadyPromise = pool.query(
-      'CREATE TABLE IF NOT EXISTS audio_tracks (' +
-      '  id UUID PRIMARY KEY,' +
-      '  filename VARCHAR(255) NOT NULL UNIQUE,' +
-      '  display_name VARCHAR(255) NOT NULL,' +
-      '  artist VARCHAR(160),' +
-      '  title VARCHAR(200),' +
-      '  duration_sec NUMERIC(8,2) DEFAULT 0,' +
-      '  size_bytes BIGINT DEFAULT 0,' +
-      '  uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,' +
-      '  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP' +
-      ')'
-    ).catch((err) => {
+    schemaReadyPromise = runPendingMigrations(pool).catch((err) => {
       console.error('Audio schema check error:', err.message);
       schemaReadyPromise = null;
+      throw err;
     });
   }
   return schemaReadyPromise;
@@ -166,26 +156,34 @@ router.post('/upload', requireAuth, requireActiveSubscription, upload.array('tra
       const cleaned = cleanDirtyTrackMetadata({ originalFilename: origName, probeTags: probeBefore.tags });
       const outFilename = 'track-' + Date.now() + '-' + Math.floor(1000 + Math.random() * 9000) + '.mp3';
       const outPath = path.join(AUDIO_DIR, outFilename);
+      let dbInserted = false;
 
-      await transcodeToMp3128(tmpPath, outPath, cleaned);
-      const probeAfter = await probeAudioFile(outPath);
-      const sizeBytes = fs.existsSync(outPath) ? fs.statSync(outPath).size : 0;
+      try {
+        await transcodeToMp3128(tmpPath, outPath, cleaned);
+        const probeAfter = await probeAudioFile(outPath);
+        const sizeBytes = fs.existsSync(outPath) ? fs.statSync(outPath).size : 0;
 
-      const ins = await pool.query(
-        'INSERT INTO audio_tracks (id, filename, display_name, artist, title, duration_sec, size_bytes, uploaded_by) ' +
-        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *',
-        [
-          uuidv4(),
-          outFilename,
-          String(cleaned.displayName || outFilename).slice(0, 250),
-          cleaned.artist ? String(cleaned.artist).slice(0, 155) : null,
-          cleaned.title ? String(cleaned.title).slice(0, 195) : null,
-          probeAfter.durationSec || probeBefore.durationSec || 0,
-          sizeBytes,
-          req.user?.id || null
-        ]
-      );
-      uploaded.push(serializeTrack(ins.rows[0]));
+        const ins = await pool.query(
+          'INSERT INTO audio_tracks (id, filename, display_name, artist, title, duration_sec, size_bytes, uploaded_by) ' +
+          'VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *',
+          [
+            uuidv4(),
+            outFilename,
+            String(cleaned.displayName || outFilename).slice(0, 250),
+            cleaned.artist ? String(cleaned.artist).slice(0, 155) : null,
+            cleaned.title ? String(cleaned.title).slice(0, 195) : null,
+            probeAfter.durationSec || probeBefore.durationSec || 0,
+            sizeBytes,
+            req.user?.id || null
+          ]
+        );
+        dbInserted = true;
+        uploaded.push(serializeTrack(ins.rows[0]));
+      } finally {
+        if (!dbInserted) {
+          try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch (_) {}
+        }
+      }
     } catch (err) {
       console.error('Track upload transcode error:', err.message);
       errors.push({ file: file.originalname, error: err.message });
@@ -221,9 +219,12 @@ router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) =
     const sel = await pool.query('SELECT * FROM audio_tracks WHERE id = $1', [req.params.id]);
     if (!sel.rows[0]) return res.status(404).json({ error: 'Трек не найден' });
     const row = sel.rows[0];
-    const fullPath = path.join(AUDIO_DIR, row.filename);
+    const safeBase = path.basename(String(row.filename || ''));
+    const fullPath = path.join(AUDIO_DIR, safeBase);
+    if (safeBase && fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+    }
     await pool.query('DELETE FROM audio_tracks WHERE id = $1', [row.id]);
-    try { if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath); } catch (_) {}
     res.json({ success: true });
   } catch (error) {
     console.error('DELETE /api/audio/:id error:', error);

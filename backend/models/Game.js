@@ -48,8 +48,9 @@ class Game {
       const tournamentTotalGames = tournamentResult.rows[0]?.total_games || null;
       const tournamentTotalTables = parseInt(tournamentResult.rows[0]?.total_tables, 10) || 1;
       const scoringSystem = tournamentResult.rows[0]?.scoring_system || 'bmf';
+      const { stripOverlaySecrets } = require('../middleware/auth');
       const overlayTheme = tournamentResult.rows[0]?.overlay_theme || 'obsidian';
-      const overlaySettings = tournamentResult.rows[0]?.overlay_settings || {};
+      const overlaySettings = stripOverlaySecrets(tournamentResult.rows[0]?.overlay_settings || {}, { includeHasFlag: false });
       const cutoffAfterGame = parseInt(tournamentResult.rows[0]?.cutoff_after_game, 10) || 0;
       const finalMultiplier = Number(tournamentResult.rows[0]?.final_multiplier) || 1;
       const resetScoresOnCutoff = Boolean(tournamentResult.rows[0]?.reset_scores_on_cutoff);

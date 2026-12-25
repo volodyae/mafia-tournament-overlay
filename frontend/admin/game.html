@@ -167,7 +167,7 @@
                 </button>
                 <div class="music-track-name" id="musicTrackName">Загрузка...</div>
                 <input type="range" class="music-volume" id="musicVolume" min="0" max="100" value="70" title="Громкость">
-                <button type="button" class="music-collapse-btn" data-open-audio-lib="1" title="Открыть фонотеку">
+                <button type="button" class="music-collapse-btn" data-open-audio-lib="1" title="Открыть фонотеку и выбрать источник музыки">
                     <svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                 </button>
                 <button type="button" class="music-collapse-btn" id="musicCollapseBtn" title="Свернуть">
@@ -375,13 +375,34 @@
             if (isPlaying) fadeIn();
         });
         volumeSlider.addEventListener('input', () => { if (!fadeInterval) audio.volume = volumeSlider.value / 100; });
-        function playForNight() {
+        const siteMusicChk = document.getElementById('musicUseSiteChk');
+const siteMusicLbl = document.getElementById('musicUseSiteLbl');
+function syncSiteMusicToggleUI() {
+    const useSite = localStorage.getItem('ml_judge_external_music') !== '1';
+    if (siteMusicChk) siteMusicChk.checked = useSite;
+    if (siteMusicLbl) siteMusicLbl.textContent = useSite ? 'Музыка сайта' : 'Свой плеер';
+}
+if (siteMusicChk) {
+    siteMusicChk.addEventListener('change', () => {
+        const useSite = siteMusicChk.checked;
+        localStorage.setItem('ml_judge_external_music', useSite ? '0' : '1');
+        localStorage.setItem('ml_judge_audio_source', useSite ? 'builtin' : 'external_bt');
+        if (!useSite && isPlaying) stopForDay(false);
+        syncSiteMusicToggleUI();
+        window.dispatchEvent(new CustomEvent('ml:music-source-changed'));
+    });
+}
+window.addEventListener('ml:music-source-changed', syncSiteMusicToggleUI);
+window.addEventListener('storage', (e) => { if (e.key === 'ml_judge_external_music') syncSiteMusicToggleUI(); });
+syncSiteMusicToggleUI();
+
+function playForNight() {
             if (localStorage.getItem('ml_judge_external_music') === '1' || !tracks.length) return false;
             if (!isPlaying) togglePlay();
             return true;
         }
         function stopForDay(advanceNext = true) {
-            if (localStorage.getItem('ml_judge_external_music') === '1') return false;
+            // Даже если выбран внешний плеер, но трек на сайте был запущен вручную — на смене сцены плавно гасим его!
             if (isPlaying) {
                 isPlaying = false; setPlayIcon();
                 fadeOut(() => {

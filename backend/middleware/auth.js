@@ -30,22 +30,53 @@ function generateObsDockToken(user) {
   );
 }
 
+async function fetchFreshUserById(userId) {
+  if (!userId) return null;
+  const pool = require('../config/database');
+  const result = await pool.query(
+    'SELECT id, username, role, subscription_until, is_active FROM users WHERE id = $1',
+    [userId]
+  );
+  if (result.rows.length === 0) return null;
+  return result.rows[0];
+}
+
+function isSubscriptionExpired(user) {
+  if (!user || user.role === 'superadmin') return false;
+  if (!user.subscription_until) return false;
+  return new Date(user.subscription_until) < new Date();
+}
+
 async function verifyActiveUserToken(token) {
   if (!token) return null;
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    const pool = require('../config/database');
-    const result = await pool.query(
-      'SELECT id, username, role, subscription_until, is_active FROM users WHERE id = $1',
-      [decoded.id]
-    );
-    if (result.rows.length === 0) return null;
-    const user = result.rows[0];
-    if (!user.is_active) return null;
-    if (user.role !== 'superadmin' && user.subscription_until && new Date(user.subscription_until) < new Date()) {
-      return null;
-    }
-    return { id: user.id, username: user.username, role: user.role, scope: decoded.scope || 'full' };
+    const user = await fetchFreshUserById(decoded.id);
+    if (!user || !user.is_active) return null;
+    if (isSubscriptionExpired(user)) return null;
+    return {
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      subscription_until: user.subscription_until,
+      is_active: user.is_active,
+      scope: decoded.scope || 'full'
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveOptionalUserFromRequest(req) {
+  const authHeader = req.headers && req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.scope === 'obs_dock') return null;
+    const user = await fetchFreshUserById(decoded.id);
+    if (!user || !user.is_active) return null;
+    return user;
   } catch {
     return null;
   }
@@ -83,7 +114,7 @@ async function hasGameAccess(user, gameId) {
   return hasTournamentAccess(user, gameRes.rows[0].tournament_id);
 }
 
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ')
     ? authHeader.slice(7)
@@ -93,15 +124,37 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Требуется авторизация' });
   }
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    if (decoded.scope === 'obs_dock') {
-      return res.status(403).json({ error: 'Токен предназначен только для OBS Dock' });
-    }
-    req.user = decoded;
-    next();
+    decoded = jwt.verify(token, JWT_SECRET);
   } catch {
     return res.status(401).json({ error: 'Недействительный токен' });
+  }
+
+  if (decoded.scope === 'obs_dock') {
+    return res.status(403).json({ error: 'Токен предназначен только для OBS Dock' });
+  }
+
+  try {
+    const freshUser = await fetchFreshUserById(decoded.id);
+    if (!freshUser) {
+      return res.status(401).json({ error: 'Пользователь не найден' });
+    }
+    if (!freshUser.is_active) {
+      return res.status(403).json({ error: 'Аккаунт деактивирован' });
+    }
+    req.user = {
+      id: freshUser.id,
+      username: freshUser.username,
+      role: freshUser.role,
+      subscription_until: freshUser.subscription_until,
+      is_active: freshUser.is_active,
+      scope: 'full'
+    };
+    next();
+  } catch (error) {
+    console.error('Auth DB verification error:', error);
+    return res.status(500).json({ error: 'Ошибка проверки учётной записи' });
   }
 }
 
@@ -113,29 +166,26 @@ function requireSuperadmin(req, res, next) {
 }
 
 async function requireActiveSubscription(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Требуется авторизация' });
+  }
   if (req.user.role === 'superadmin') {
     return next();
   }
 
-  const pool = require('../config/database');
   try {
-    const result = await pool.query(
-      'SELECT subscription_until, is_active FROM users WHERE id = $1',
-      [req.user.id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Пользователь не найден' });
+    // Если requireAuth уже загрузил свежие поля из БД в рамках этого запроса — используем их, иначе проверяем БД
+    let user = req.user;
+    if (user.is_active === undefined || user.subscription_until === undefined) {
+      user = await fetchFreshUserById(req.user.id);
+      if (!user) return res.status(401).json({ error: 'Пользователь не найден' });
     }
-
-    const user = result.rows[0];
     if (!user.is_active) {
       return res.status(403).json({ error: 'Аккаунт деактивирован' });
     }
-    if (user.subscription_until && new Date(user.subscription_until) < new Date()) {
+    if (isSubscriptionExpired(user)) {
       return res.status(403).json({ error: 'Подписка истекла' });
     }
-
     next();
   } catch (error) {
     console.error('Subscription check error:', error);
@@ -202,16 +252,84 @@ async function requireGameTournamentAccess(req, res, next) {
   }
 }
 
+// Удаляет секретные токены внешних сервисов из overlay_settings перед отдачей в HTTP/WebSocket
+function stripOverlaySecrets(overlaySettings, { includeHasFlag = false } = {}) {
+  if (!overlaySettings || typeof overlaySettings !== 'object' || Array.isArray(overlaySettings)) {
+    return includeHasFlag ? { has_da_token: false } : {};
+  }
+  const copy = { ...overlaySettings };
+  const hasDaToken = Boolean(typeof copy.da_token === 'string' && copy.da_token.trim().length > 0);
+  delete copy.da_token;
+  if (includeHasFlag) {
+    copy.has_da_token = hasDaToken;
+  }
+  return copy;
+}
+
+function sanitizePublicTournamentRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const safe = { ...row };
+  delete safe.owner_id;
+  delete safe.owner_username;
+  safe.overlay_settings = stripOverlaySecrets(row.overlay_settings, { includeHasFlag: false });
+  return safe;
+}
+
+function sanitizeAdminTournamentRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const safe = { ...row };
+  safe.overlay_settings = stripOverlaySecrets(row.overlay_settings, { includeHasFlag: true });
+  return safe;
+}
+
+// Встроенный лёгкий in-memory rate limiter с автоочисткой окна
+function createRateLimiter({ windowMs = 60000, max = 15, keyFn = null, errorMessage = 'Слишком много запросов. Повторите позже.' } = {}) {
+  const hits = new Map();
+  const cleanupInterval = Math.max(30000, windowMs);
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const [k, entry] of hits.entries()) {
+      if (now >= entry.resetAt) hits.delete(k);
+    }
+  }, cleanupInterval);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+
+  return function rateLimitMiddleware(req, res, next) {
+    const now = Date.now();
+    const rawKey = typeof keyFn === 'function'
+      ? keyFn(req)
+      : String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const key = String(rawKey || 'unknown').slice(0, 180);
+    let entry = hits.get(key);
+    if (!entry || now >= entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+      hits.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      const retrySec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retrySec));
+      return res.status(429).json({ error: errorMessage });
+    }
+    next();
+  };
+}
+
 module.exports = {
   JWT_SECRET,
   generateToken,
   generateObsDockToken,
   verifyActiveUserToken,
+  resolveOptionalUserFromRequest,
   hasTournamentAccess,
   hasGameAccess,
   requireAuth,
   requireSuperadmin,
   requireActiveSubscription,
   requireTournamentOwner,
-  requireGameTournamentAccess
+  requireGameTournamentAccess,
+  stripOverlaySecrets,
+  sanitizePublicTournamentRow,
+  sanitizeAdminTournamentRow,
+  createRateLimiter
 };

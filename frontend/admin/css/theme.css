@@ -401,6 +401,9 @@ body.game-page .game-content {
   font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
   color: var(--tx-2); margin-bottom: 10px;
 }
+.winner-segmented[style*="none"] {
+  display: none !important;
+}
 .winner-segmented {
   display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 !important; background: transparent !important; border: none !important;
 }
@@ -476,7 +479,8 @@ body.game-page .game-content {
   #rolesSection.roles-visible .pl-controls { display: flex; }
   .pl-roles, .pl-extra { flex-wrap: wrap; }
   .pl-btn { height: 34px; padding: 0 10px; font-size: 12.5px; }
-  .foul-minus-btn { display: none; }
+  .foul-minus-btn { display: none; min-width: 28px; height: 32px; padding: 0 5px; font-size: 11.5px; }
+  .pl-fouls.has-fouls .foul-minus-btn,
   .pl-row.expanded .foul-minus-btn { display: inline-flex; }
   .music-volume { display: none; }
   .studio-table .form-input { width: 44px; font-size: 13px; }

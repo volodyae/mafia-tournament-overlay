@@ -89,7 +89,10 @@
           const redC = ov.red_color || '#C41E3A';
           const shC = ov.sheriff_color || '#E5A93C';
           const fontLabel = ({ oswald: 'Oswald', bebas: 'Sofia', fira: 'Fira', alumni: 'Alumni', tektur: 'Tektur' })[ov.font_family] || 'Oswald';
-          const chatTags = [chat.twitch_channel ? 'TW: ' + chat.twitch_channel : '', chat.youtube_url ? 'YT' : '', chat.vk_url ? 'VK' : ''].filter(Boolean).join(' · ');
+          const tplLabel = ({ classic: 'Classic Pro', apex: 'Apex', monolith: 'Monolith', console: 'Royal Editorial' })[ov.overlay_template || 'classic'] || 'Classic Pro';
+          const scLabel = ({ classic_broadcast: 'Сцена: Classic', floating_glass: 'Сцена: Glass', network_bar: 'Сцена: Newsroom', arena_gold: 'Сцена: Arena' })[sc.scene_template || 'classic_broadcast'] || 'Сцена: Classic';
+          const stLabel = ({ diagonal_blade: 'Клинок', camera_shutter: 'Затвор', twin_chevrons: 'Сведение', obsidian_eclipse: 'Затмение' })[sc.stinger?.variant || 'diagonal_blade'] || 'Клинок';
+          const chatTags = [tplLabel, scLabel, 'Стингер: ' + stLabel, chat.twitch_channel ? 'TW: ' + chat.twitch_channel : '', chat.youtube_url ? 'YT' : '', chat.vk_url ? 'VK' : ''].filter(Boolean).join(' · ');
           const logoHtml = ov.logo_url
             ? `<img src="${esc(ov.logo_url)}" class="mlp-logo" alt="" onerror="this.style.display='none'">`
             : `<div class="mlp-logo"><svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px;"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>`;
@@ -251,7 +254,10 @@
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('#openAccountPresetsBtn, #custOpenPresetsBtn, [data-open-presets]');
+    const t = e.target.closest('#openAccountPresetsBtn, #custOpenPresetsBtn, #openTournamentPresetsBtn, #openPresetsFromCustomizerBtn, [data-open-presets]');
+    if (t && t.id === 'openPresetsFromCustomizerBtn') {
+      document.getElementById('overlayThemeModal')?.classList.remove('active');
+    }
     if (t) {
       e.preventDefault();
       open({ onApplied: () => location.reload() });

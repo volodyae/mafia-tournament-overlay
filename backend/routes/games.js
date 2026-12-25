@@ -333,7 +333,15 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
     ciBaseByPlayer.set(playerId, ciBase);
   }
 
-  // 3. Пересчитываем баллы в каждой подтверждённой игре
+  // 3. Пересчитываем баллы в каждой подтверждённой игре и применяем одним пакетным UPDATE
+  const updGameIds = [];
+  const updPlayerIds = [];
+  const updWins = [];
+  const updLhs = [];
+  const updCis = [];
+  const updMaxBs = [];
+  const updMults = [];
+
   for (const gRow of confirmedGamesRes.rows) {
     const gId = gRow.game_id;
     const winnerTeam = gRow.winner_team;
@@ -388,12 +396,42 @@ async function recalcTournamentCiAndLh(dbClient, tournamentId) {
         ciScore = isMsl ? calcMslCi(distanceByPlayer.get(playerId) || totalGames, curMslKill) : (Math.round((ciBaseByPlayer.get(playerId) || 0) * ciMultiplier * 100) / 100);
       }
       const gameMult = getEffectiveGameMultiplier(gRow.game_number, cutoffAfterGame, finalMultiplier);
-      if (isMsl) {
-        const maxB = Math.max(0, 7.5 - winScore);
-        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, judge_bonus = LEAST(judge_bonus, $6), lh_score = $2, ci_score = $3, total_score = ROUND((($1 + LEAST(judge_bonus, $6) + penalty_score + card_penalty + $2 + $3) * $7)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, maxB, gameMult]);
-      } else {
-        await dbClient.query(`UPDATE game_player_scores SET win_score = $1, lh_score = $2, ci_score = $3, total_score = ROUND((($1 + judge_bonus + penalty_score + card_penalty + $2 + $3) * $6)::numeric, 2) WHERE game_id = $4 AND player_id = $5`, [winScore, lhScore, ciScore, gId, playerId, gameMult]);
-      }
+      updGameIds.push(gId);
+      updPlayerIds.push(playerId);
+      updWins.push(winScore);
+      updLhs.push(lhScore);
+      updCis.push(ciScore);
+      updMaxBs.push(Math.max(0, 7.5 - winScore));
+      updMults.push(gameMult);
+    }
+  }
+
+  if (updGameIds.length > 0) {
+    if (isMsl) {
+      await dbClient.query(
+        `UPDATE game_player_scores AS gps
+         SET win_score = u.win_score,
+             judge_bonus = LEAST(gps.judge_bonus, u.max_b),
+             lh_score = u.lh_score,
+             ci_score = u.ci_score,
+             total_score = ROUND(((u.win_score + LEAST(gps.judge_bonus, u.max_b) + gps.penalty_score + gps.card_penalty + u.lh_score + u.ci_score) * u.game_mult)::numeric, 2)
+         FROM UNNEST($1::uuid[], $2::uuid[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[])
+           AS u(game_id, player_id, win_score, lh_score, ci_score, max_b, game_mult)
+         WHERE gps.game_id = u.game_id AND gps.player_id = u.player_id`,
+        [updGameIds, updPlayerIds, updWins, updLhs, updCis, updMaxBs, updMults]
+      );
+    } else {
+      await dbClient.query(
+        `UPDATE game_player_scores AS gps
+         SET win_score = u.win_score,
+             lh_score = u.lh_score,
+             ci_score = u.ci_score,
+             total_score = ROUND(((u.win_score + gps.judge_bonus + gps.penalty_score + gps.card_penalty + u.lh_score + u.ci_score) * u.game_mult)::numeric, 2)
+         FROM UNNEST($1::uuid[], $2::uuid[], $3::numeric[], $4::numeric[], $5::numeric[], $6::numeric[])
+           AS u(game_id, player_id, win_score, lh_score, ci_score, game_mult)
+         WHERE gps.game_id = u.game_id AND gps.player_id = u.player_id`,
+        [updGameIds, updPlayerIds, updWins, updLhs, updCis, updMults]
+      );
     }
   }
 }
@@ -565,6 +603,7 @@ router.post('/:id/seating', ...requireGameWrite, async (req, res) => {
       "UPDATE games SET status = 'in_progress' WHERE id = $1 AND status = 'not_started'",
       [gameId]
     );
+    await syncInactiveRoleChecks(client, gameId);
 
     const seatingTournamentId = await getTournamentIdByGame(client, gameId);
     if (await isGameConfirmed(client, gameId)) {
@@ -604,6 +643,7 @@ router.post('/:id/roles', ...requireGameWrite, async (req, res) => {
         [r.role, r.team, gameId, r.position]
       );
     }
+    await syncInactiveRoleChecks(client, gameId);
 
     if (await isGameConfirmed(client, gameId)) {
       const tournamentId = await getTournamentIdByGame(client, gameId);
@@ -664,6 +704,103 @@ router.put('/:id/nominees', ...requireGameWrite, async (req, res) => {
     client.release();
   }
 });
+
+// Автоматическая простановка «Не проверял» (don_check_none / sheriff_check_none),
+// если Дон или Шериф выбыли из игры (заголосованы в круге <= N, убиты ночью <= N,
+// удалены/КК или роль отсутствует за столом).
+// Завершённые / подтверждённые исторические игры автоматически НЕ изменяются.
+async function syncInactiveRoleChecks(dbClient, gameId, preserveManualFlags = {}) {
+  const gRes = await dbClient.query(
+    `SELECT g.status, COALESCE(gr.confirmed, FALSE) AS confirmed
+     FROM games g
+     LEFT JOIN game_results gr ON gr.game_id = g.id
+     WHERE g.id = $1`,
+    [gameId]
+  );
+  if (gRes.rows.length === 0) return;
+  if (gRes.rows[0].status === 'finished' || gRes.rows[0].confirmed === true) return;
+
+  const seatsRes = await dbClient.query(
+    'SELECT player_id, role, is_eliminated FROM game_seating WHERE game_id = $1',
+    [gameId]
+  );
+  if (seatsRes.rows.length === 0) return;
+
+  const roundsRes = await dbClient.query(
+    'SELECT * FROM game_rounds WHERE game_id = $1 ORDER BY round_number ASC',
+    [gameId]
+  );
+  if (roundsRes.rows.length === 0) return;
+
+  const rounds = roundsRes.rows;
+  const maxRoundNum = rounds.reduce((m, r) => Math.max(m, Number(r.round_number) || 0), 0);
+  const donSeat = seatsRes.rows.find(s => s.role === 'don') || null;
+  const sheriffSeat = seatsRes.rows.find(s => s.role === 'sheriff') || null;
+
+  function isSeatOutForCheckAtRound(seat, roundNum) {
+    if (!seat || !seat.player_id) return true;
+    for (const r of rounds) {
+      const rn = Number(r.round_number) || 0;
+      // 1) Отстрел мафии ночью rn: в саму ночь rn жертва ЕЩЁ делает проверку, выбывает со следующей ночи (rn < roundNum)
+      if (rn < roundNum && !r.mafia_miss && r.mafia_kill_player_id === seat.player_id) {
+        return true;
+      }
+      // 2) Дневное голосование круга rn проходит ДНЁМ ДО ночной фазы круга rn: заголосованный в день rn выбывает УЖЕ на ночь rn (rn <= roundNum)!
+      if (rn <= roundNum && !r.nobody_voted_out) {
+        const vo = parseVotedOutPlayers(r.voted_out_players);
+        if (vo.includes(seat.player_id)) return true;
+      }
+    }
+    // 3) Удалён фолами/КК/судьёй: автоскип на текущем круге
+    if (seat.is_eliminated === true && roundNum >= maxRoundNum) return true;
+    return false;
+  }
+
+  for (const r of rounds) {
+    const rn = Number(r.round_number) || 0;
+    const donOut = isSeatOutForCheckAtRound(donSeat, rn);
+    const sheriffOut = isSeatOutForCheckAtRound(sheriffSeat, rn);
+
+    let nextDonId = r.don_check_player_id || null;
+    let nextDonNone = r.don_check_none === true;
+    let nextSheriffId = r.sheriff_check_player_id || null;
+    let nextSheriffNone = r.sheriff_check_none === true;
+
+    const keepDonManual = preserveManualFlags.roundNumber === rn && preserveManualFlags.donManual === true;
+    const keepSheriffManual = preserveManualFlags.roundNumber === rn && preserveManualFlags.sheriffManual === true;
+
+    if (donOut) {
+      nextDonId = null;
+      nextDonNone = true;
+    } else if (!keepDonManual && preserveManualFlags.allowResetOnRevive && rn === maxRoundNum && nextDonNone && !nextDonId) {
+      nextDonNone = false;
+    }
+
+    if (sheriffOut) {
+      nextSheriffId = null;
+      nextSheriffNone = true;
+    } else if (!keepSheriffManual && preserveManualFlags.allowResetOnRevive && rn === maxRoundNum && nextSheriffNone && !nextSheriffId) {
+      nextSheriffNone = false;
+    }
+
+    if (
+      nextDonId !== (r.don_check_player_id || null) ||
+      nextDonNone !== (r.don_check_none === true) ||
+      nextSheriffId !== (r.sheriff_check_player_id || null) ||
+      nextSheriffNone !== (r.sheriff_check_none === true)
+    ) {
+      await dbClient.query(
+        `UPDATE game_rounds
+         SET don_check_player_id = $1,
+             don_check_none = $2,
+             sheriff_check_player_id = $3,
+             sheriff_check_none = $4
+         WHERE id = $5`,
+        [nextDonId, nextDonNone, nextSheriffId, nextSheriffNone, r.id]
+      );
+    }
+  }
+}
 
 // Синхронизация best_move по первому кругу (логика прежняя, вынесена из маршрутов)
 async function syncBestMoveFromRound(gameId, round) {
@@ -729,8 +866,16 @@ router.post('/:id/rounds', ...requireGameWrite, async (req, res) => {
       ]
     );
 
-    const round = result.rows[0];
+    let round = result.rows[0];
     await syncBestMoveFromRound(gameId, round);
+    await syncInactiveRoleChecks(pool, gameId, {
+      roundNumber: Number(round.round_number),
+      donManual: typeof req.body?.don_check_none === 'boolean',
+      sheriffManual: typeof req.body?.sheriff_check_none === 'boolean',
+      allowResetOnRevive: ('mafia_kill_player_id' in (req.body || {})) || ('mafia_miss' in (req.body || {})) || ('voted_out_players' in (req.body || {})) || ('nobody_voted_out' in (req.body || {}))
+    });
+    const freshRoundRes = await pool.query('SELECT * FROM game_rounds WHERE id = $1', [round.id]);
+    if (freshRoundRes.rows[0]) round = freshRoundRes.rows[0];
     if (round.round_number === 1 && await isGameConfirmed(pool, gameId)) {
       const tournamentId = await getTournamentIdByGame(pool, gameId);
       if (tournamentId) await recalcTournamentCiAndLh(pool, tournamentId);
@@ -788,6 +933,15 @@ router.put('/:id/rounds/:roundNumber', ...requireGameWrite, async (req, res) => 
     if ('mafia_kill_player_id' in b || 'mafia_miss' in b) {
       await syncBestMoveFromRound(gameId, round);
     }
+
+    await syncInactiveRoleChecks(pool, gameId, {
+      roundNumber,
+      donManual: 'don_check_none' in b,
+      sheriffManual: 'sheriff_check_none' in b,
+      allowResetOnRevive: ('mafia_kill_player_id' in b) || ('mafia_miss' in b) || ('voted_out_players' in b) || ('nobody_voted_out' in b)
+    });
+    const freshRoundRes = await pool.query('SELECT * FROM game_rounds WHERE id = $1', [round.id]);
+    if (freshRoundRes.rows[0]) round = freshRoundRes.rows[0];
 
     if (roundNumber === 1 && await isGameConfirmed(pool, gameId)) {
       const tournamentId = await getTournamentIdByGame(pool, gameId);
@@ -852,9 +1006,11 @@ router.post('/:id/player-elimination', ...requireGameWrite, async (req, res) => 
       [makeRemoved, gameId, player_id]
     );
 
-        if (result.rows.length === 0) {
+    if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Seating record not found for this player in game' });
     }
+
+    await syncInactiveRoleChecks(pool, gameId);
 
     // Каскадный пересчёт штрафов по турниру для этого игрока
     const tournamentId = await getTournamentIdByGame(pool, gameId);
@@ -1011,7 +1167,9 @@ router.post('/:id/player-card', ...requireGameWrite, async (req, res) => {
       );
     }
 
-        // Возвращаем актуальную запись после возможного снятия удаления
+    await syncInactiveRoleChecks(pool, gameId);
+
+    // Возвращаем актуальную запись после возможного снятия удаления
     const finalRow = await pool.query(
       `SELECT * FROM game_seating WHERE game_id = $1 AND player_id = $2`,
       [gameId, player_id]
@@ -1272,4 +1430,11 @@ router.get('/:id/scores', async (req, res) => {
 });
 
 router.recalcTournamentCiAndLh = recalcTournamentCiAndLh;
+router._internal = {
+  calcMslCi,
+  calcCardPenaltyForPlayer,
+  getEffectiveGameMultiplier,
+  syncInactiveRoleChecks,
+  recalcTournamentCiAndLh
+};
 module.exports = router;

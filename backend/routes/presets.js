@@ -29,6 +29,13 @@ function sanitizeOverlaySettings(raw) {
   out.results_backdrop = pick(raw.results_backdrop, ['glass_arena', 'blackout'], 'glass_arena');
   out.results_watermark = raw.results_watermark !== false;
   out.hide_vignette = Boolean(raw.hide_vignette);
+  out.holiday_mode = Boolean(raw.holiday_mode);
+  out.broadcast_lang = pick(raw.broadcast_lang, ['ru', 'en'], 'ru');
+  out.overlay_template = pick(raw.overlay_template, ['classic', 'apex', 'monolith', 'console'], 'classic');
+  out.decor_pack = pick(raw.decor_pack, ['none', 'holiday', 'gold_finale', 'noir_amber'], out.holiday_mode ? 'holiday' : 'none');
+  if (out.decor_pack === 'holiday') out.holiday_mode = true;
+  out.da_enabled = raw.da_enabled !== false;
+  out.da_duration_sec = Math.max(4, Math.min(20, Math.round(Number(raw.da_duration_sec) || 8)));
   if (typeof raw.logo_url === 'string') {
     out.logo_url = raw.logo_url.trim().slice(0, 500);
   }
@@ -44,7 +51,7 @@ function sanitizeSceneLayouts(raw) {
   }
 }
 
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, owner_id, name, scoring_system, overlay_theme, overlay_settings, scene_layouts, is_default, created_at, updated_at
@@ -189,11 +196,20 @@ router.post('/:id/apply/:tournamentId', requireAuth, requireActiveSubscription, 
     if (!pRes.rows.length) return res.status(404).json({ error: 'Пресет не найден' });
     const preset = pRes.rows[0];
 
+    const { stripOverlaySecrets, sanitizeAdminTournamentRow } = require('../middleware/auth');
+    const curTrnRes = await pool.query('SELECT overlay_settings FROM tournaments WHERE id = $1', [tournamentId]);
+    if (!curTrnRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const existingDaToken = (curTrnRes.rows[0].overlay_settings && typeof curTrnRes.rows[0].overlay_settings.da_token === 'string')
+      ? curTrnRes.rows[0].overlay_settings.da_token.trim()
+      : '';
+    const nextPresetOverlay = sanitizeOverlaySettings(preset.overlay_settings || {});
+    if (existingDaToken) nextPresetOverlay.da_token = existingDaToken;
+
     let upd;
     if (scope === 'overlay') {
       upd = await pool.query(
         `UPDATE tournaments SET overlay_theme = $1, overlay_settings = $2::jsonb WHERE id = $3 RETURNING *`,
-        [preset.overlay_theme || 'obsidian', JSON.stringify(preset.overlay_settings || {}), tournamentId]
+        [preset.overlay_theme || 'obsidian', JSON.stringify(nextPresetOverlay), tournamentId]
       );
     } else if (scope === 'scenes') {
       upd = await pool.query(
@@ -203,7 +219,7 @@ router.post('/:id/apply/:tournamentId', requireAuth, requireActiveSubscription, 
     } else {
       upd = await pool.query(
         `UPDATE tournaments SET overlay_theme = $1, overlay_settings = $2::jsonb, scene_layouts = $3::jsonb WHERE id = $4 RETURNING *`,
-        [preset.overlay_theme || 'obsidian', JSON.stringify(preset.overlay_settings || {}), JSON.stringify(preset.scene_layouts || {}), tournamentId]
+        [preset.overlay_theme || 'obsidian', JSON.stringify(nextPresetOverlay), JSON.stringify(preset.scene_layouts || {}), tournamentId]
       );
     }
     if (!upd.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
@@ -217,7 +233,7 @@ router.post('/:id/apply/:tournamentId', requireAuth, requireActiveSubscription, 
           tournament_name: updatedTournament.name,
           tournament_total_games: updatedTournament.total_games,
           overlay_theme: updatedTournament.overlay_theme,
-          overlay_settings: updatedTournament.overlay_settings
+          overlay_settings: stripOverlaySecrets(updatedTournament.overlay_settings, { includeHasFlag: false })
         });
       }
       if (scope === 'all' || scope === 'scenes') {
@@ -233,7 +249,7 @@ router.post('/:id/apply/:tournamentId', requireAuth, requireActiveSubscription, 
       }
     }
 
-    res.json({ applied: true, scope, preset_name: preset.name, tournament: updatedTournament });
+    res.json({ applied: true, scope, preset_name: preset.name, tournament: sanitizeAdminTournamentRow(updatedTournament) });
   } catch (err) {
     console.error('POST /api/presets/:id/apply error:', err);
     res.status(500).json({ error: err.message });

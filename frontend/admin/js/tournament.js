@@ -335,19 +335,39 @@ function renderGames() {
     gamesList.innerHTML = filteredGames.map(game => {
         const tNum = parseInt(game.table_number, 10) || 1;
         const hasSeating = Number(game.seating_count) === 10;
-        const dotCls = game.status === 'finished' ? 'done' : (game.status === 'in_progress' || hasSeating ? 'live' : '');
+        const isFin = game.status === 'finished' || Boolean(game.confirmed);
+        const wTeam = game.winner_team || '';
+        let dotStyle = '';
+        let dotCls = '';
+        let statusBadgeHtml = `<span>${statusLabels[game.status] || game.status}</span>`;
+        if (isFin) {
+            if (wTeam === 'red') {
+                dotStyle = 'background:#E11D48;box-shadow:0 0 0 2px rgba(225,29,72,0.22);';
+                statusBadgeHtml = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600;background:rgba(225,29,72,0.15);color:#FB7185;border:1px solid rgba(225,29,72,0.32);">Победа мирных</span>';
+            } else if (wTeam === 'black') {
+                dotStyle = 'background:#F4F4F6;box-shadow:0 0 0 2px rgba(255,255,255,0.16);';
+                statusBadgeHtml = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600;background:#1A1D26;color:#F4F4F6;border:1px solid rgba(255,255,255,0.22);">Победа мафии</span>';
+            } else if (wTeam === 'draw') {
+                dotCls = 'muted';
+                statusBadgeHtml = '<span style="display:inline-flex;align-items:center;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600;background:rgba(148,163,184,0.14);color:#CBD5E1;border:1px solid rgba(255,255,255,0.12);">Ничья</span>';
+            } else {
+                dotCls = 'done';
+            }
+        } else if (game.status === 'in_progress' || hasSeating) {
+            dotCls = 'live';
+        }
         const tablePrefix = totalTables > 1 ? `<span style="color:var(--acc);">СТОЛ ${tNum}</span> · ` : '';
         return `
             <div class="tournament-card open-game" data-game-number="${game.game_number}" data-table-number="${tNum}">
                 <div class="tc-main">
                     <div class="tc-title-row">
-                        <span class="status-dot ${dotCls}"></span>
+                        <span class="status-dot ${dotCls}" style="${dotStyle}"></span>
                         <h3 style="font-size: 15px;">${tablePrefix}ИГРА ${game.game_number} <span style="color: var(--tx-2); font-weight: 400;">ИЗ ${tournament.total_games}</span></h3>
                     </div>
                     <div class="tc-meta">
                         <span style="display:inline-flex;align-items:center;gap:4px;"><svg class="ic" viewBox="0 0 24 24" style="width:12.5px;height:12.5px;color:var(--tx-2);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>${hasSeating ? '10/10 за столом' : 'Рассадка не задана'}</span>
                         <span class="tc-dot">·</span>
-                        <span>${statusLabels[game.status] || game.status}</span>
+                        ${statusBadgeHtml}
                     </div>
                 </div>
                 <div class="tc-right">
@@ -1069,7 +1089,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const hideVigCheck = document.getElementById('ovHideVignette');
   const holidayCheck = document.getElementById('ovHolidayMode');
   const daTokenInput = document.getElementById('ovDaToken');
+  const daClearBtn = document.getElementById('ovClearDaTokenBtn');
   const daEnabledCheck = document.getElementById('ovDaEnabled');
+  let clearSavedDaToken = false;
   const daDurationInput = document.getElementById('ovDaDuration');
   const testDonationBtn = document.getElementById('ovTestDonationBtn');
 
@@ -1144,7 +1166,15 @@ document.addEventListener('DOMContentLoaded', () => {
         card.classList.toggle('active', card.dataset.val === (state[key] || 'classic'));
       });
     });
-    if (daTokenInput) daTokenInput.value = state.da_token || '';
+    clearSavedDaToken = false;
+    const hasSavedDa = Boolean(state.has_da_token || (state.da_token && String(state.da_token).trim()));
+    if (daTokenInput) {
+      daTokenInput.value = '';
+      daTokenInput.placeholder = hasSavedDa
+        ? 'Токен подключён (вставьте новый для замены)'
+        : 'Ссылка виджета DonationAlerts или токен...';
+    }
+    if (daClearBtn) daClearBtn.style.display = hasSavedDa ? 'inline-flex' : 'none';
     if (daEnabledCheck) daEnabledCheck.checked = state.da_enabled !== false;
     if (daDurationInput) daDurationInput.value = Number(state.da_duration_sec) || 8;
 
@@ -1159,7 +1189,144 @@ document.addEventListener('DOMContentLoaded', () => {
     watermarkCheck.checked = state.results_watermark !== false;
     hideVigCheck.checked = Boolean(state.hide_vignette);
     if (holidayCheck) holidayCheck.checked = Boolean(state.holiday_mode);
+    renderLiveCustomizerSample();
   }
+
+  function renderLiveCustomizerSample() {
+    const box = document.getElementById('ovLivePreviewStage');
+    if (!box) return;
+    const fontCss = ({
+      oswald: "'Oswald', sans-serif",
+      bebas: "'Sofia Sans Extra Condensed', sans-serif",
+      fira: "'Fira Sans Extra Condensed', sans-serif",
+      alumni: "'Alumni Sans', sans-serif",
+      tektur: "'Tektur', sans-serif"
+    })[state.font_family] || "'Oswald', sans-serif";
+    const tpl = state.overlay_template || 'classic';
+    const redC = state.red_color || '#C41E3A';
+    const shC = state.sheriff_color || '#E5A93C';
+    const donV = state.don_variant || 'same';
+    const en = state.broadcast_lang === 'en';
+    const isIcons = state.role_display === 'icons';
+    const cStyle = state.card_style || 'classic';
+    const gStyle = state.rounds_grid_style || 'clean';
+    const hStyle = state.header_style || 'clean';
+
+    const donStripBg = donV === 'platinum'
+      ? 'linear-gradient(90deg,#64748B,#27303F)'
+      : (donV === 'onyx' ? 'linear-gradient(90deg,#0D0F16,#030407)' : 'linear-gradient(90deg,#181A22,#08090D)');
+    const donNumBg = donV === 'platinum'
+      ? 'linear-gradient(180deg,#E2E8F0,#94A3B8)'
+      : (donV === 'onyx' ? '#090B10' : '#1E222E');
+    const donNumFg = donV === 'platinum' ? '#090B10' : (donV === 'onyx' ? '#FDE68A' : '#FFFFFF');
+    const donBorder = donV === 'onyx' ? '1px solid rgba(229,169,60,0.75)' : (donV === 'platinum' ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.2)');
+
+    const badgeContent = (kind) => {
+      if (!isIcons) {
+        if (kind === 'don') return en ? 'D' : 'Д';
+        if (kind === 'sheriff') return en ? 'S' : 'Ш';
+        return '';
+      }
+      if (kind === 'don') return '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-2-9-5 4-2-6-2 6-5-4-2 9z"/></svg>';
+      if (kind === 'sheriff') return '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/></svg>';
+      return '';
+    };
+
+    const stripRadius = tpl === 'console' ? '5px' : (cStyle === 'pill' ? '999px' : '3px');
+    const stripSkew = (tpl === 'apex' || (tpl === 'classic' && cStyle === 'angled')) ? 'skewX(-12deg)' : 'none';
+    const unSkew = stripSkew !== 'none' ? 'skewX(12deg)' : 'none';
+    const frameAlpha = state.portrait_frame ? (Math.max(10, Math.min(85, Number(state.portrait_bg_opacity) || 35)) / 100).toFixed(2) : '0';
+
+    const sampleCards = [
+      { num: '1', nick: en ? 'CITIZEN' : 'МИРНЫЙ', kind: 'red', stripBg: redC, numBg: 'rgba(0,0,0,0.32)', numFg: '#FFF', accent: redC },
+      { num: '4', nick: en ? 'THE DON' : 'ДОН МАФИИ', kind: 'don', stripBg: donStripBg, numBg: donNumBg, numFg: donNumFg, accent: donV === 'onyx' ? '#E5A93C' : '#CBD5E1' },
+      { num: '7', nick: en ? 'SHERIFF' : 'ШЕРИФ', kind: 'sheriff', stripBg: shC, numBg: shC, numFg: '#111318', accent: shC }
+    ];
+
+    const cellCss = gStyle === 'cells'
+      ? 'background:rgba(255,255,255,0.06);border-radius:3px;'
+      : (gStyle === 'lines' ? 'border-bottom:1px solid rgba(255,255,255,0.16);' : '');
+    const hdrCss = hStyle === 'capsule'
+      ? 'background:rgba(15,18,26,0.92);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:3px 11px;'
+      : (hStyle === 'accent_bar' ? `border-right:3px solid ${redC};padding-right:8px;` : '');
+    const logoImg = state.logo_url ? `<img src="${UI.escapeHtml(state.logo_url)}" alt="" style="height:20px;max-width:34px;object-fit:contain;" onerror="this.style.display='none'">` : '';
+
+    box.innerHTML = `
+      <div class="cust-ls-top">
+        <div style="display:inline-flex;align-items:center;gap:4px;">
+          <span style="font-size:10px;color:#94A3B8;margin-right:3px;font-weight:700;letter-spacing:0.06em;">${en ? 'ROUNDS' : 'ХОДЫ'}:</span>
+          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:${redC};color:#FFF;border-radius:3px;${cellCss}">3</span>
+          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:#1E222E;color:#FFF;border-radius:3px;${cellCss}">8</span>
+          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:${shC};color:#111;border-radius:3px;${cellCss}">4</span>
+        </div>
+        <div style="display:inline-flex;align-items:center;gap:6px;font-family:${fontCss};font-size:13px;font-weight:700;letter-spacing:0.04em;color:#F8FAFC;text-transform:uppercase;${hdrCss}">
+          ${logoImg}<span>${UI.escapeHtml((tournament && tournament.name) || 'MAFLEGEND CUP')} · ${en ? 'GAME 1/10' : 'ИГРА 1/10'}</span>
+        </div>
+      </div>
+      <div class="cust-ls-cards">
+        ${sampleCards.map(c => {
+          const bHtml = c.kind !== 'red'
+            ? `<span style="position:absolute;top:5px;right:6px;min-width:19px;height:19px;padding:0 4px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:11px;font-weight:800;background:${c.kind === 'don' ? donNumBg : shC};color:${c.kind === 'don' ? donNumFg : '#111318'};border:${c.kind === 'don' ? donBorder : '1px solid rgba(255,255,255,0.28)'};z-index:3;">${badgeContent(c.kind)}</span>`
+            : '';
+          const monoWrap = tpl === 'monolith'
+            ? `background:rgba(15,19,29,0.92);border:1px solid rgba(255,255,255,0.12);border-top:2.5px solid ${c.accent};border-radius:6px;padding:4px 4px 3px;`
+            : '';
+          const pylonHtml = tpl === 'apex'
+            ? `<div style="position:absolute;left:3px;top:6px;width:16px;height:32px;background:#0D1018;border:1px solid rgba(255,255,255,0.14);border-top:2px solid ${c.accent};border-radius:2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px 0;font-family:${fontCss};font-size:10px;font-weight:800;color:#FFF;z-index:3;"><span>0${c.num}</span><span style="width:8px;height:2px;background:${c.accent};"></span></div>`
+            : '';
+          const photoBg = state.portrait_frame ? `rgba(18,22,33,${frameAlpha})` : 'transparent';
+          const stripBgFinal = tpl === 'console' ? '#10131B' : c.stripBg;
+          const stripExtra = tpl === 'console' ? `border:1px solid rgba(255,255,255,0.14);border-bottom:2px solid ${c.accent};` : (c.kind === 'don' && donV === 'onyx' ? 'box-shadow:inset 0 1.5px 0 #E5A93C;' : '');
+          const numBlockBg = tpl === 'console' ? (c.kind === 'red' ? redC : c.numBg) : 'rgba(0,0,0,0.32)';
+          const numBlockFg = tpl === 'console' ? (c.kind === 'red' ? '#FFF' : c.numFg) : (c.kind === 'sheriff' && tpl !== 'console' ? '#111318' : '#FFF');
+          const nickFg = (tpl !== 'console' && c.kind === 'sheriff') ? '#111318' : '#FFFFFF';
+          return `<div style="position:relative;${monoWrap}">
+            ${pylonHtml}${bHtml}
+            <div style="height:40px;margin:0 auto;border-radius:5px 5px 0 0;background:${photoBg};display:flex;align-items:flex-end;justify-content:center;overflow:hidden;">
+              <svg viewBox="0 0 48 38" style="height:37px;width:auto;opacity:0.86;"><circle cx="24" cy="12" r="7.5" fill="#4B5568"/><path d="M9 38C9 27 15.5 22 24 22C32.5 22 39 27 39 38Z" fill="#363E50"/></svg>
+            </div>
+            <div style="height:24px;border-radius:${stripRadius};background:${stripBgFinal};transform:${stripSkew};display:flex;align-items:center;overflow:hidden;${stripExtra}">
+              ${tpl === 'apex' ? '' : `<span style="width:21px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:800;background:${numBlockBg};color:${numBlockFg};transform:${unSkew};flex-shrink:0;">${c.num}</span>`}
+              <span style="flex:1;text-align:center;font-family:${fontCss};font-size:12px;font-weight:700;letter-spacing:0.03em;color:${nickFg};transform:${unSkew};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;">${c.nick}</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function updateBroadcastSummaryStrip() {
+    const pillsEl = document.getElementById('mlBroadcastActivePills');
+    if (!pillsEl || !tournament) return;
+    const ov = tournament.overlay_settings || {};
+    const sl = tournament.scene_layouts || {};
+    const tplLabel = ({ classic: 'Classic Pro', apex: 'Apex Telemetry', monolith: 'Chamber Monolith', console: 'Royal Editorial' })[ov.overlay_template || 'classic'] || 'Classic Pro';
+    const scLabel = ({ classic_broadcast: 'Broadcast Classic', floating_glass: 'Floating Glass', network_bar: 'Network Newsroom', arena_gold: 'Esports Arena HUD' })[sl.scene_template || 'classic_broadcast'] || 'Broadcast Classic';
+    const stLabel = ({ diagonal_blade: 'Клинок', camera_shutter: 'Затвор', twin_chevrons: 'Сведение', obsidian_eclipse: 'Затмение' })[sl.stinger?.variant || 'diagonal_blade'] || 'Клинок';
+    const decKey = ov.decor_pack || sl.decor_pack || ((ov.holiday_mode || sl.holiday_mode) ? 'holiday' : 'none');
+    const decLabel = ({ none: 'Без частиц', holiday: 'Рождество', gold_finale: 'Золотой Финал', noir_amber: 'Тёмный Нуар' })[decKey] || 'Без частиц';
+    const daOn = Boolean(ov.has_da_token) && ov.da_enabled !== false;
+    const redC = ov.red_color || '#C41E3A';
+    const shC = ov.sheriff_color || '#E5A93C';
+    pillsEl.innerHTML =
+      `<span class="ml-bcast-pill"><span style="width:8px;height:8px;border-radius:50%;background:${UI.escapeHtml(redC)};"></span><span style="width:8px;height:8px;border-radius:50%;background:${UI.escapeHtml(shC)};margin-left:-3px;"></span>Плашки: <b>${UI.escapeHtml(tplLabel)}</b></span>` +
+      `<span class="ml-bcast-pill">ТВ-сцены: <b>${UI.escapeHtml(scLabel)}</b></span>` +
+      `<span class="ml-bcast-pill">Стингер: <b>${UI.escapeHtml(stLabel)}</b></span>` +
+      `<span class="ml-bcast-pill">Декор: <b>${UI.escapeHtml(decLabel)}</b></span>` +
+      `<span class="ml-bcast-pill" style="color:${daOn ? '#34D399' : 'var(--tx-2)'};">Донаты: <b>${daOn ? 'Подключены' : 'Выкл.'}</b></span>`;
+
+    const tbl = window.selectedAdminTable || 1;
+    const dLink = document.getElementById('previewLiveDayOverlayBtn');
+    const nLink = document.getElementById('previewLiveNightSceneBtn');
+    if (dLink) dLink.href = `/overlay/index.html?tournament=${encodeURIComponent(tournamentId)}&table=${tbl}&game=1`;
+    if (nLink) nLink.href = `/overlay/scene.html?tournament=${encodeURIComponent(tournamentId)}&scene=night&table=${tbl}&layer=preview`;
+  }
+  window.__mlUpdateBroadcastStatusStrip = async () => {
+    try {
+      if (tournamentId) tournament = await API.getTournament(tournamentId);
+      updateBroadcastSummaryStrip();
+    } catch (_) {}
+  };
+  setTimeout(updateBroadcastSummaryStrip, 350);
 
   function loadStateFromTournament() {
     const raw = (tournament && tournament.overlay_settings && typeof tournament.overlay_settings === 'object')
@@ -1173,7 +1340,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   openBtn.addEventListener('click', () => {
     loadStateFromTournament();
-    modal.classList.add('active');
+    if (window.MafLegendSceneStudio) {
+      window.MafLegendSceneStudio.open({ tournamentId, table: window.selectedAdminTable || 1, rightTab: 'plates' });
+    } else {
+      modal.classList.add('active');
+    }
   });
 
   const closeModal = () => modal.classList.remove('active');
@@ -1187,10 +1358,12 @@ document.addEventListener('DOMContentLoaded', () => {
     state.red_color = sw.dataset.color;
     redInput.value = state.red_color;
     syncSwatches(redRow, state.red_color);
+    renderLiveCustomizerSample();
   });
   redInput.addEventListener('input', () => {
     state.red_color = redInput.value;
     syncSwatches(redRow, state.red_color);
+    renderLiveCustomizerSample();
   });
 
   sheriffRow.addEventListener('click', (e) => {
@@ -1199,10 +1372,12 @@ document.addEventListener('DOMContentLoaded', () => {
     state.sheriff_color = sw.dataset.color;
     sheriffInput.value = state.sheriff_color;
     syncSwatches(sheriffRow, state.sheriff_color);
+    renderLiveCustomizerSample();
   });
   sheriffInput.addEventListener('input', () => {
     state.sheriff_color = sheriffInput.value;
     syncSwatches(sheriffRow, state.sheriff_color);
+    renderLiveCustomizerSample();
   });
 
   modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
@@ -1213,6 +1388,7 @@ document.addEventListener('DOMContentLoaded', () => {
       state[key] = btn.dataset.val;
       if (key === 'decor_pack') state.holiday_mode = (btn.dataset.val === 'holiday');
       seg.querySelectorAll('.cust-seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      renderLiveCustomizerSample();
     });
   });
 
@@ -1223,7 +1399,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const key = grid.dataset.setting;
       state[key] = card.dataset.val;
       grid.querySelectorAll('.cust-tpl-card').forEach(c => c.classList.toggle('active', c === card));
+      renderLiveCustomizerSample();
     });
+  });
+
+  daClearBtn?.addEventListener('click', () => {
+    clearSavedDaToken = true;
+    state.has_da_token = false;
+    if (daTokenInput) {
+      daTokenInput.value = '';
+      daTokenInput.placeholder = 'Токен будет удалён после нажатия «Применить в эфир»';
+    }
+    daClearBtn.style.display = 'none';
   });
 
   testDonationBtn?.addEventListener('click', () => {
@@ -1242,11 +1429,13 @@ document.addEventListener('DOMContentLoaded', () => {
   frameCheck.addEventListener('change', () => {
     state.portrait_frame = frameCheck.checked;
     opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
+    renderLiveCustomizerSample();
   });
 
   opacityInput.addEventListener('input', () => {
     state.portrait_bg_opacity = Number(opacityInput.value) || 35;
     opacityVal.textContent = state.portrait_bg_opacity + '%';
+    renderLiveCustomizerSample();
   });
 
   uploadLogoBtn?.addEventListener('click', () => logoFileInput?.click());
@@ -1341,9 +1530,19 @@ document.addEventListener('DOMContentLoaded', () => {
       state.results_watermark = watermarkCheck.checked;
       state.hide_vignette = hideVigCheck.checked;
       state.holiday_mode = (state.decor_pack === 'holiday');
-      if (daTokenInput) state.da_token = daTokenInput.value.trim();
-      if (daEnabledCheck) state.da_enabled = daEnabledCheck.checked;
-      if (daDurationInput) state.da_duration_sec = Math.max(4, Math.min(20, parseInt(daDurationInput.value, 10) || 8));
+    const typedDa = daTokenInput ? daTokenInput.value.trim() : '';
+    if (typedDa) {
+      state.da_token = typedDa;
+      delete state.clear_da_token;
+    } else if (clearSavedDaToken) {
+      state.da_token = '';
+      state.clear_da_token = true;
+    } else {
+      delete state.da_token;
+      delete state.clear_da_token;
+    }
+    if (daEnabledCheck) state.da_enabled = daEnabledCheck.checked;
+    if (daDurationInput) state.da_duration_sec = Math.max(4, Math.min(20, parseInt(daDurationInput.value, 10) || 8));
 
       const updated = await API.updateTournament(tournamentId, {
         overlay_theme: 'obsidian',
@@ -1352,6 +1551,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tournament) {
         tournament.overlay_theme = updated.overlay_theme;
         tournament.overlay_settings = updated.overlay_settings;
+        loadStateFromTournament();
+        updateBroadcastSummaryStrip();
       }
       saveBtn.textContent = '✓ В эфире!';
       saveBtn.classList.add('btn-applied-ok');

@@ -15,111 +15,187 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/players/leaderboard - Глобальный рейтинг MLR (Байесовский индекс силы 1000+, K=15, нормализация BMF/МСЛ)
+// Единый математический движок глобального рейтинга MLR (v2.2):
+// 1) Внутриигровая Z-нормализация по всем 10 участникам партии (устраняет разницу шкал BMF и МСЛ и множителей финала);
+// 2) Защита от дублей JOIN и вырожденных ничьих (minSd: 1.10 для МСЛ, 0.45 для BMF; clamp Z в [-2.5, +2.5]);
+// 3) Итерация учёта силы соперников за столом (Strength of Schedule, SOS_WEIGHT = 0.35);
+// 4) Байесовское сглаживание дистанции (K_PRIOR = 12 игр, центр 1000 MLR, масштаб 220 пт / 1 sigma).
+const MLR_K_PRIOR = 12;
+const MLR_SCALE = 220;
+const MLR_SOS_WEIGHT = 0.35;
+
+async function computeGlobalMlrDataset(dbPool, { scoring = null, seriesId = null } = {}) {
+  const { rows: scoreRows } = await dbPool.query(
+    `SELECT
+       gps.game_id,
+       gps.player_id,
+       g.tournament_id,
+       t.scoring_system,
+       gps.total_score::float AS total_score,
+       gps.win_score::float AS win_score,
+       gps.judge_bonus::float AS judge_bonus,
+       (gps.lh_score + gps.ci_score)::float AS lh_ci,
+       (gps.total_score / (
+         CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0
+               AND g.game_number > t.cutoff_after_game
+               AND COALESCE(t.final_multiplier, 1) > 0
+              THEN t.final_multiplier ELSE 1.0 END
+       ))::float AS base_pts
+     FROM game_player_scores gps
+     INNER JOIN games g ON g.id = gps.game_id
+     INNER JOIN tournaments t ON t.id = g.tournament_id
+     INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE
+     WHERE ($1::text IS NULL OR t.scoring_system = $1)
+       AND ($2::uuid IS NULL OR t.series_id = $2)`,
+    [scoring || null, seriesId || null]
+  );
+
+  // Дедупликация на случай исторических артефактов (строго 1 запись на пару game_id + player_id)
+  const byGame = new Map();
+  for (const r of scoreRows) {
+    let gMap = byGame.get(r.game_id);
+    if (!gMap) {
+      gMap = new Map();
+      byGame.set(r.game_id, gMap);
+    }
+    if (!gMap.has(r.player_id)) gMap.set(r.player_id, r);
+  }
+
+  // Шаг 1: расчёт внутриигрового Z-индекса относительно среднего и SD стола
+  const gameRecords = []; // { gameId, entries: [{ row, z0 }] }
+  const pInitSum = new Map();
+  const pGamesCnt = new Map();
+
+  for (const [gameId, gMap] of byGame.entries()) {
+    const entries = Array.from(gMap.values());
+    if (!entries.length) continue;
+    const n = entries.length;
+    let sum = 0;
+    for (const e of entries) sum += e.base_pts;
+    const mean = sum / n;
+    let varSum = 0;
+    for (const e of entries) {
+      const d = e.base_pts - mean;
+      varSum += d * d;
+    }
+    const rawSd = Math.sqrt(varSum / n);
+    const minSd = entries[0].scoring_system === 'msl' ? 1.10 : 0.45;
+    const sd = Math.max(rawSd, minSd);
+
+    const comp = [];
+    for (const e of entries) {
+      const rawZ = (e.base_pts - mean) / sd;
+      const z0 = Math.max(-2.5, Math.min(2.5, rawZ));
+      comp.push({ row: e, z0 });
+      pInitSum.set(e.player_id, (pInitSum.get(e.player_id) || 0) + z0);
+      pGamesCnt.set(e.player_id, (pGamesCnt.get(e.player_id) || 0) + 1);
+    }
+    gameRecords.push({ gameId, entries: comp });
+  }
+
+  // Шаг 2: первичный байесовский уровень каждого игрока Z^(0)
+  const playerZ0 = new Map();
+  for (const [pid, zSum] of pInitSum.entries()) {
+    const gp = pGamesCnt.get(pid) || 0;
+    playerZ0.set(pid, zSum / (gp + MLR_K_PRIOR));
+  }
+
+  // Шаг 3: учёт силы стола (Strength of Schedule) и агрегация по игрокам
+  const aggByPlayer = new Map();
+  const perGameAdjZ = new Map(); // `${gameId}|${playerId}` -> zAdj
+
+  for (const gr of gameRecords) {
+    let tableZSum = 0;
+    for (const item of gr.entries) {
+      tableZSum += (playerZ0.get(item.row.player_id) || 0);
+    }
+    const tableStrength = tableZSum / gr.entries.length;
+
+    for (const item of gr.entries) {
+      const r = item.row;
+      const zAdj = item.z0 + MLR_SOS_WEIGHT * tableStrength;
+      perGameAdjZ.set(r.game_id + '|' + r.player_id, zAdj);
+
+      let st = aggByPlayer.get(r.player_id);
+      if (!st) {
+        st = {
+          tournaments: new Set(),
+          games_played: 0,
+          wins: 0,
+          total_score: 0,
+          judge_bonus_sum: 0,
+          lh_ci_sum: 0,
+          z_adj_sum: 0
+        };
+        aggByPlayer.set(r.player_id, st);
+      }
+      st.tournaments.add(r.tournament_id);
+      st.games_played += 1;
+      if (r.win_score > 0) st.wins += 1;
+      st.total_score += r.total_score;
+      st.judge_bonus_sum += r.judge_bonus;
+      st.lh_ci_sum += r.lh_ci;
+      st.z_adj_sum += zAdj;
+    }
+  }
+
+  return { aggByPlayer, perGameAdjZ };
+}
+
+// GET /api/players/leaderboard - Глобальный кросс-турнирный рейтинг игроков (индекс MLR с учётом числа игр и силы стола)
 router.get('/leaderboard', async (req, res) => {
   try {
     const sys = (req.query.scoring === 'bmf' || req.query.scoring === 'msl') ? req.query.scoring : null;
     const seriesId = req.query.series_id ? String(req.query.series_id).trim() : null;
     const minGames = Math.max(1, parseInt(req.query.min_games, 10) || 1);
-    const K_PRIOR = 15;
 
-    const { rows } = await pool.query(
-      `WITH raw_cs AS (
-         SELECT
-           gps.player_id,
-           gps.game_id,
-           g.tournament_id,
-           t.scoring_system,
-           gps.total_score,
-           gps.win_score,
-           gps.judge_bonus,
-           gps.lh_score,
-           gps.ci_score,
-           gres.winner_team,
-           gs.role,
-           gs.team,
-           gr1.mafia_kill_player_id,
-           gr1.mafia_miss,
-           (gps.total_score
-             / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END)
-           ) AS base_game_pts
-         FROM game_player_scores gps
-         INNER JOIN games g ON g.id = gps.game_id
-         INNER JOIN tournaments t ON t.id = g.tournament_id
-         INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
-         LEFT JOIN game_seating gs ON gs.game_id = g.id AND gs.player_id = gps.player_id
-         LEFT JOIN game_rounds gr1 ON gr1.game_id = g.id AND gr1.round_number = 1
-         WHERE ($1::text IS NULL OR t.scoring_system = $1)
-           AND ($2::uuid IS NULL OR t.series_id = $2)
-       ),
-       game_stats AS (
-         SELECT
-           rc.*,
-           AVG(rc.base_game_pts) OVER (PARTITION BY rc.game_id) AS game_mean,
-           GREATEST(COALESCE(STDDEV_POP(rc.base_game_pts) OVER (PARTITION BY rc.game_id), 0), CASE WHEN rc.scoring_system = 'msl' THEN 0.85 ELSE 0.35 END) AS game_sd
-         FROM raw_cs rc
-       ),
-       cs AS (
-         SELECT
-           gs_row.*,
-           (0.55 + 0.25 * ((gs_row.base_game_pts - gs_row.game_mean) / gs_row.game_sd)) AS norm_score
-         FROM game_stats gs_row
-       ),
-       global_base AS (
-         SELECT 0.55::float AS mu
-       )
-       SELECT
-         p.id,
-         p.nickname,
-         p.photo_url,
-         COUNT(DISTINCT cs.tournament_id)::int AS tournaments_count,
-         COUNT(DISTINCT cs.game_id)::int AS games_played,
-         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0)::int AS wins,
-         ROUND(COALESCE(SUM(cs.total_score), 0)::numeric, 2) AS total_score,
-         ROUND((COALESCE(SUM(cs.total_score), 0) / NULLIF(COUNT(DISTINCT cs.game_id), 0))::numeric, 2) AS avg_score,
-         ROUND((COALESCE(SUM(cs.norm_score), 0) / NULLIF(COUNT(DISTINCT cs.game_id), 0))::numeric, 3) AS norm_avg,
-         ROUND(COALESCE(SUM(cs.judge_bonus), 0)::numeric, 2) AS judge_bonus_sum,
-         ROUND(COALESCE(SUM(cs.lh_score + cs.ci_score), 0)::numeric, 2) AS lh_ci_sum,
-         MAX(gb.mu)::float AS mu,
-         COALESCE(SUM(cs.norm_score), 0)::float AS norm_sum
-       FROM players p
-       INNER JOIN cs ON cs.player_id = p.id
-       CROSS JOIN global_base gb
-       GROUP BY p.id, p.nickname, p.photo_url
-       HAVING COUNT(DISTINCT cs.game_id) >= $3`,
-      [sys, seriesId || null, minGames]
+    const { aggByPlayer } = await computeGlobalMlrDataset(pool, { scoring: sys, seriesId });
+    const qualifiedIds = [];
+    for (const [pid, st] of aggByPlayer.entries()) {
+      if (st.games_played >= minGames) qualifiedIds.push(pid);
+    }
+
+    if (qualifiedIds.length === 0) {
+      return res.json({ k_prior: MLR_K_PRIOR, leaderboard: [] });
+    }
+
+    const pRes = await pool.query(
+      'SELECT id, nickname, photo_url FROM players WHERE id = ANY($1::uuid[])',
+      [qualifiedIds]
     );
 
-    const list = rows.map((r) => {
-      const gp = Number(r.games_played) || 0;
-      const w = Number(r.wins) || 0;
-      const mu = Number(r.mu) || 0.52;
-      const normSum = Number(r.norm_sum) || 0;
-      const adjAvg = (normSum + K_PRIOR * mu) / (gp + K_PRIOR);
-      const mlr = Math.round(1000 + (adjAvg - mu) * 1000);
+    const list = pRes.rows.map((p) => {
+      const st = aggByPlayer.get(p.id);
+      const gp = st.games_played;
+      const w = st.wins;
+      const adjZ = st.z_adj_sum / (gp + MLR_K_PRIOR);
+      const meanZ = gp > 0 ? (st.z_adj_sum / gp) : 0;
+      const normAvg = 0.55 + 0.25 * meanZ;
+      const adjAvg = 0.55 + 0.25 * adjZ;
+      const mlr = Math.round(1000 + MLR_SCALE * adjZ);
       return {
-        id: r.id,
-        nickname: r.nickname,
-        photo_url: r.photo_url,
-        tournaments_count: Number(r.tournaments_count) || 0,
+        id: p.id,
+        nickname: p.nickname,
+        photo_url: p.photo_url,
+        tournaments_count: st.tournaments.size,
         games_played: gp,
         wins: w,
         winrate: gp > 0 ? Number(((w / gp) * 100).toFixed(1)) : 0,
         mlr,
         calibrated: gp >= 10,
         adj_avg: Number(adjAvg.toFixed(3)),
-        norm_avg: Number(r.norm_avg) || 0,
-        avg_score: Number(r.avg_score) || 0,
-        total_score: Number(r.total_score) || 0,
-        judge_bonus_sum: Number(r.judge_bonus_sum) || 0,
-        lh_ci_sum: Number(r.lh_ci_sum) || 0
+        norm_avg: Number(normAvg.toFixed(3)),
+        avg_score: gp > 0 ? Number((st.total_score / gp).toFixed(2)) : 0,
+        total_score: Number(st.total_score.toFixed(2)),
+        judge_bonus_sum: Number(st.judge_bonus_sum.toFixed(2)),
+        lh_ci_sum: Number(st.lh_ci_sum.toFixed(2))
       };
     });
 
     list.sort((a, b) => b.mlr - a.mlr || b.adj_avg - a.adj_avg || b.wins - a.wins || a.nickname.localeCompare(b.nickname, 'ru'));
     list.forEach((it, idx) => { it.rank = idx + 1; });
 
-    res.json({ k_prior: K_PRIOR, leaderboard: list });
+    res.json({ k_prior: MLR_K_PRIOR, leaderboard: list });
   } catch (error) {
     console.error('Error building global leaderboard:', error);
     res.status(500).json({ error: error.message });
@@ -177,38 +253,18 @@ router.get('/:id/profile', async (req, res) => {
       don:      { label: 'Дон',    games: 0, wins: 0, pts: 0 }
     };
     const trnSet = new Set();
-    const gameIdsForNorm = rows.map(r => r.game_id);
-    const gBenchMap = new Map();
-    if (gameIdsForNorm.length > 0) {
-      const gbRes = await pool.query(
-        `SELECT
-           gps.game_id,
-           t.scoring_system,
-           AVG(gps.total_score / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END))::float AS g_mean,
-           COALESCE(STDDEV_POP(gps.total_score / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END)), 0)::float AS g_sd
-         FROM game_player_scores gps
-         INNER JOIN games g ON g.id = gps.game_id
-         INNER JOIN tournaments t ON t.id = g.tournament_id
-         WHERE gps.game_id = ANY($1::uuid[])
-         GROUP BY gps.game_id, t.scoring_system`,
-        [gameIdsForNorm]
-      );
-      for (const b of gbRes.rows) {
-        const minSd = b.scoring_system === 'msl' ? 0.85 : 0.35;
-        gBenchMap.set(b.game_id, { mean: Number(b.g_mean) || 0, sd: Math.max(Number(b.g_sd) || 0, minSd) });
-      }
-    }
-    const globalMu = 0.55;
+    const { aggByPlayer, perGameAdjZ } = await computeGlobalMlrDataset(pool);
+    const globalPlayerAgg = aggByPlayer.get(playerId) || null;
     let wins = 0, totalScore = 0, normSum = 0, judgeSum = 0, lhCiSum = 0, penSum = 0, firstKills = 0;
+    const seenProfileGames = new Set();
 
     for (const r of rows) {
+      if (seenProfileGames.has(r.game_id)) continue;
+      seenProfileGames.add(r.game_id);
       trnSet.add(r.tournament_id);
       const tot = Number(r.total_score) || 0;
-      const cut = parseInt(r.cutoff_after_game, 10) || 0;
-      const fMult = (cut > 0 && r.game_number > cut && Number(r.final_multiplier) > 0) ? Number(r.final_multiplier) : 1.0;
-      const basePts = tot / fMult;
-      const bench = gBenchMap.get(r.game_id) || { mean: r.scoring_system === 'msl' ? 1.35 : 0.55, sd: r.scoring_system === 'msl' ? 0.85 : 0.35 };
-      normSum += 0.55 + 0.25 * ((basePts - bench.mean) / bench.sd);
+      const zAdj = perGameAdjZ.get(r.game_id + '|' + playerId) || 0;
+      normSum += 0.55 + 0.25 * zAdj;
       const won = (Number(r.win_score) || 0) > 0;
       if (won) wins++;
       totalScore += tot;
@@ -247,9 +303,9 @@ router.get('/:id/profile', async (req, res) => {
       [playerId]
     );
 
-    const gp = rows.length;
-    const adjAvg = (normSum + 15 * globalMu) / (gp + 15);
-    const mlr = gp > 0 ? Math.round(1000 + (adjAvg - globalMu) * 1000) : 1000;
+    const gp = seenProfileGames.size;
+    const adjZ = globalPlayerAgg ? (globalPlayerAgg.z_adj_sum / (globalPlayerAgg.games_played + MLR_K_PRIOR)) : 0;
+    const mlr = gp > 0 ? Math.round(1000 + MLR_SCALE * adjZ) : 1000;
     res.json({
       player,
       summary: {
@@ -433,6 +489,7 @@ router.delete('/:id/photos/:photoId', requireAuth, requireActiveSubscription, as
       await client.query('UPDATE players SET photo_url = $1 WHERE id = $2', [nextPrimaryUrl, req.params.id]);
     }
     await client.query('COMMIT');
+    await cleanupUnreferencedLocalUpload(deletedUrl);
     res.json({ deleted: true, next_primary_url: nextPrimaryUrl });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -441,6 +498,29 @@ router.delete('/:id/photos/:photoId', requireAuth, requireActiveSubscription, as
     client.release();
   }
 });
+
+async function cleanupUnreferencedLocalUpload(rawUrl) {
+  try {
+    const url = String(rawUrl || '').trim();
+    if (!url.startsWith('/uploads/')) return;
+    const fileBase = require('path').basename(url);
+    if (!fileBase || fileBase.includes('..')) return;
+    const canonical = '/uploads/' + fileBase;
+    const refRes = await pool.query(
+      `SELECT (
+         EXISTS (SELECT 1 FROM players WHERE photo_url = $1) OR
+         EXISTS (SELECT 1 FROM player_photos WHERE photo_url = $1) OR
+         EXISTS (SELECT 1 FROM tournament_players WHERE custom_photo_url = $1) OR
+         EXISTS (SELECT 1 FROM uploaded_logos WHERE logo_url = $1)
+       ) AS in_use`,
+      [canonical]
+    );
+    if (refRes.rows[0]?.in_use) return;
+    const fullPath = require('path').join(__dirname, '../../frontend/uploads', fileBase);
+    const fsMod = require('fs');
+    if (fsMod.existsSync(fullPath)) fsMod.unlinkSync(fullPath);
+  } catch (_) {}
+}
 
 // GET /api/players/:id - Получить игрока по ID
 router.get('/:id', async (req, res) => {
@@ -481,9 +561,17 @@ router.put('/:id', requireAuth, requireActiveSubscription, async (req, res) => {
 // DELETE /api/players/:id - Удалить игрока
 router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
+    const prevPhotosRes = await pool.query('SELECT photo_url FROM player_photos WHERE player_id = $1', [req.params.id]);
     const player = await Player.delete(req.params.id);
     if (!player) {
       return res.status(404).json({ error: 'Игрок не найден' });
+    }
+    const urlsToClean = new Set([
+      player.photo_url,
+      ...prevPhotosRes.rows.map(r => r.photo_url)
+    ].filter(Boolean));
+    for (const u of urlsToClean) {
+      await cleanupUnreferencedLocalUpload(u);
     }
     res.json({ message: 'Player deleted', player });
   } catch (error) {
@@ -496,4 +584,5 @@ router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) =
   }
 });
 
+router.computeGlobalMlrDataset = computeGlobalMlrDataset;
 module.exports = router;

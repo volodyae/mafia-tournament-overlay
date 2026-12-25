@@ -1,4 +1,4 @@
-const { verifyActiveUserToken, hasGameAccess } = require('../middleware/auth');
+const { verifyActiveUserToken, hasGameAccess, hasTournamentAccess } = require('../middleware/auth');
 const pool = require('../config/database');
 const { updateTournamentYoutubeWatch, resolveVkVideoLiveBootstrap } = require('../utils/liveChatPoller');
 const { updateTournamentDonationWatch, emitDonationToTournament } = require('../utils/donationAlertsPoller');
@@ -30,7 +30,19 @@ function setupGameEvents(io) {
     }
 
     socket.on('authenticate', async (token, ack) => {
+      const prevUser = socket.user;
       const user = await verifyActiveUserToken(token);
+      if (prevUser && (!user || prevUser.id !== user.id)) {
+        socket.leave('user_admin_' + prevUser.id);
+        if (socket.isObsBridge) {
+          const prevSet = obsBridgesByUser.get(prevUser.id);
+          if (prevSet) {
+            prevSet.delete(socket.id);
+            if (prevSet.size === 0) obsBridgesByUser.delete(prevUser.id);
+          }
+          socket.isObsBridge = false;
+        }
+      }
       socket.user = user;
       if (user) {
         socket.join('user_admin_' + user.id);
@@ -41,16 +53,17 @@ function setupGameEvents(io) {
     });
 
     socket.on('join_game', (gameId) => {
-      if (typeof gameId !== 'string' || !gameId) return;
+      if (typeof gameId !== 'string' || !gameId || gameId.length > 64) return;
       socket.join('game_' + gameId);
     });
 
     socket.on('join_scene_overlay', async (payload = {}) => {
       const tid = String(payload.tournamentId || '').trim();
-      if (!tid) return;
+      if (!tid || tid.length > 64) return;
       socket.join('scene_t_' + tid);
       try {
         const r = await pool.query('SELECT scene_layouts, overlay_settings FROM tournaments WHERE id = $1', [tid]);
+        if (!r.rows.length) return;
         const ytUrl = r.rows[0]?.scene_layouts?.chat?.youtube_url || '';
         updateTournamentYoutubeWatch(io, tid, ytUrl);
         const ov = r.rows[0]?.overlay_settings || {};
@@ -58,7 +71,15 @@ function setupGameEvents(io) {
       } catch (_) {}
     });
 
+    let vkResolveBurst = { count: 0, resetAt: 0 };
     socket.on('resolve_vklive_chat', async (payload = {}, ack) => {
+      const now = Date.now();
+      if (now >= vkResolveBurst.resetAt) vkResolveBurst = { count: 0, resetAt: now + 60000 };
+      vkResolveBurst.count += 1;
+      if (vkResolveBurst.count > 12) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Слишком частые запросы VK Live' });
+        return;
+      }
       try {
         const info = await resolveVkVideoLiveBootstrap(payload.channel || '');
         if (typeof ack === 'function') ack({ ok: Boolean(info), data: info });
@@ -67,24 +88,26 @@ function setupGameEvents(io) {
       }
     });
 
-    socket.on('sync_youtube_chat_watch', (payload = {}) => {
+    socket.on('sync_youtube_chat_watch', async (payload = {}) => {
       if (!socket.user) return;
       const tid = String(payload.tournamentId || '').trim();
       if (!tid) return;
+      if (!(await hasTournamentAccess(socket.user, tid))) return;
       updateTournamentYoutubeWatch(io, tid, payload.youtubeUrl || '');
     });
 
-    socket.on('send_test_chat', (payload = {}) => {
+    socket.on('send_test_chat', async (payload = {}) => {
       if (!socket.user) return;
       const tid = String(payload.tournamentId || '').trim();
       if (!tid) return;
+      if (!(await hasTournamentAccess(socket.user, tid))) return;
       const samplePlatforms = ['twitch', 'youtube', 'vk'];
       const p = samplePlatforms[Math.floor(Math.random() * samplePlatforms.length)];
-      const txt = payload.text || 'Чистейший эфир 60 FPS! Шериф вскрывается с проверкой 7 красная!';
+      const txt = String(payload.text || 'Чистейший эфир 30 FPS! Шериф вскрывается с проверкой 7 красная!').slice(0, 280);
       io.to('scene_t_' + tid).emit('live_chat_message', {
         id: 'test_' + Date.now() + '_' + Math.random(),
         platform: p,
-        author: payload.author || (p === 'vk' ? 'VK_Зритель' : (p === 'youtube' ? 'MafLegend_YT' : 'TwitchCaster')),
+        author: String(payload.author || (p === 'vk' ? 'VK_Зритель' : (p === 'youtube' ? 'MafLegend_YT' : 'TwitchCaster'))).slice(0, 60),
         color: p === 'vk' ? '#3B82F6' : (p === 'youtube' ? '#FF5A52' : '#B784FF'),
         text: txt,
         parts: [{ t: 'text', v: txt }],
@@ -92,10 +115,11 @@ function setupGameEvents(io) {
       });
     });
 
-    socket.on('send_test_donation', (payload = {}) => {
+    socket.on('send_test_donation', async (payload = {}) => {
       if (!socket.user) return;
       const tid = String(payload.tournamentId || '').trim();
       if (!tid) return;
+      if (!(await hasTournamentAccess(socket.user, tid))) return;
       emitDonationToTournament(io, tid, {
         username: payload.username || 'MafLegend_VIP',
         amount: payload.amount || '1 500',
@@ -105,9 +129,10 @@ function setupGameEvents(io) {
       });
     });
 
-    socket.on('trigger_stinger', (payload = {}) => {
+    socket.on('trigger_stinger', async (payload = {}) => {
       if (!socket.user) return;
       const tid = String(payload.tournamentId || '').trim();
+      if (tid && !(await hasTournamentAccess(socket.user, tid))) return;
       const allowedVariants = ['diagonal_blade', 'camera_shutter', 'twin_chevrons', 'obsidian_eclipse'];
       const variant = allowedVariants.includes(payload.variant) ? payload.variant : '';
       const packet = {

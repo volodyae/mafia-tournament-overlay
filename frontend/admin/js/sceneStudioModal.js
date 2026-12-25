@@ -259,7 +259,8 @@
 
   let state = {
     open: false,
-    rightTab: 'devices',
+    rightTab: 'fx',
+    liveSyncObs: true,
     tournamentId: '',
     tournamentName: '',
     logoUrl: '',
@@ -903,7 +904,11 @@
             '<strong style="font-size:14.5px;">Сцены и чат OBS · Стол ' + state.tableNum + '</strong>' +
             '<span class="mls-status-pill" id="mlsObsPill">○ Ожидание OBS</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#CBD5E1;cursor:pointer;padding:4px 9px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);" title="При клике на вкладки День / Ночь / Студия / Перерыв сразу переключает активную сцену в OBS, чтобы вы видели изменения вживую!">' +
+              '<input type="checkbox" id="mlsLiveObsSwitchChk" ' + (state.liveSyncObs !== false ? 'checked' : '') + ' style="accent-color:#34D399;margin:0;">' +
+              '<span>Авто-смена сцены в OBS</span>' +
+            '</label>' +
             '<button type="button" class="mls-btn" id="mlsCopyDockBtn" title="Скопировать постоянную ссылку OBS Bridge">Ссылка Док-панели</button>' +
             '<button type="button" class="mls-btn" id="mlsCopyOverlayBtn" title="Скопировать URL игровых плашек">Ссылка плашек</button>' +
             '<button type="button" class="mls-btn" id="mlsCloseBtn" style="width:32px;padding:0;">✕</button>' +
@@ -950,12 +955,59 @@
 
           '<div class="mls-right">' +
             '<div class="mls-rtabs">' +
-              '<button type="button" class="mls-rtab' + (state.rightTab === 'devices' ? ' active' : '') + '" data-rtab="devices">' + SVG.cam + '<span>Камеры и звук</span></button>' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'fx' ? ' active' : '') + '" data-rtab="fx">' + SVG.spark + '<span>Сцены</span></button>' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'plates' ? ' active' : '') + '" data-rtab="plates">' + SVG.plates + '<span>Плашки</span></button>' +
+              '<button type="button" class="mls-rtab' + (state.rightTab === 'devices' ? ' active' : '') + '" data-rtab="devices">' + SVG.cam + '<span>Звук/Кам</span></button>' +
               '<button type="button" class="mls-rtab' + (state.rightTab === 'chat' ? ' active' : '') + '" data-rtab="chat">' + SVG.chat + '<span>Чат</span></button>' +
-              '<button type="button" class="mls-rtab' + (state.rightTab === 'fx' ? ' active' : '') + '" data-rtab="fx">' + SVG.spark + '<span>Эфир и декор</span></button>' +
             '</div>' +
 
             '<div class="mls-rbody">' +
+              (state.rightTab === 'plates' ? (() => {
+                const ov = state.overlaySettings || {};
+                const curTpl = ov.overlay_template || 'classic';
+                const curRed = ov.red_color || '#C41E3A';
+                const curSh = ov.sheriff_color || '#E5A93C';
+                const curDon = ov.don_variant || 'same';
+                const curFont = ov.font_family || 'oswald';
+                const curRoleDisp = ov.role_display || 'letters';
+                const curCard = ov.card_style || 'classic';
+                const curGrid = ov.rounds_grid_style || 'clean';
+                const curRes = ov.results_backdrop || 'glass_arena';
+                const curLang = ov.broadcast_lang || 'ru';
+                const segBtn = (k, val, lbl, cur) => '<button type="button" class="mls-btn" data-ov-seg="' + k + '" data-val="' + val + '" style="flex:1;justify-content:center;' + (cur === val ? 'background:#F4F4F6;color:#090A0D;border-color:#F4F4F6;' : '') + '">' + lbl + '</button>';
+                return (
+                  '<div class="mls-fg"><label>Концепция игровых плашек (10 слотов + ЛХ)</label>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                      [{id:'classic',l:'Classic Pro',s:'Чистый стандарт'},{id:'apex',l:'Apex Telemetry',s:'Пилон F1 + фолы'},{id:'monolith',l:'Chamber Monolith',s:'Капсулы BLAST'},{id:'console',l:'Royal Editorial',s:'Тёмный ТВ-люкс'}].map(x =>
+                        '<button type="button" data-ov-tpl="' + x.id + '" style="padding:7px 8px;border-radius:7px;text-align:left;cursor:pointer;color:#F4F4F6;background:' + (curTpl === x.id ? '#1E222E' : '#101217') + ';border:1px solid ' + (curTpl === x.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';"><div style="font-size:12px;font-weight:700;">' + x.l + '</div><div style="font-size:10px;color:#8E95A5;">' + x.s + '</div></button>'
+                      ).join('') +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+                    '<div class="mls-fg"><label>Цвет Мирных</label><input type="color" id="mlsOvRedColor" value="' + UI.escapeHtml(curRed) + '" style="width:100%;height:32px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#090B10;cursor:pointer;"></div>' +
+                    '<div class="mls-fg"><label>Цвет Шерифа</label><input type="color" id="mlsOvSheriffColor" value="' + UI.escapeHtml(curSh) + '" style="width:100%;height:32px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#090B10;cursor:pointer;"></div>' +
+                  '</div>' +
+                  '<div class="mls-fg"><label>Карта Дона (строго без жёлтого)</label><div style="display:flex;gap:5px;">' + segBtn('don_variant','same','Графит',curDon) + segBtn('don_variant','platinum','Платина',curDon) + segBtn('don_variant','onyx','Оникс',curDon) + '</div></div>' +
+                  '<div class="mls-fg"><label>Обозначение ролей и язык</label><div style="display:flex;gap:5px;">' + segBtn('role_display','letters','Буквы Д/Ш',curRoleDisp) + segBtn('role_display','icons','Иконки SVG',curRoleDisp) + segBtn('broadcast_lang', curLang === 'en' ? 'ru' : 'en', curLang === 'en' ? 'EN → RU' : 'RU → EN', '__') + '</div></div>' +
+                  '<div class="mls-fg"><label>Эфирный шрифт</label>' +
+                    '<select class="mls-sel" id="mlsOvFontSel">' +
+                      [['oswald','Oswald (Broadcast Standard)'],['bebas','Sofia Condensed (Узкий ударный)'],['fira','Fira Condensed (Спортивный)'],['alumni','Alumni Sans (Высокий)'],['tektur','Tektur (Киберспорт)']].map(([v,l]) => '<option value="' + v + '"' + (curFont === v ? ' selected' : '') + '>' + l + '</option>').join('') +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="mls-fg"><label>Геометрия плашки (для Classic Pro)</label><div style="display:flex;gap:5px;">' + segBtn('card_style','classic','Прямая',curCard) + segBtn('card_style','pill','Капсула',curCard) + segBtn('card_style','angled','Скос',curCard) + '</div></div>' +
+                  '<div class="mls-fg"><label>Таблица ходов (ЛХ и проверки)</label><div style="display:flex;gap:5px;">' + segBtn('rounds_grid_style','clean','Воздух',curGrid) + segBtn('rounds_grid_style','lines','Линии',curGrid) + segBtn('rounds_grid_style','cells','Ячейки',curGrid) + '</div></div>' +
+                  '<div class="mls-fg"><label>Фон таблицы итогов игры</label><div style="display:flex;gap:5px;">' + segBtn('results_backdrop','glass_arena','Стекло',curRes) + segBtn('results_backdrop','solid_obsidian','Монолит',curRes) + '</div></div>' +
+                  '<div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;display:flex;flex-direction:column;gap:6px;">' +
+                    '<label style="font-size:11px;color:#94A3B8;font-weight:600;">Донаты в эфире (DonationAlerts в нашем дизайне)</label>' +
+                    '<input type="password" class="mls-inp" id="mlsOvDaToken" placeholder="Токен или ссылка виджета DonationAlerts" value="' + UI.escapeHtml(ov.da_token || '') + '">' +
+                    '<div style="display:flex;gap:6px;align-items:center;">' +
+                      '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#CBD5E1;flex:1;"><input type="checkbox" id="mlsOvDaEnabled" ' + (ov.da_enabled !== false ? 'checked' : '') + '> Показывать донаты</label>' +
+                      '<button type="button" class="mls-btn" id="mlsOvTestDonBtn">Тест доната</button>' +
+                    '</div>' +
+                  '</div>' +
+                  (document.getElementById('overlayThemeModal') ? '<button type="button" class="mls-btn" id="mlsOpenFullOvModalBtn" style="width:100%;justify-content:center;margin-top:4px;">Расширенный стенд портретов и логотипа ↗</button>' : '')
+                );
+              })() : '') +
               (state.rightTab === 'devices' ? (
                 '<div class="mls-fg"><label>Камера игрового стола</label><select class="mls-sel" id="mlsSrcTableCam">' + makeSourceOpts(state.obs.inputs, state.sources.table_cam) + '</select></div>' +
                 (state.profile === 'stream_commentators' || state.profile === 'stream_judge_mic' ? (
@@ -994,7 +1046,10 @@
                     DECOR_PACKS.map(dp => '<button type="button" data-decor="' + dp.id + '" style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;background:' + (state.decor_pack === dp.id ? '#1E222E' : '#101217') + ';border:1px solid ' + (state.decor_pack === dp.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';cursor:pointer;text-align:left;color:#F4F4F6;"><div style="width:100%;aspect-ratio:64/36;border-radius:4px;overflow:hidden;">' + dp.svg + '</div><div style="font-size:11.5px;font-weight:600;line-height:1.15;">' + dp.label + '</div><div style="font-size:10px;color:#8E95A5;">' + dp.sub + '</div></button>').join('') +
                   '</div>' +
                 '</div>' +
-                '<div class="mls-fg"><label>Стиль стингера перехода (30 FPS)</label>' +
+                '<div class="mls-fg"><label style="display:flex;align-items:center;justify-content:space-between;"><span>Стиль стингера перехода (30 FPS)</span><span style="display:inline-flex;gap:4px;"><button type="button" class="mls-btn" id="mlsLocalPlayStingerBtn" style="height:22px;padding:0 8px;font-size:10.5px;">▶ Превью</button><button type="button" class="mls-btn" id="mlsLocalPlayDnBtn" style="height:22px;padding:0 7px;font-size:10.5px;" title="Превью быстрого затвора День↔Ночь">День↔Ночь</button></span></label>' +
+                  '<div style="position:relative;width:100%;aspect-ratio:16/9;border-radius:7px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#090C14;margin-bottom:6px;">' +
+                    '<iframe id="mlsStingerPreviewFrame" src="/overlay/stinger.html?tournament=' + encodeURIComponent(state.tournamentId || '') + '&table=' + state.tableNum + '&preview=1" style="width:100%;height:100%;border:0;display:block;pointer-events:none;"></iframe>' +
+                  '</div>' +
                   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
                     STINGER_VARIANTS.map(sv => '<button type="button" data-stvar="' + sv.id + '" style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;background:' + ((state.stinger.variant || 'diagonal_blade') === sv.id ? '#1E222E' : '#101217') + ';border:1px solid ' + ((state.stinger.variant || 'diagonal_blade') === sv.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';cursor:pointer;text-align:left;color:#F4F4F6;"><div style="width:100%;aspect-ratio:72/40;border-radius:4px;overflow:hidden;">' + sv.svg + '</div><div style="font-size:11.5px;font-weight:600;line-height:1.15;">' + sv.label + '</div><div style="font-size:10px;color:#8E95A5;">' + sv.sub + '</div></button>').join('') +
                   '</div>' +
@@ -1072,9 +1127,71 @@
         renderModal();
       };
     });
+    const liveObsChk = backEl.querySelector('#mlsLiveObsSwitchChk');
+    if (liveObsChk) liveObsChk.onchange = (e) => { state.liveSyncObs = e.target.checked; };
+
     backEl.querySelectorAll('[data-tab]').forEach(b => {
-      b.onclick = () => { syncDrafts(); state.activeScene = b.dataset.tab; renderModal(); };
+      b.onclick = () => {
+        syncDrafts();
+        state.activeScene = b.dataset.tab;
+        renderModal();
+        if (state.liveSyncObs !== false && state.obs.obsConnected) {
+          const tabMeta = SCENE_TABS.find(t => t.key === state.activeScene);
+          if (tabMeta) {
+            const suffix = state.tableNum > 1 ? (' · Стол ' + state.tableNum) : '';
+            callObsRpc('obs_call', { requestType: 'SetCurrentProgramScene', requestData: { sceneName: tabMeta.obsTitle + suffix } });
+          }
+        }
+      };
     });
+
+    const pushOverlaySettingsLive = async (patchObj) => {
+      const prev = (state.overlaySettings && typeof state.overlaySettings === 'object') ? state.overlaySettings : {};
+      const next = { ...prev, ...patchObj };
+      if (next.da_token && String(next.da_token).includes('••••')) delete next.da_token;
+      state.overlaySettings = next;
+      if (!state.tournamentId) return;
+      try {
+        const updated = await API.updateTournament(state.tournamentId, { overlay_theme: 'obsidian', overlay_settings: next });
+        if (updated && updated.overlay_settings) state.overlaySettings = updated.overlay_settings;
+        const msgEl = backEl && backEl.querySelector('#mlsFootMsg');
+        if (msgEl) { msgEl.style.color = '#34D399'; msgEl.textContent = '✓ Плашки мгновенно обновлены в эфире'; }
+      } catch (err) {
+        UI.showToast('Ошибка сохранения плашек: ' + err.message, 'error');
+      }
+    };
+    backEl.querySelectorAll('[data-ov-tpl]').forEach(b => {
+      b.onclick = async () => { syncDrafts(); await pushOverlaySettingsLive({ overlay_template: b.dataset.ovTpl }); renderModal(); };
+    });
+    backEl.querySelectorAll('[data-ov-seg]').forEach(b => {
+      b.onclick = async () => {
+        syncDrafts();
+        const k = b.dataset.ovSeg;
+        await pushOverlaySettingsLive({ [k]: b.dataset.val });
+        renderModal();
+      };
+    });
+    const ovRedInp = backEl.querySelector('#mlsOvRedColor');
+    if (ovRedInp) ovRedInp.onchange = () => pushOverlaySettingsLive({ red_color: ovRedInp.value });
+    const ovShInp = backEl.querySelector('#mlsOvSheriffColor');
+    if (ovShInp) ovShInp.onchange = () => pushOverlaySettingsLive({ sheriff_color: ovShInp.value });
+    const ovFontSel = backEl.querySelector('#mlsOvFontSel');
+    if (ovFontSel) ovFontSel.onchange = () => pushOverlaySettingsLive({ font_family: ovFontSel.value });
+    const ovDaTok = backEl.querySelector('#mlsOvDaToken');
+    if (ovDaTok) ovDaTok.onchange = () => pushOverlaySettingsLive({ da_token: ovDaTok.value.trim() });
+    const ovDaEn = backEl.querySelector('#mlsOvDaEnabled');
+    if (ovDaEn) ovDaEn.onchange = () => pushOverlaySettingsLive({ da_enabled: ovDaEn.checked });
+    const ovTestDon = backEl.querySelector('#mlsOvTestDonBtn');
+    if (ovTestDon) ovTestDon.onclick = () => {
+      ensureSocket();
+      if (sock) sock.emit('send_test_donation', { tournamentId: state.tournamentId });
+      UI.showToast('Тестовый донат отправлен в эфир');
+    };
+    const openFullOv = backEl.querySelector('#mlsOpenFullOvModalBtn');
+    if (openFullOv) openFullOv.onclick = () => {
+      closeStudio();
+      document.getElementById('overlayThemeModal')?.classList.add('active');
+    };
     backEl.querySelectorAll('[data-rtab]').forEach(b => {
       b.onclick = () => { syncDrafts(); state.rightTab = b.dataset.rtab; renderModal(); };
     });
@@ -1131,13 +1248,43 @@
         UI.showToast('Атмосферный декор обновлён');
       };
     });
+    const playInLocalStingerFrame = (styleMode) => {
+      const fr = backEl.querySelector('#mlsStingerPreviewFrame');
+      if (!fr || !fr.contentWindow) return;
+      const ov = state.overlaySettings || {};
+      fr.contentWindow.postMessage({
+        type: 'ml_preview_stinger',
+        redColor: ov.red_color || '#C41E3A',
+        sheriffColor: ov.sheriff_color || '#E5A93C',
+        fontFamily: ov.font_family || 'oswald',
+        packet: styleMode === 'day_night'
+          ? { style: 'day_night', durationMs: Number(state.stinger.dn_ms) || 600 }
+          : {
+              style: 'major',
+              variant: state.stinger.variant || 'diagonal_blade',
+              durationMs: Number(state.stinger.major_ms) || 1200,
+              title: state.tournamentName || 'MAFLEGEND PRO',
+              subtitle: 'ПРЕДПРОСМОТР ПЕРЕХОДА',
+              logoUrl: state.logoUrl || ''
+            }
+      }, location.origin);
+    };
+    const locPlayBtn = backEl.querySelector('#mlsLocalPlayStingerBtn');
+    if (locPlayBtn) locPlayBtn.onclick = () => { syncDrafts(); playInLocalStingerFrame('major'); };
+    const locDnBtn = backEl.querySelector('#mlsLocalPlayDnBtn');
+    if (locDnBtn) locDnBtn.onclick = () => { syncDrafts(); playInLocalStingerFrame('day_night'); };
     backEl.querySelectorAll('[data-stvar]').forEach(b => {
-      b.onclick = () => {
+      b.onclick = async () => {
         syncDrafts();
         state.stinger.variant = b.dataset.stvar;
-        ensureSocket();
-        if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'major', variant: state.stinger.variant, durationMs: Number(state.stinger.major_ms) || 1200, title: state.tournamentName || 'ПРЯМОЙ ЭФИР', subtitle: 'ПРЕВЬЮ ПЕРЕХОДА', logoUrl: state.logoUrl || '' });
-        renderModal();
+        backEl.querySelectorAll('[data-stvar]').forEach(el => {
+          const act = el.dataset.stvar === state.stinger.variant;
+          el.style.background = act ? '#1E222E' : '#101217';
+          el.style.borderColor = act ? '#F4F4F6' : 'rgba(255,255,255,0.08)';
+        });
+        playInLocalStingerFrame('major');
+        await saveLayoutsToServer(true);
+        if (window.__mlUpdateBroadcastStatusStrip) window.__mlUpdateBroadcastStatusStrip();
       };
     });
     const hsChk = backEl.querySelector('#mlsHideStandingsChk');
@@ -1213,6 +1360,8 @@
 
   async function openStudio(opts = {}) {
     const uParams = new URLSearchParams(location.search);
+    if (opts.rightTab) state.rightTab = opts.rightTab;
+    if (opts.scene) state.activeScene = opts.scene;
     state.tournamentId = opts.tournamentId || uParams.get('id') || uParams.get('tournament') || '';
     state.tableNum = Number(opts.table) || Number(window.selectedAdminTable) || parseInt(uParams.get('table'), 10) || 1;
     loadLocalSources();

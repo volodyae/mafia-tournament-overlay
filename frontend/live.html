@@ -199,9 +199,12 @@
       }
       const multiTable = (liveData.tournament.total_tables || 1) > 1;
       box.innerHTML = myGames.map(({ game, seat }) => {
-        let stCls = 'wait', stTxt = 'Ожидание';
-        if (game.confirmed) { stCls = 'done'; stTxt = seat.total_score !== null ? ((seat.total_score >= 0 ? '+' : '') + seat.total_score + ' б.') : 'Завершена'; }
-        else if (game.status === 'in_progress') { stCls = 'live'; stTxt = 'Идёт игра'; }
+    let stCls = 'wait', stTxt = 'Ожидание';
+    if (game.confirmed) {
+      stCls = game.winner_team === 'red' ? 'win-red' : (game.winner_team === 'black' ? 'win-black' : 'win-draw');
+      const wLabel = game.winner_team === 'red' ? 'Мирные' : (game.winner_team === 'black' ? 'Мафия' : 'Ничья');
+      stTxt = seat.total_score !== null ? (wLabel + ' · ' + (seat.total_score >= 0 ? '+' : '') + seat.total_score + ' б.') : wLabel;
+    } else if (game.status === 'in_progress') { stCls = 'live'; stTxt = 'Идёт игра'; }
         return `<div class="lv-my-row">
           <div class="lv-seat-badge"><small>Слот</small><b>№${seat.position}</b></div>
           <div>

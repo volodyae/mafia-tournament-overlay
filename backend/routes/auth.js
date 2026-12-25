@@ -7,13 +7,29 @@ const {
   generateToken,
   generateObsDockToken,
   requireAuth,
-  requireSuperadmin
+  requireActiveSubscription,
+  requireSuperadmin,
+  createRateLimiter
 } = require('../middleware/auth');
 
 const SALT_ROUNDS = 10;
 
+const loginRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  keyFn: (req) => String(req.ip || 'ip') + '|' + String(req.body?.username || '').trim().toLowerCase(),
+  errorMessage: 'Слишком много попыток входа. Подождите несколько минут.'
+});
+
+const passwordChangeLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 10,
+  keyFn: (req) => String(req.user?.id || req.ip || 'pw'),
+  errorMessage: 'Слишком много попыток смены пароля. Подождите несколько минут.'
+});
+
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', loginRateLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
 
@@ -85,7 +101,7 @@ router.get('/me', requireAuth, async (req, res) => {
 });
 
 // POST /api/auth/change-password
-router.post('/change-password', requireAuth, async (req, res) => {
+router.post('/change-password', requireAuth, passwordChangeLimiter, async (req, res) => {
   try {
     const { current_password, new_password } = req.body;
 
@@ -259,7 +275,7 @@ router.delete('/users/:id', requireAuth, requireSuperadmin, async (req, res) => 
 });
 
 // GET /api/auth/obs-dock-token — 365d OBS Dock token
-router.get('/obs-dock-token', requireAuth, async (req, res) => {
+router.get('/obs-dock-token', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const token = generateObsDockToken(req.user);
     res.json({ token });

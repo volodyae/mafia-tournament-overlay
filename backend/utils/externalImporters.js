@@ -15,12 +15,26 @@ function decodeHtmlEntities(str) {
     .trim();
 }
 
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  'shiffer.info',
+  'www.shiffer.info',
+  'app.shiffer.info',
+  'mafiauniverse.org',
+  'www.mafiauniverse.org'
+]);
+const MAX_EXTERNAL_BYTES = 4 * 1024 * 1024;
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+  const parsedUrl = new URL(url);
+  if (parsedUrl.protocol !== 'https:' || !ALLOWED_EXTERNAL_HOSTS.has(parsedUrl.hostname.toLowerCase())) {
+    throw new Error('Запрещённый внешний хост импорта');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(url, {
+    const resp = await fetch(parsedUrl.toString(), {
       ...options,
+      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'User-Agent': 'MafLegend-Connector/2.0',
@@ -30,6 +44,14 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
     });
     if (!resp.ok) {
       throw new Error(`Внешний сервер вернул HTTP ${resp.status}`);
+    }
+    const finalHost = new URL(resp.url || parsedUrl.toString()).hostname.toLowerCase();
+    if (!ALLOWED_EXTERNAL_HOSTS.has(finalHost)) {
+      throw new Error('Внешний редирект на неразрешённый хост отклонён');
+    }
+    const cl = parseInt(resp.headers.get('content-length') || '0', 10);
+    if (cl > MAX_EXTERNAL_BYTES) {
+      throw new Error('Ответ внешнего сервера превышает допустимый лимит (4 МБ)');
     }
     return resp;
   } finally {
@@ -45,13 +67,28 @@ function detectSource(input) {
     return { type: 'mafiauniverse_html', raw: s };
   }
 
-  // Если вставлена только ссылка (одна строка без переносов)
+  // Если вставлена только ссылка или короткий идентификатор (одна строка без переносов)
   if (!/[\r\n]/.test(s)) {
-    const shifferMatch = s.match(/shiffer\.info\/(?:#\/Turnir\/|api\/club\/)(\d+)/i) || s.match(/^shiffer:(\d+)$/i);
-    if (shifferMatch) return { type: 'shiffer', id: shifferMatch[1] };
+    const shortShiffer = s.match(/^shiffer:(\d+)$/i);
+    if (shortShiffer) return { type: 'shiffer', id: shortShiffer[1] };
+    const shortMu = s.match(/^mu:(\d+)$/i);
+    if (shortMu) return { type: 'mafiauniverse', id: shortMu[1] };
 
-    const muMatch = s.match(/mafiauniverse\.org\/Tournaments?\/(?:Details\/|Players\/|Results\/|GamesList\/)?(\d+)/i) || s.match(/^mu:(\d+)$/i);
-    if (muMatch) return { type: 'mafiauniverse', id: muMatch[1] };
+    if (/^https?:\/\//i.test(s)) {
+      try {
+        const u = new URL(s);
+        const host = u.hostname.toLowerCase();
+        const fullHref = u.pathname + u.hash;
+        if (host === 'shiffer.info' || host === 'www.shiffer.info' || host === 'app.shiffer.info') {
+          const m = fullHref.match(/(?:#\/Turnir\/|\/api\/club\/)(\d+)/i);
+          if (m) return { type: 'shiffer', id: m[1] };
+        }
+        if (host === 'mafiauniverse.org' || host === 'www.mafiauniverse.org') {
+          const m = u.pathname.match(/^\/Tournaments?\/(?:Details\/|Players\/|Results\/|GamesList\/)?(\d+)/i);
+          if (m) return { type: 'mafiauniverse', id: m[1] };
+        }
+      } catch (_) {}
+    }
   }
 
   return { type: 'text', raw: s };

@@ -16,7 +16,7 @@ async function loadAccessibleSeries(seriesId, user) {
 }
 
 // Список всех серий турниров аккаунта со сводной статистикой этапов
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const params = req.user.role === 'superadmin' ? [] : [req.user.id];
     const whereSql = req.user.role === 'superadmin' ? '' : 'WHERE s.owner_id = $1';
@@ -139,7 +139,7 @@ router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) =
 });
 
 // Сводная таблица сезона (кубковый зачёт по всем этапам с поддержкой Best-N этапов и весов)
-router.get('/:id/standings', requireAuth, async (req, res) => {
+router.get('/:id/standings', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const series = await loadAccessibleSeries(req.params.id, req.user);
     if (!series) return res.status(404).json({ error: 'Серия не найдена' });

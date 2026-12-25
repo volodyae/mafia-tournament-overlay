@@ -8,11 +8,16 @@ const {
   requireAuth,
   requireActiveSubscription,
   requireTournamentOwner,
-  requireSuperadmin
+  requireSuperadmin,
+  resolveOptionalUserFromRequest,
+  hasTournamentAccess,
+  stripOverlaySecrets,
+  sanitizePublicTournamentRow,
+  sanitizeAdminTournamentRow
 } = require('../middleware/auth');
 
 // Получить турниры (суперадмин — все, пользователь — свои + выданные)
-router.get('/', requireAuth, async (req, res) => {
+router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     let result;
     if (req.user.role === 'superadmin') {
@@ -34,7 +39,7 @@ router.get('/', requireAuth, async (req, res) => {
         [req.user.id]
       );
     }
-    res.json(result.rows);
+    res.json(result.rows.map(sanitizeAdminTournamentRow));
   } catch (error) {
     console.error('Error getting tournaments:', error);
     res.status(500).json({ error: error.message });
@@ -61,7 +66,7 @@ router.put('/:id/scene-layouts', requireAuth, requireActiveSubscription, require
         scene_layouts: upd.rows[0].scene_layouts
       });
     }
-    res.json(upd.rows[0]);
+    res.json(sanitizeAdminTournamentRow(upd.rows[0]));
   } catch (error) {
     console.error('Error saving scene_layouts:', error);
     res.status(500).json({ error: error.message });
@@ -94,7 +99,9 @@ router.get('/:id', async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Tournament not found' });
     }
-    res.json(result.rows[0]);
+    const optUser = await resolveOptionalUserFromRequest(req);
+    const canManage = optUser ? Boolean(await hasTournamentAccess(optUser, req.params.id)) : false;
+    res.json(canManage ? sanitizeAdminTournamentRow(result.rows[0]) : sanitizePublicTournamentRow(result.rows[0]));
   } catch (error) {
     console.error('Error getting tournament:', error);
     res.status(500).json({ error: error.message });
@@ -153,14 +160,23 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
       [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts), validSeriesId, weightNum, isTeamFlag]
     );
 
+    const newGameIds = [];
+    const newGameNums = [];
+    const newTableNums = [];
     for (let tNum = 1; tNum <= tablesCount; tNum++) {
       for (let gameNumber = 1; gameNumber <= totalGamesNum; gameNumber++) {
-        await client.query(
-          `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
-           VALUES ($1, $2, $3, $4, NULL)`,
-          [uuidv4(), tournamentId, gameNumber, tNum]
-        );
+        newGameIds.push(uuidv4());
+        newGameNums.push(gameNumber);
+        newTableNums.push(tNum);
       }
+    }
+    if (newGameIds.length > 0) {
+      await client.query(
+        `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
+         SELECT u.id, $1::uuid, u.game_number, u.table_number, NULL
+         FROM UNNEST($2::uuid[], $3::int[], $4::int[]) AS u(id, game_number, table_number)`,
+        [tournamentId, newGameIds, newGameNums, newTableNums]
+      );
     }
 
     await client.query('COMMIT');
@@ -285,16 +301,23 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
 
       // Досоздаём недостающие пары (table_number, game_number)
       const existingKeys = new Set(existingGamesRes.rows.map(r => r.table_number + '|' + r.game_number));
+      const addIds = [], addGames = [], addTables = [];
       for (let tNum = 1; tNum <= targetTables; tNum++) {
         for (let gNum = 1; gNum <= targetGames; gNum++) {
           if (!existingKeys.has(tNum + '|' + gNum)) {
-            await client.query(
-              `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
-               VALUES ($1, $2, $3, $4, NULL)`,
-              [uuidv4(), req.params.id, gNum, tNum]
-            );
+            addIds.push(uuidv4());
+            addGames.push(gNum);
+            addTables.push(tNum);
           }
         }
+      }
+      if (addIds.length > 0) {
+        await client.query(
+          `INSERT INTO games (id, tournament_id, game_number, table_number, series_name)
+           SELECT u.id, $1::uuid, u.game_number, u.table_number, NULL
+           FROM UNNEST($2::uuid[], $3::int[], $4::int[]) AS u(id, game_number, table_number)`,
+          [req.params.id, addIds, addGames, addTables]
+        );
       }
     }
 
@@ -369,8 +392,15 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
       if (cleanSettings.decor_pack === 'holiday') cleanSettings.holiday_mode = true;
       cleanSettings.da_enabled = overlay_settings.da_enabled !== false;
       cleanSettings.da_duration_sec = Math.max(4, Math.min(20, Math.round(Number(overlay_settings.da_duration_sec) || 8)));
-      if (typeof overlay_settings.da_token === 'string') {
+      const prevDaToken = (current.overlay_settings && typeof current.overlay_settings.da_token === 'string')
+        ? current.overlay_settings.da_token.trim()
+        : '';
+      if (overlay_settings.clear_da_token === true) {
+        cleanSettings.da_token = '';
+      } else if (typeof overlay_settings.da_token === 'string' && overlay_settings.da_token.trim().length > 0) {
         cleanSettings.da_token = overlay_settings.da_token.trim().slice(0, 300);
+      } else if (prevDaToken) {
+        cleanSettings.da_token = prevDaToken;
       }
 
       if (typeof overlay_settings.logo_url === 'string') {
@@ -456,12 +486,12 @@ router.put('/:id', requireAuth, requireActiveSubscription, requireTournamentOwne
           tournament_name: updatedRow.name,
           tournament_total_games: updatedRow.total_games,
           overlay_theme: updatedRow.overlay_theme,
-          overlay_settings: updatedRow.overlay_settings
+          overlay_settings: stripOverlaySecrets(updatedRow.overlay_settings, { includeHasFlag: false })
         });
       }
     }
 
-    res.json(updatedRow);
+    res.json(sanitizeAdminTournamentRow(updatedRow));
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Error updating tournament:', error);
@@ -481,7 +511,14 @@ router.delete('/:id', requireAuth, requireActiveSubscription, requireTournamentO
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Tournament not found' });
     }
-    res.json({ message: 'Tournament deleted', tournament: result.rows[0] });
+    try {
+      const io = req.app.get('io');
+      const { updateTournamentYoutubeWatch } = require('../utils/liveChatPoller');
+      const { updateTournamentDonationWatch } = require('../utils/donationAlertsPoller');
+      if (io) updateTournamentYoutubeWatch(io, req.params.id, '');
+      updateTournamentDonationWatch(io, req.params.id, '', false);
+    } catch (_) {}
+    res.json({ message: 'Tournament deleted', tournament: sanitizeAdminTournamentRow(result.rows[0]) });
   } catch (error) {
     console.error('Error deleting tournament:', error);
     res.status(500).json({ error: error.message });
@@ -827,8 +864,11 @@ router.get('/:id/games', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT g.*,
+              gr.winner_team,
+              COALESCE(gr.confirmed, FALSE) AS confirmed,
               (SELECT COUNT(*)::int FROM game_seating gs WHERE gs.game_id = g.id) AS seating_count
        FROM games g
+       LEFT JOIN game_results gr ON gr.game_id = g.id
        WHERE g.tournament_id = $1
        ORDER BY COALESCE(g.table_number, 1) ASC, g.game_number ASC`,
       [req.params.id]
@@ -968,7 +1008,7 @@ router.get('/:id/standings', async (req, res) => {
 
 
 // Статистика и расписание текущей рассадки турнира (по всем столам и слотам)
-router.get('/:id/seating-stats', requireAuth, async (req, res) => {
+router.get('/:id/seating-stats', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
   try {
     const tournamentId = req.params.id;
     const tRes = await pool.query('SELECT * FROM tournaments WHERE id = $1', [tournamentId]);
@@ -1178,17 +1218,29 @@ router.post('/:id/generate-seating', requireAuth, requireActiveSubscription, req
       separateTeammates
     });
 
+    const targetGameIds = [];
+    const seatIds = [], seatGameIds = [], seatPositions = [], seatPlayerIds = [];
     for (const gPlan of generated) {
       const gId = gameIdByRoundTable.get(gPlan.game_number + '|' + gPlan.table_number);
       if (!gId) continue;
-      await client.query('DELETE FROM game_seating WHERE game_id = $1', [gId]);
+      targetGameIds.push(gId);
       for (const seat of gPlan.seating) {
-        await client.query(
-          `INSERT INTO game_seating (id, game_id, position, player_id, role, team, is_eliminated, card, is_critical, fouls)
-           VALUES ($1, $2, $3, $4, 'civilian', 'red', FALSE, 'none', FALSE, 0)`,
-          [uuidv4(), gId, seat.position, seat.player_id]
-        );
+        seatIds.push(uuidv4());
+        seatGameIds.push(gId);
+        seatPositions.push(seat.position);
+        seatPlayerIds.push(seat.player_id);
       }
+    }
+    if (targetGameIds.length > 0) {
+      await client.query('DELETE FROM game_seating WHERE game_id = ANY($1::uuid[])', [targetGameIds]);
+    }
+    if (seatIds.length > 0) {
+      await client.query(
+        `INSERT INTO game_seating (id, game_id, position, player_id, role, team, is_eliminated, card, is_critical, fouls)
+         SELECT u.id, u.game_id, u.pos, u.player_id, 'civilian', 'red', FALSE, 'none', FALSE, 0
+         FROM UNNEST($1::uuid[], $2::uuid[], $3::int[], $4::uuid[]) AS u(id, game_id, pos, player_id)`,
+        [seatIds, seatGameIds, seatPositions, seatPlayerIds]
+      );
     }
 
     if (gamesRouter.recalcTournamentCiAndLh) {

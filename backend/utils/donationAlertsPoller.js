@@ -29,7 +29,7 @@ function emitDonationToTournament(io, tournamentId, payload) {
     isTest: Boolean(payload.isTest),
     ts: Date.now()
   };
-  io.emit('donation_alert', clean);
+  io.to('scene_t_' + tournamentId).emit('donation_alert', clean);
 }
 
 async function discoverWidgetSocketUrl(token) {

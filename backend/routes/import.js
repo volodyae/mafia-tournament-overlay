@@ -143,18 +143,26 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
     for (const r of existingGamesRes.rows) {
       gameIdByKey.set(`${r.game_number}|${r.table_number}`, r.id);
     }
+    const impGameIds = [], impGameNums = [], impTableNums = [];
     for (let t = 1; t <= totalTables; t++) {
       for (let g = 1; g <= totalGames; g++) {
         const k = `${g}|${t}`;
         if (!gameIdByKey.has(k)) {
           const gid = uuidv4();
-          await client.query(
-            'INSERT INTO games (id, tournament_id, game_number, table_number, status) VALUES ($1, $2, $3, $4, $5)',
-            [gid, tournamentId, g, t, 'not_started']
-          );
+          impGameIds.push(gid);
+          impGameNums.push(g);
+          impTableNums.push(t);
           gameIdByKey.set(k, gid);
         }
       }
+    }
+    if (impGameIds.length > 0) {
+      await client.query(
+        `INSERT INTO games (id, tournament_id, game_number, table_number, status)
+         SELECT u.id, $1::uuid, u.game_number, u.table_number, 'not_started'
+         FROM UNNEST($2::uuid[], $3::int[], $4::int[]) AS u(id, game_number, table_number)`,
+        [tournamentId, impGameIds, impGameNums, impTableNums]
+      );
     }
 
     const resolvedIdByExtKey = new Map();
@@ -242,13 +250,17 @@ router.post('/execute', requireAuth, requireActiveSubscription, async (req, res)
         if (validSeats.length === 0) continue;
 
         await client.query('DELETE FROM game_seating WHERE game_id = $1', [gameId]);
-        for (const vs of validSeats) {
-          await client.query(
-            `INSERT INTO game_seating (id, game_id, position, player_id, role, team, is_eliminated, card)
-             VALUES ($1, $2, $3, $4, 'civilian', 'red', FALSE, 'none')`,
-            [uuidv4(), gameId, vs.position, vs.player_id]
-          );
-        }
+        await client.query(
+          `INSERT INTO game_seating (id, game_id, position, player_id, role, team, is_eliminated, card)
+           SELECT u.id, $1::uuid, u.pos, u.player_id, 'civilian', 'red', FALSE, 'none'
+           FROM UNNEST($2::uuid[], $3::int[], $4::uuid[]) AS u(id, pos, player_id)`,
+          [
+            gameId,
+            validSeats.map(() => uuidv4()),
+            validSeats.map(v => v.position),
+            validSeats.map(v => v.player_id)
+          ]
+        );
         importedSeatingGamesCount++;
       }
     }
