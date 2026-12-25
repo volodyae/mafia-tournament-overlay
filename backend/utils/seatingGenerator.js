@@ -56,6 +56,10 @@ function generateMultiTableStageSeating({
   }
   const isSameTeam = (u, v) => Boolean(separateTeammates && uTeam[u] && uTeam[u] === uTeam[v]);
 
+  const rtMap = targetRoundTables instanceof Map
+    ? targetRoundTables
+    : new Map(Object.entries(targetRoundTables || {}).map(([k, v]) => [Number(k), v]));
+  targetRoundTables = rtMap;
   const roundNums = Array.from(targetRoundTables.keys()).sort((a, b) => a - b);
 
   // Проверяем вместимость каждого тура: если в туре M свободных столов, плюс заблокированные игроки этого тура, нужно >= M*10 свободных игроков

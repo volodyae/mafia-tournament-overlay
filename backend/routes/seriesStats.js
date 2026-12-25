@@ -374,7 +374,7 @@ function computeComprehensiveStats(gamesList, clubsById, shifferPlayersById, dbM
 }
 
 // Получить список всех сохранённых слепков аналитики (публично для оверлея и админки)
-router.get('/snapshots', async (req, res) => {
+router.get('/snapshots', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const r = await pool.query('SELECT series_key, title, source_url, updated_at FROM series_analytics_snapshots ORDER BY updated_at DESC');
     res.json(r.rows);
@@ -477,7 +477,7 @@ async function hydrateAndFilterSnapshotPayload(rawPayload, tournamentId, finalis
 }
 
 // Получить конкретный слепок (с фильтрацией по игрокам финала!)
-router.get('/snapshot', async (req, res) => {
+router.get('/snapshot', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const key = String(req.query.key || '').trim();
     const tournamentId = String(req.query.tournamentId || '').trim();
@@ -604,7 +604,7 @@ router.get('/active-dossier/:tournamentId', (req, res) => {
 });
 
 // Вывести или скрыть персональное досье игрока в сцене Студия
-router.post('/broadcast-dossier', requireAuth, async (req, res) => {
+router.post('/broadcast-dossier', requireAuth, requireActiveSubscription, async (req, res) => {
   try {
     const { tournamentId, active, targetSlot, player, seriesTitle } = req.body || {};
     if (!tournamentId) return res.status(400).json({ error: 'Выберите целевой турнир эфира' });

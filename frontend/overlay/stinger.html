@@ -441,8 +441,27 @@
     }
 
     const socketUrl = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin;
+    if (params.get('preview') === '1') {
+      document.documentElement.style.setProperty('background', 'radial-gradient(circle at 50% 42%, #182032 0%, #090C14 100%)', 'important');
+      document.body.style.setProperty('background', 'transparent', 'important');
+      const gridHint = document.createElement('div');
+      gridHint.style.cssText = 'position:fixed;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;font:600 3.2vw Inter,sans-serif;letter-spacing:0.16em;color:rgba(255,255,255,0.14);text-transform:uppercase;pointer-events:none;border:1px solid rgba(255,255,255,0.06);';
+      gridHint.textContent = 'КАДР ЭФИРА · 30 FPS';
+      document.body.insertBefore(gridHint, document.body.firstChild);
+    }
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== location.origin) return;
+      const d = ev.data;
+      if (!d || typeof d !== 'object') return;
+      if (d.type === 'ml_preview_stinger') {
+        if (d.redColor || d.sheriffColor) setColors(d.redColor || '#C41E3A', d.sheriffColor || '#E5A93C');
+        if (d.fontFamily) document.body.setAttribute('data-font', FONT_MAP[d.fontFamily] || 'oswald');
+        playStinger(d.packet || {});
+      }
+    });
+
     const sock = io(socketUrl, { transports: ['websocket', 'polling'] });
-    sock.on('connect', () => { if (tournamentId) sock.emit('join_scene_overlay', { tournamentId }); });
+    sock.on('connect', () => { if (tournamentId && params.get('preview') !== '1') sock.emit('join_scene_overlay', { tournamentId }); });
     sock.on('overlay_theme_updated', (p = {}) => { if (!p.tournamentId || p.tournamentId === tournamentId) loadBrand(); });
     sock.on('scene_layouts_updated', (p = {}) => { if (!p.tournamentId || p.tournamentId === tournamentId) loadBrand(); });
     sock.on('stinger_play', (pkt = {}) => {

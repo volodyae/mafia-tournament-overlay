@@ -92,7 +92,7 @@
                     <td><a href="tournament.html?id=${encodeURIComponent(g.tournament_id)}" style="font-weight:500;">${esc(g.tournament_name)}</a></td>
                     <td>№${g.game_number}${g.table_number > 1 ? ' · Ст.' + g.table_number : ''} (сл. ${g.position || '—'})</td>
                     <td>${esc(g.role_label)}</td>
-                    <td style="color:${g.won ? '#34D399' : '#A0A6B4'};font-weight:600;">${g.won ? 'Победа' : 'Поражение'}</td>
+                    <td>${g.winner_team === 'draw' ? '<span style="color:#CBD5E1;font-weight:600;">Ничья</span>' : (g.won ? (g.winner_team === 'red' ? '<span style="display:inline-block;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600;background:rgba(225,29,72,0.15);color:#FB7185;border:1px solid rgba(225,29,72,0.32);">Победа · Мир</span>' : '<span style="display:inline-block;padding:1px 7px;border-radius:4px;font-size:11.5px;font-weight:600;background:#1A1D26;color:#F4F4F6;border:1px solid rgba(255,255,255,0.24);">Победа · Маф</span>') : '<span style="color:#7D8494;font-weight:500;">Поражение (' + (g.winner_team === 'red' ? 'Мир' : 'Маф') + ')</span>')}</td>
                     <td style="text-align:right;font-weight:700;">${g.total_score}</td>
                   </tr>`).join('') +
                 '</tbody></table></div>'

@@ -57,9 +57,21 @@
             --nick-size: 17px; --nick-track: 0.005em; --chip-num-size: 19.5px; --series-size: 34px; --game-size: 21px;
         }
 
-        body[data-don="same"] { --don-main: #151519; --don-dark: #070709; }
-        body[data-don="platinum"] { --don-main: #222229; --don-dark: #0A0A0D; }
-        body[data-don="onyx"] { --don-main: #1E232E; --don-dark: #0B0D13; }
+        body[data-don="same"] {
+            --don-main: #181A22; --don-dark: #08090D;
+            --don-edge: rgba(203, 213, 225, 0.42); --don-accent: #CBD5E1;
+            --don-badge-fg: #FFFFFF; --don-strip-fg: #FFFFFF;
+        }
+        body[data-don="platinum"] {
+            --don-main: #D8E0EC; --don-dark: #64748B;
+            --don-edge: #FFFFFF; --don-accent: #F8FAFC;
+            --don-badge-fg: #090B10; --don-strip-fg: #FFFFFF;
+        }
+        body[data-don="onyx"] {
+            --don-main: #0D0F16; --don-dark: #030407;
+            --don-edge: #E5A93C; --don-accent: #E5A93C;
+            --don-badge-fg: #FDE68A; --don-strip-fg: #F8FAFC;
+        }
 
         /* ЕДИНАЯ ГЕОМЕТРИЯ ЭФИРА */
         body[data-card="classic"] {
@@ -2288,7 +2300,7 @@ body.is-night-split .ml-donation-toast {
             background: linear-gradient(90deg, #64748B 0%, #334155 100%) !important;
         }
         body[data-tpl="console"] .player-role-strip-inner.strip-don {
-            background: linear-gradient(90deg, #E2E8F0 0%, #64748B 100%) !important;
+            background: linear-gradient(90deg, var(--don-main) 0%, var(--don-dark) 100%) !important;
         }
         body[data-tpl="console"] .player-info-gradient { display: none !important; }
         body[data-tpl="console"] .player-info-content {
@@ -2313,9 +2325,31 @@ body.is-night-split .ml-donation-toast {
             color: #E2E8F0;
         }
         body[data-tpl="console"] .player-card.role-cls-strip-don .player-number {
-            background: linear-gradient(180deg, #3B4256 0%, #171B26 100%);
-            color: #FFFFFF;
+            background: linear-gradient(180deg, var(--don-main) 0%, var(--don-dark) 100%);
+            color: var(--don-badge-fg, #FFFFFF);
+            text-shadow: none;
         }
+        body[data-don="onyx"][data-tpl="console"] .player-card.role-cls-strip-don .player-number {
+            box-shadow: inset 0 0 0 1.5px rgba(229, 169, 60, 0.72);
+        }
+        body[data-don="platinum"] .role-badge.role-don {
+            color: #090B10 !important;
+            text-shadow: none !important;
+            border: 1px solid #FFFFFF;
+        }
+        body[data-don="platinum"] .player-role-strip-inner.strip-don {
+            background: linear-gradient(90deg, #64748B 0%, #27303F 100%) !important;
+        }
+        body[data-don="onyx"] .role-badge.role-don {
+            color: #FDE68A !important;
+            border: 1px solid rgba(229, 169, 60, 0.78);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(229, 169, 60, 0.55);
+        }
+        body[data-don="onyx"] .player-role-strip.is-don-strip {
+            box-shadow: inset 0 1.5px 0 rgba(229, 169, 60, 0.78), 0 8px 20px rgba(0, 0, 0, 0.82);
+        }
+        body[data-tpl="apex"] .tpl-apex-pylon.strip-don { border-top-color: var(--don-accent, #CBD5E1) !important; }
+        body[data-tpl="monolith"] .tpl-mono-top.strip-don::before { background: var(--don-accent, #94A3B8) !important; }
         body[data-tpl="console"] .player-card.role-cls-strip-sheriff .player-number {
             background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
             color: #111318;
@@ -2387,6 +2421,109 @@ body.is-night-split .ml-donation-toast {
             font-family: 'Inter', system-ui, sans-serif;
             font-size: 14px; line-height: 1.38; color: rgba(244, 244, 246, 0.92);
             word-break: break-word;
+        }
+
+        /* ЖЁСТКАЯ ГАРАНТИЯ: у Дона НИКОГДА нет жёлтого/золотого оттенка ни на бейдже, ни на букве/иконке! */
+        .role-badge.role-don,
+        body[data-tpl="classic"] .role-badge.role-don,
+        body[data-tpl="apex"] .role-badge.role-don,
+        body[data-tpl="monolith"] .role-badge.role-don,
+        body[data-tpl="console"] .role-badge.role-don {
+            background: linear-gradient(180deg, var(--don-main, #272C3A) 0%, var(--don-dark, #0E1017) 100%) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(226, 232, 240, 0.34) !important;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9) !important;
+        }
+        .role-badge.role-don svg, .role-badge.role-don * { color: #FFFFFF !important; fill: #FFFFFF !important; }
+
+        /* Верхний левый блок Royal Editorial (console) — чистая ТВ-типографика без оранжевых рамок и без жёлтого текста */
+        body[data-tpl="console"] .top-info-row {
+            background: none !important;
+            border: none !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+            padding: 0 0 6px 0 !important;
+            margin-bottom: 7px !important;
+            clip-path: none !important;
+        }
+        body[data-tpl="console"] .best-move,
+        body[data-tpl="console"] .nominees {
+            background: linear-gradient(90deg, rgba(13, 16, 24, 0.88) 0%, rgba(13, 16, 24, 0.52) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            border-left: 3px solid #F4F4F6 !important;
+            border-radius: 4px !important;
+            padding: 4px 10px 4px 9px !important;
+            clip-path: none !important;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65) !important;
+        }
+        body[data-tpl="console"] .nominees {
+            border-left-color: var(--red-main) !important;
+        }
+        body[data-tpl="console"] .best-move-title,
+        body[data-tpl="console"] .nominees-title {
+            color: #F8FAFC !important;
+            letter-spacing: 0.04em !important;
+        }
+        body[data-tpl="console"] .num-badge,
+        body[data-tpl="console"] .voted-multi-container {
+            border-radius: 4px !important;
+            clip-path: none !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.82), inset 0 0 0 1px rgba(255,255,255,0.20) !important;
+        }
+        body[data-tpl="console"] .rounds-grid .rg-head {
+            color: rgba(226, 232, 240, 0.82) !important;
+            font-weight: 700 !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+        }
+        body[data-tpl="console"] .rounds-grid .rg-action {
+            background: linear-gradient(180deg, rgba(20, 24, 35, 0.90) 0%, rgba(10, 12, 18, 0.94) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            border-left: 2px solid rgba(244, 244, 246, 0.55) !important;
+            border-radius: 4px !important;
+            clip-path: none !important;
+            color: #F8FAFC !important;
+        }
+
+        /* Fix #6: Идеальная центровка иконок внутри подложек .rg-action во всех 4 шаблонах (убираем старый padding-right: 4px!) */
+        .rounds-grid .rg-action,
+        body[data-tpl="classic"] .rounds-grid .rg-action,
+        body[data-tpl="apex"] .rounds-grid .rg-action,
+        body[data-tpl="monolith"] .rounds-grid .rg-action,
+        body[data-tpl="console"] .rounds-grid .rg-action {
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .rounds-grid .rg-action .ov-ic {
+            margin: 0 auto !important;
+        }
+
+        /* Fix #2 & #3: Единая стабильная посадка выбывших карточек (без подпрыгивания высоты!) + приглушение значков ролей над плашкой */
+        .player-card.eliminated,
+        body[data-tpl="classic"] .player-card.eliminated,
+        body[data-tpl="apex"] .player-card.eliminated,
+        body[data-tpl="monolith"] .player-card.eliminated,
+        body[data-tpl="console"] .player-card.eliminated {
+            transform: translateY(10px) !important;
+            opacity: 0.45 !important;
+            filter: grayscale(0.84) contrast(0.95) !important;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-media {
+            transform: none !important;
+            opacity: 1 !important;
+            filter: none !important;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-nickname-text,
+        body[data-tpl="console"] .player-card.eliminated .player-role-strip {
+            opacity: 1 !important;
+            filter: none !important;
+        }
+        .player-card.eliminated .role-badge,
+        .player-card.just-eliminated-kill .role-badge,
+        .player-card.just-eliminated-vote .role-badge {
+            opacity: 0.55 !important;
+            filter: grayscale(0.75) brightness(0.82) !important;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6) !important;
         }
     </style>
 </head>

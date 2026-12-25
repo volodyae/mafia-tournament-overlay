@@ -498,9 +498,9 @@ function renderRoles() {
       '</div>' +
       '<div class="pl-flags">' + flags + '</div>' +
       '<button class="pl-nom ' + (nominated ? 'active' : '') + ' ' + (outNow ? 'is-hidden' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Выставить / снять">Выст.</button>' +
-      '<div class="pl-fouls" title="Фолы (0-4). Клик по полоскам +1, «−» убирает">' +
+      '<div class="pl-fouls ' + (fouls > 0 ? 'has-fouls' : '') + '" title="Фолы (0-4). Клик по шкале +1 фол, кнопка −1 снимает фол">' +
         '<div class="foul-bars foul-plus" data-player-id="' + seat.player_id + '">' + bars + '</div>' +
-        '<button class="foul-minus-btn foul-minus" type="button" data-player-id="' + seat.player_id + '" title="Снять 1 фол">−1</button>' +
+        '<button class="foul-minus-btn foul-minus" type="button" data-player-id="' + seat.player_id + '" title="Снять 1 фол" ' + (fouls === 0 ? 'disabled style="opacity:0.38;"' : '') + '>−1</button>' +
       '</div>' +
       '<button class="pl-more" type="button" data-position="' + seat.position + '" aria-label="Карточки и статус">' +
         '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
@@ -610,11 +610,18 @@ function renderRoles() {
   applyPickHighlight();
 }
 
+function setToggleSeatingLabel(btnEl, text) {
+  if (!btnEl) return;
+  const sp = btnEl.querySelector('span');
+  if (sp) sp.textContent = text;
+  else btnEl.textContent = text;
+}
+
 function exitSeatingEditMode() {
   rolesSection.classList.remove('editing-seating');
   const tBtn = document.getElementById('toggleSeatingEditBtn');
   if (tBtn) {
-    tBtn.textContent = 'Изменить рассадку';
+    setToggleSeatingLabel(tBtn, 'Изменить рассадку');
     tBtn.classList.remove('is-saving');
   }
   if (saveSeatingBtn) saveSeatingBtn.style.display = 'none';
@@ -726,6 +733,7 @@ async function applyRolesInstant() {
       }
     }
     socket.emit('game_updated', { gameId: gameIdFromData(), changedRolePositions: changedPositions });
+    await loadGameData();
   } catch (error) {
     UI.showToast('Ошибка назначения ролей', 'error');
     console.error(error);
@@ -965,7 +973,7 @@ function setupEventListeners() {
         }
       } else {
         rolesSection.classList.add('editing-seating');
-        toggleSeatingEditBtn.textContent = 'Сохранить рассадку';
+        setToggleSeatingLabel(toggleSeatingEditBtn, 'Сохранить рассадку');
         toggleSeatingEditBtn.classList.add('is-saving');
       }
     });
@@ -1210,12 +1218,11 @@ function ppIsPicked(id, step, r) {
          (step === 'sheriff' && r.sheriff_check_player_id === id);
 }
 
-// Активная роль выбыла (или убита этой ночью) — подсказка судье
+// Активная роль уже вне стола к моменту ночной проверки круга n (заголосована днём <= n или убита ночью < n)
 function ppRoleOut(role, n) {
   const seat = gameData.seating.find(s => s.role === role);
   if (!seat) return false;
-  const r = ppRound(n);
-  return !ppIsPickable(seat, 'kill', n) || (r && !r.mafia_miss && r.mafia_kill_player_id === seat.player_id);
+  return !ppIsPickable(seat, 'kill', n);
 }
 
 function ppSyncFromData() {

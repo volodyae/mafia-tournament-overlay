@@ -5,11 +5,12 @@
   const STORAGE_KEY = 'ml_obs_autopilot_cfg_v4';
   const PROFILES = {
     stream_commentators: { label: 'С комментаторами', badge: '4 сцены', scenes: ['day', 'night', 'comm', 'break'], muteTableOnNight: true, playSiteMusicOnNight: false },
-    stream_no_comm:      { label: 'Без комментаторов', badge: '3 сцены', scenes: ['day', 'night', 'break'], muteTableOnNight: false, playSiteMusicOnNight: false },
-    stream_judge_mic:    { label: 'Судья-комментатор', badge: '4 сцены', scenes: ['day', 'night', 'comm', 'break'], muteTableOnNight: true, playSiteMusicOnNight: false },
-    plates_only:         { label: 'Только плашки', badge: '1 сцена', scenes: [], muteTableOnNight: false, playSiteMusicOnNight: false },
+    stream_no_comm:      { label: 'Без комментаторов', badge: '3 сцены', scenes: ['day', 'night', 'break'], muteTableOnNight: false, playSiteMusicOnNight: true },
+    stream_judge_mic:    { label: 'Судья-комментатор', badge: '4 сцены', scenes: ['day', 'night', 'comm', 'break'], muteTableOnNight: true, playSiteMusicOnNight: true },
+    plates_only:         { label: 'Только плашки', badge: 'Плашки + Ночь', scenes: ['day', 'night'], muteTableOnNight: false, playSiteMusicOnNight: true },
     no_stream:           { label: 'Без трансляции', badge: 'Протокол', scenes: [], muteTableOnNight: false, playSiteMusicOnNight: false }
   };
+  let virtualPlatesSlot = 'day';
 
   const SCENE_META = {
     day:   { label: 'День',    obsName: 'ML — День',    svg: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>' },
@@ -311,7 +312,7 @@
       strip.classList.add('is-hidden');
     } else {
       strip.classList.remove('is-hidden');
-      const activeKey = detectActiveSlotKey();
+      const activeKey = cfg.profile === 'plates_only' ? virtualPlatesSlot : detectActiveSlotKey();
       const canSwap = (cfg.profile === 'stream_commentators' || cfg.profile === 'stream_judge_mic');
       const isSwapped = Boolean(serverLayouts && serverLayouts.night_cams_swapped);
       strip.innerHTML = prof.scenes.map(k => {
@@ -339,7 +340,8 @@
   }
 
   function controlSiteMusic(playNight) {
-    if (localStorage.getItem('ml_judge_external_music') === '1') return;
+    const isExt = localStorage.getItem('ml_judge_external_music') === '1';
+    if (playNight && isExt) return;
     if (window.MusicPlayer) {
       if (playNight) window.MusicPlayer.playForNight();
       else window.MusicPlayer.stopForDay();
@@ -354,13 +356,23 @@
   function snap30(ms) { return Math.max(200, Math.round(ms / (1000 / 30)) * (1000 / 30)); }
 
   function triggerSlotTransition(targetKey, btnEl) {
+    const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
+    if (prof.playSiteMusicOnNight) {
+      controlSiteMusic(targetKey === 'night');
+    } else if (targetKey !== 'night') {
+      controlSiteMusic(false);
+    }
+    if (cfg.profile === 'plates_only') {
+      virtualPlatesSlot = targetKey;
+      renderStrip();
+      if (!obsState.obsConnected) return;
+    }
     if (!activeSock) return UI.showToast('Нет связи с сервером', 'error');
     if (!obsState.obsConnected) {
       openSettingsModal();
       return UI.showToast('Док-панель OBS не подключена', 'error');
     }
     if (nightTimer) { clearTimeout(nightTimer); nightTimer = null; }
-    const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
     const prevKey = detectActiveSlotKey();
     const targetSceneName = resolveObsSceneName(targetKey);
     const activeTid = tournamentId || (window.gameData && window.gameData.tournament_id) || '';
@@ -423,6 +435,9 @@
         let matchedSlot = null;
         for (const k of ['day', 'night', 'comm', 'break']) { if (scName === resolveObsSceneName(k)) { matchedSlot = k; break; } }
         if (matchedSlot) {
+          const prof = PROFILES[cfg.profile] || PROFILES.stream_commentators;
+          if (prof.playSiteMusicOnNight) controlSiteMusic(matchedSlot === 'night');
+          else if (matchedSlot !== 'night') controlSiteMusic(false);
           const steps = buildAudioStepsForSlot(matchedSlot);
           steps.push({ type: 'scene', sceneName: scName, instantCut: false });
           activeSock.emit('obs_command', { action: 'batch', steps });
@@ -468,6 +483,12 @@
           '<button type="button" class="ml-obs-topbtn" id="mlCopyDockBtn">Ссылка Док-панели</button>' +
         '</div>' +
         '<div class="ml-field-row"><span>Плавные переходы (30 FPS)</span><input type="checkbox" id="mlUseStingersChk" ' + (cfg.useStingers ? 'checked' : '') + '></div>' +
+        '<div class="ml-field-row"><span>Музыка на сцене «Ночь»</span>' +
+          '<select id="mlNightMusicSrcSel" style="max-width:210px;">' +
+            '<option value="builtin"' + (localStorage.getItem('ml_judge_external_music') !== '1' ? ' selected' : '') + '>С сайта (автозапуск)</option>' +
+            '<option value="external_bt"' + (localStorage.getItem('ml_judge_external_music') === '1' ? ' selected' : '') + '>Своя со стороннего приложения</option>' +
+          '</select>' +
+        '</div>' +
         (cfg.profile === 'stream_commentators' || cfg.profile === 'stream_judge_mic' ? (
           '<div class="ml-field-row"><span>Звук стола</span><select id="mlTableAudSel" style="max-width:200px;">' + audioOpts + '</select></div>' +
           '<div class="ml-field-row"><span>Слышать стол в колонках Днём</span><input type="checkbox" id="mlMonTableDayChk" ' + (cfg.monitorTableOnDay !== false ? 'checked' : '') + '></div>'
@@ -493,6 +514,14 @@
       b.onclick = () => { cfg.profile = b.dataset.prof; saveCfg(); renderStrip(); openSettingsModal(); };
     });
     modalBack.querySelector('#mlUseStingersChk').onchange = (e) => { cfg.useStingers = e.target.checked; saveCfg(); };
+    const musSrcSel = modalBack.querySelector('#mlNightMusicSrcSel');
+    if (musSrcSel) musSrcSel.onchange = (e) => {
+      const isExt = e.target.value === 'external_bt';
+      localStorage.setItem('ml_judge_external_music', isExt ? '1' : '0');
+      localStorage.setItem('ml_judge_audio_source', isExt ? 'external_bt' : 'builtin');
+      if (isExt) controlSiteMusic(false);
+      window.dispatchEvent(new CustomEvent('ml:music-source-changed'));
+    };
     const ndEl = modalBack.querySelector('#mlNightDelayInp'); if (ndEl) ndEl.onchange = () => {};
     modalBack.querySelector('#mlPaperModeChk').onchange = (e) => { cfg.paperMode = e.target.checked; saveCfg(); applyPaperModeClass(); };
     if (tSel) tSel.onchange = () => { cfg.tableAudioInput = tSel.value; saveCfg(); };
