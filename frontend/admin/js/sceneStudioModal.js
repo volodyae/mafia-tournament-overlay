@@ -34,18 +34,111 @@
     { key: 'break', label: 'Перерыв', icon: SVG.brk,    obsTitle: 'ML — Перерыв' }
   ];
 
-  function defaultScenes(tableNum, profileId) {
+  const SCENE_TEMPLATES = [
+    { id: 'classic_broadcast', label: 'Broadcast Classic', sub: 'Правый сайдбар · Фаска', cut: 14, svg: '<svg viewBox="0 0 80 46" fill="none"><rect x="1" y="1" width="78" height="44" rx="3" fill="#070A12" stroke="#252B3B"/><polygon points="7,6 52,6 52,30 49,33 5,33 5,8" fill="#121723" stroke="#E5A93C" stroke-width="1.2"/><rect x="55" y="6" width="19" height="11" rx="1.5" fill="#121723" stroke="#94A3B8"/><rect x="55" y="19" width="19" height="14" rx="1.5" fill="#0D111A" stroke="#C41E3A"/><rect x="5" y="36" width="69" height="5" rx="1" fill="#181D2B"/></svg>' },
+    { id: 'floating_glass', label: 'Floating Glass', sub: 'Зеркальный · Чат-облака', cut: 0, svg: '<svg viewBox="0 0 80 46" fill="none"><rect x="1" y="1" width="78" height="44" rx="4" fill="#0B1120" stroke="#2D3B55"/><rect x="25" y="3.5" width="30" height="4" rx="2" fill="#1E293B" stroke="#94A3B8" stroke-width="0.8"/><rect x="6" y="10" width="19" height="11" rx="3.5" fill="#151E32" stroke="#94A3B8"/><rect x="6" y="23" width="16" height="3.5" rx="1.7" fill="#1E293B"/><rect x="6" y="28" width="19" height="3.5" rx="1.7" fill="#1E293B"/><rect x="28" y="10" width="46" height="24" rx="5" fill="#131C2E" stroke="#E2E8F0" stroke-width="1.2"/></svg>' },
+    { id: 'network_bar', label: 'Network Newsroom', sub: 'ТВ-сетка + Таймкод', cut: 0, svg: '<svg viewBox="0 0 80 46" fill="none"><rect x="1" y="1" width="78" height="44" fill="#06070A" stroke="#334155"/><rect x="1" y="1" width="78" height="6" fill="#11151E"/><rect x="1" y="1" width="18" height="6" fill="#C41E3A"/><rect x="5" y="10" width="47" height="24" fill="#0F131C" stroke="#F8FAFC" stroke-width="1.2"/><rect x="5" y="10" width="14" height="3.5" fill="#F8FAFC"/><rect x="55" y="10" width="20" height="11" fill="#0F131C" stroke="#94A3B8"/><rect x="55" y="22" width="20" height="12" fill="#0B0E15" stroke="#475569"/></svg>' },
+    { id: 'arena_gold', label: 'Esports Arena HUD', sub: 'Прицелы PGL + Шеврон', cut: 22, svg: '<svg viewBox="0 0 80 46" fill="none"><rect x="1" y="1" width="78" height="44" fill="#0B0805" stroke="#523B15"/><path d="M6 13V8H12M46 8H52V13M52 28V33H46M12 33H6V28" stroke="#FBBF24" stroke-width="1.6"/><polygon points="8,9 50,9 50,31 47,33 6,33 6,11" fill="#17120B"/><polygon points="56,8 74,8 74,19 56,19" fill="#17120B" stroke="#F59E0B"/><polygon points="56,22 74,22 74,33 56,33" fill="#120E09" stroke="#D97706"/></svg>' }
+  ];
+
+  const STINGER_VARIANTS = [
+    { id: 'diagonal_blade', label: 'Клинок', sub: 'Диагональ', svg: '<svg viewBox="0 0 72 40" fill="none"><rect width="72" height="40" rx="3" fill="#080A10"/><polygon points="14,0 50,0 38,40 2,40" fill="#141926" stroke="#E5A93C" stroke-width="1.4"/><line x1="50" y1="0" x2="38" y2="40" stroke="#C41E3A" stroke-width="2"/></svg>' },
+    { id: 'camera_shutter', label: 'Затвор', sub: 'Шторки В/Н', svg: '<svg viewBox="0 0 72 40" fill="none"><rect width="72" height="40" rx="3" fill="#080A10"/><rect x="0" y="0" width="72" height="17" fill="#131824"/><line x1="0" y1="17" x2="72" y2="17" stroke="#E5A93C" stroke-width="1.6"/><rect x="0" y="23" width="72" height="17" fill="#131824"/><line x1="0" y1="23" x2="72" y2="23" stroke="#C41E3A" stroke-width="1.6"/></svg>' },
+    { id: 'twin_chevrons', label: 'Сведение', sub: '2 крыла', svg: '<svg viewBox="0 0 72 40" fill="none"><rect width="72" height="40" rx="3" fill="#080A10"/><polygon points="0,0 33,0 26,40 0,40" fill="#131824" stroke="#E5A93C" stroke-width="1.4"/><polygon points="46,0 72,0 72,40 39,40" fill="#131824" stroke="#C41E3A" stroke-width="1.4"/></svg>' },
+    { id: 'obsidian_eclipse', label: 'Затмение', sub: 'Кольцо', svg: '<svg viewBox="0 0 72 40" fill="none"><rect width="72" height="40" rx="3" fill="#07090F"/><circle cx="36" cy="20" r="13" fill="#111521" stroke="#E5A93C" stroke-width="1.4" stroke-dasharray="4 2"/><circle cx="36" cy="20" r="6" fill="#C41E3A" opacity="0.55"/></svg>' }
+  ];
+
+  const DECOR_PACKS = [
+    { id: 'none', label: 'Чистый эфир', sub: 'Без частиц', svg: '<svg viewBox="0 0 64 36" fill="none"><rect width="64" height="36" rx="3" fill="#090C13" stroke="#232938"/><line x1="14" y1="18" x2="50" y2="18" stroke="#475569" stroke-width="1.4"/></svg>' },
+    { id: 'holiday', label: 'Рождество', sub: 'Снег + Санта', svg: '<svg viewBox="0 0 64 36" fill="none"><rect width="64" height="36" rx="3" fill="#09101D" stroke="#2D3B55"/><circle cx="16" cy="11" r="2" fill="#E2E8F0"/><circle cx="46" cy="14" r="1.6" fill="#BAE6FD"/><circle cx="28" cy="25" r="2.2" fill="#F8FAFC"/><path d="M34 22C36 13 44 10 51 14L49 22Z" fill="#E11D48"/><line x1="33" y1="22" x2="50" y2="22" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/></svg>' },
+    { id: 'gold_finale', label: 'Золотой Финал', sub: 'Искры кубка', svg: '<svg viewBox="0 0 64 36" fill="none"><rect width="64" height="36" rx="3" fill="#120E08" stroke="#4D3816"/><circle cx="18" cy="24" r="2" fill="#FBBF24"/><circle cx="32" cy="13" r="2.4" fill="#F59E0B"/><circle cx="47" cy="21" r="1.7" fill="#FDE68A"/><circle cx="25" cy="18" r="1.2" fill="#FEF3C7"/></svg>' },
+    { id: 'noir_amber', label: 'Тёмный Нуар', sub: 'Лучи софита', svg: '<svg viewBox="0 0 64 36" fill="none"><rect width="64" height="36" rx="3" fill="#0D090C" stroke="#3F1D28"/><polygon points="8,0 26,0 42,36 18,36" fill="#E11D48" opacity="0.22"/><circle cx="38" cy="16" r="1.8" fill="#FDA4AF"/></svg>' }
+  ];
+
+  var currentSceneTpl = 'classic_broadcast';
+  function defaultScenes(tableNum, profileId, tplOverride) {
     const prof = profileId || 'stream_commentators';
+    const tpl = tplOverride || currentSceneTpl || 'classic_broadcast';
     const commTitle = prof === 'stream_judge_mic' ? 'Судья' : 'Комментаторы';
+    const commStudioTitle = prof === 'stream_judge_mic' ? 'Судья · Аналитика' : 'Студия аналитики';
+
+    // КОНЦЕПЦИЯ 2: FLOATING GLASS — Зеркальная левосторонняя колонка (низ строго <= 0.714)
+    if (tpl === 'floating_glass') {
+      const nightSlots = prof === 'stream_no_comm'
+        ? [
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.024, y: 0.030, w: 0.250, h: 0.684, enabled: true, lock169: false },
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.292, y: 0.030, w: 0.684, h: 0.684, enabled: true, lock169: true }
+          ]
+        : [
+            { id: 'comm_cam', role: 'comm_cam', label: commTitle, x: 0.024, y: 0.030, w: 0.250, h: 0.250, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.024, y: 0.296, w: 0.250, h: 0.418, enabled: true, lock169: false },
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.292, y: 0.030, w: 0.684, h: 0.684, enabled: true, lock169: true }
+          ];
+      return {
+        day: { slots: [{ id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0, y: 0, w: 1, h: 1, enabled: true, lock169: true, frameless: true }] },
+        night: { slots: nightSlots },
+        comm: {
+          slots: [
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.026, y: 0.092, w: 0.274, h: 0.274, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.026, y: 0.386, w: 0.274, h: 0.574, enabled: true, lock169: false },
+            { id: 'comm_cam', role: 'comm_cam', label: commStudioTitle, x: 0.318, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true }
+          ]
+        },
+        break: {
+          slots: [
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.026, y: 0.092, w: 0.274, h: 0.868, enabled: true, lock169: false },
+            { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.318, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true }
+          ],
+          headline: 'СКОРО ПРОДОЛЖИМ',
+          break_until_ms: 0
+        }
+      };
+    }
+
+    // КОНЦЕПЦИЯ 3: NETWORK NEWSROOM — Телестена ESPN/Sky с верхней шиной 5.4vh и низом строго 0.720
+    if (tpl === 'network_bar') {
+      const nightSlots = prof === 'stream_no_comm'
+        ? [
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.066, w: 0.654, h: 0.654, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.684, y: 0.066, w: 0.298, h: 0.654, enabled: true, lock169: false }
+          ]
+        : [
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.066, w: 0.654, h: 0.654, enabled: true, lock169: true },
+            { id: 'comm_cam', role: 'comm_cam', label: commTitle, x: 0.684, y: 0.066, w: 0.298, h: 0.278, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.684, y: 0.354, w: 0.298, h: 0.366, enabled: true, lock169: false }
+          ];
+      return {
+        day: { slots: [{ id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0, y: 0, w: 1, h: 1, enabled: true, lock169: true, frameless: true }] },
+        night: { slots: nightSlots },
+        comm: {
+          slots: [
+            { id: 'comm_cam', role: 'comm_cam', label: commStudioTitle, x: 0.014, y: 0.072, w: 0.678, h: 0.678, enabled: true, lock169: true },
+            { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.700, y: 0.072, w: 0.286, h: 0.286, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.700, y: 0.368, w: 0.286, h: 0.606, enabled: true, lock169: false }
+          ]
+        },
+        break: {
+          slots: [
+            { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.014, y: 0.072, w: 0.678, h: 0.678, enabled: true, lock169: true },
+            { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.700, y: 0.072, w: 0.286, h: 0.902, enabled: true, lock169: false }
+          ],
+          headline: 'СКОРО ПРОДОЛЖИМ',
+          break_until_ms: 0
+        }
+      };
+    }
+
+    // КОНЦЕПЦИИ 1 и 4 (Broadcast Classic & Esports Arena HUD — низ <= 0.718)
+    const isArena = tpl === 'arena_gold';
     const nightSlots = prof === 'stream_no_comm'
       ? [
-          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.022, w: 0.244, h: 0.706, enabled: true, lock169: false }
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: isArena ? 0.024 : 0.018, y: isArena ? 0.038 : 0.022, w: isArena ? 0.678 : 0.696, h: isArena ? 0.678 : 0.696, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: isArena ? 0.720 : 0.730, y: isArena ? 0.038 : 0.022, w: isArena ? 0.256 : 0.252, h: isArena ? 0.678 : 0.696, enabled: true, lock169: false }
         ]
       : [
-          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.018, y: 0.022, w: 0.706, h: 0.706, enabled: true, lock169: true },
-          { id: 'comm_cam', role: 'comm_cam', label: commTitle, x: 0.738, y: 0.022, w: 0.244, h: 0.244, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.738, y: 0.280, w: 0.244, h: 0.448, enabled: true, lock169: false }
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: isArena ? 0.024 : 0.018, y: isArena ? 0.038 : 0.022, w: isArena ? 0.678 : 0.696, h: isArena ? 0.678 : 0.696, enabled: true, lock169: true },
+          { id: 'comm_cam', role: 'comm_cam', label: commTitle, x: isArena ? 0.720 : 0.730, y: isArena ? 0.038 : 0.022, w: isArena ? 0.256 : 0.252, h: isArena ? 0.256 : 0.252, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: isArena ? 0.720 : 0.730, y: isArena ? 0.312 : 0.288, w: isArena ? 0.256 : 0.252, h: isArena ? 0.404 : 0.430, enabled: true, lock169: false }
         ];
     return {
       day: {
@@ -54,15 +147,15 @@
       night: { slots: nightSlots },
       comm: {
         slots: [
-          { id: 'comm_cam', role: 'comm_cam', label: prof === 'stream_judge_mic' ? 'Судья · Аналитика' : 'Студия аналитики', x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
-          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.696, y: 0.092, w: 0.280, h: 0.280, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.390, w: 0.280, h: 0.574, enabled: true, lock169: false }
+          { id: 'comm_cam', role: 'comm_cam', label: commStudioTitle, x: 0.020, y: 0.080, w: 0.664, h: 0.664, enabled: true, lock169: true },
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.702, y: 0.080, w: 0.278, h: 0.278, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.702, y: 0.376, w: 0.278, h: 0.592, enabled: true, lock169: false }
         ]
       },
       break: {
         slots: [
-          { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.092, w: 0.280, h: 0.872, enabled: true, lock169: false }
+          { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.020, y: 0.080, w: 0.664, h: 0.664, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.702, y: 0.080, w: 0.278, h: 0.888, enabled: true, lock169: false }
         ],
         headline: 'СКОРО ПРОДОЛЖИМ',
         break_until_ms: 0
@@ -91,6 +184,17 @@
       if (chatSlot && Math.abs((chatSlot.y || 0) - 0.022) < 0.04 && Math.abs((chatSlot.h || 0) - 0.706) < 0.05) {
         chatSlot.y = 0.280;
         chatSlot.h = 0.448;
+      }
+    }
+    const NIGHT_MAX_Y = 0.722;
+    const minTop = currentSceneTpl === 'network_bar' ? 0.064 : 0.018;
+    for (const ns of nSlots) {
+      if (!ns || ns.enabled === false) continue;
+      if (ns.y < minTop) ns.y = minTop;
+      if (ns.y + ns.h > NIGHT_MAX_Y) {
+        const maxH = Math.max(0.16, Number((NIGHT_MAX_Y - ns.y).toFixed(4)));
+        ns.h = maxH;
+        if (ns.lock169) ns.w = maxH;
       }
     }
     if (scenesObj.comm && Array.isArray(scenesObj.comm.slots)) {
@@ -160,6 +264,8 @@
     tournamentName: '',
     logoUrl: '',
     overlaySettings: {},
+    scene_template: 'classic_broadcast',
+    decor_pack: 'none',
     holiday_mode: false,
     night_cams_swapped: false,
     totalTables: 1,
@@ -171,7 +277,7 @@
     profile: 'stream_commentators',
     obs: { obsConnected: false, bridgeOnline: false, scenes: [], inputs: [], audioInputs: [], videoSettings: { baseWidth: 2560, baseHeight: 1440 } },
     sources: { table_cam: '', comm_cam: '', chat_source: '', table_audio: '', comm_mic: '', bg_music: '', bg_music_db: -18, night_delay_sec: 0 },
-    stinger: { major_ms: 1200, dn_ms: 600 },
+    stinger: { major_ms: 1200, dn_ms: 600, variant: 'diagonal_blade' },
     chat: { mode: 'builtin', twitch_channel: '', youtube_url: '', vk_channel: '', widget_url: '' },
     auto_logo_palette: true,
     hide_standings: false,
@@ -283,6 +389,49 @@
     return true;
   }
 
+  async function pushAllSceneTransformsToObs() {
+    if (!state.obs.obsConnected) return;
+    const baseW = Number(state.obs.videoSettings?.baseWidth) || 2560;
+    const baseH = Number(state.obs.videoSettings?.baseHeight) || 1440;
+    const suffix = state.tableNum > 1 ? (' · Стол ' + state.tableNum) : '';
+    const targets = [
+      { key: 'night', obsTitle: 'ML — Ночь' + suffix },
+      { key: 'comm',  obsTitle: 'ML — Студия' + suffix },
+      { key: 'break', obsTitle: 'ML — Перерыв' + suffix }
+    ];
+    for (const tg of targets) {
+      const sc = state.scenes[tg.key];
+      if (!sc || !Array.isArray(sc.slots)) continue;
+      const listRes = await callObsRpc('obs_call', { requestType: 'GetSceneItemList', requestData: { sceneName: tg.obsTitle } });
+      const items = (listRes.ok && listRes.data && Array.isArray(listRes.data.sceneItems)) ? listRes.data.sceneItems : [];
+      if (!items.length) continue;
+      for (const sl of sc.slots) {
+        if (sl.enabled === false) continue;
+        const srcName = sl.role === 'table_cam' ? state.sources.table_cam : (sl.role === 'comm_cam' ? state.sources.comm_cam : '');
+        const found = srcName ? items.find(i => i.sourceName === srcName) : null;
+        if (found) {
+          await callObsRpc('obs_call', {
+            requestType: 'SetSceneItemTransform',
+            requestData: {
+              sceneName: tg.obsTitle,
+              sceneItemId: found.sceneItemId,
+              sceneItemTransform: {
+                positionX: Math.round(sl.x * baseW),
+                positionY: Math.round(sl.y * baseH),
+                rotation: 0, alignment: 5,
+                boundsType: 'OBS_BOUNDS_SCALE_OUTER',
+                boundsAlignment: 0,
+                boundsWidth: Math.max(32, Math.round(sl.w * baseW)),
+                boundsHeight: Math.max(32, Math.round(sl.h * baseH)),
+                cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0
+              }
+            }
+          });
+        }
+      }
+    }
+  }
+
   async function pushNightCameraTransformsToObs() {
     if (!state.obs.obsConnected) return;
     const baseW = Number(state.obs.videoSettings?.baseWidth) || 2560;
@@ -321,16 +470,22 @@
 
   function buildPayload() {
     adaptScenesToProfile(state.scenes, state.tableNum, state.profile);
-    const effectiveDb = state.profile === 'stream_judge_mic' ? -10 : (typeof state.sources.bg_music_db === 'number' ? state.sources.bg_music_db : -18);
+    const isHol = state.decor_pack === 'holiday';
     return {
-      version: 5,
+      version: 6,
       profile: state.profile,
-      cut_radius: Number(state.cut_radius) || 14,
+      scene_template: state.scene_template || 'classic_broadcast',
+      decor_pack: state.decor_pack || 'none',
+      cut_radius: Number(state.cut_radius ?? 14),
       auto_logo_palette: state.auto_logo_palette !== false,
       hide_standings: Boolean(state.hide_standings),
-      holiday_mode: Boolean(state.holiday_mode),
+      holiday_mode: isHol,
       night_cams_swapped: Boolean(state.night_cams_swapped),
-      stinger: { major_ms: Number(state.stinger.major_ms) || 1200, dn_ms: Number(state.stinger.dn_ms) || 600 },
+      stinger: {
+        major_ms: Number(state.stinger.major_ms) || 1200,
+        dn_ms: Number(state.stinger.dn_ms) || 600,
+        variant: state.stinger.variant || 'diagonal_blade'
+      },
       chat: {
         mode: state.chat.mode || 'builtin',
         twitch_channel: (state.chat.twitch_channel || '').trim(),
@@ -344,9 +499,9 @@
         chat_source: state.sources.chat_source || '',
         table_audio: state.sources.table_audio || '',
         comm_mic: state.sources.comm_mic || '',
-        bg_music: state.sources.bg_music || '',
-        bg_music_db: effectiveDb,
-        night_delay_sec: Number(state.sources.night_delay_sec) || 0
+        bg_music: '',
+        bg_music_db: -18,
+        night_delay_sec: 0
       },
       scenes: state.scenes
     };
@@ -359,9 +514,9 @@
     try {
       const payload = buildPayload();
       await API.updateTournamentSceneLayouts(state.tournamentId, payload);
-      // Также синхронизируем holiday_mode в overlay_settings (для шапки Санты на логотипе плашек и стингера!)
-      if (Boolean(state.overlaySettings?.holiday_mode) !== Boolean(state.holiday_mode)) {
-        const nextOv = { ...(state.overlaySettings || {}), holiday_mode: Boolean(state.holiday_mode) };
+      const wantHol = state.decor_pack === 'holiday';
+      if (Boolean(state.overlaySettings?.holiday_mode) !== wantHol || (state.overlaySettings?.decor_pack || 'none') !== state.decor_pack) {
+        const nextOv = { ...(state.overlaySettings || {}), holiday_mode: wantHol, decor_pack: state.decor_pack || 'none' };
         state.overlaySettings = nextOv;
         await API.updateTournament(state.tournamentId, { overlay_theme: 'obsidian', overlay_settings: nextOv }).catch(() => {});
       }
@@ -518,7 +673,6 @@
           hasCommSlot ? state.sources.comm_cam : '',
           state.chat.mode === 'obs_source' ? state.sources.chat_source : '',
           (scKey === 'comm' || (scKey === 'night' && state.profile === 'stream_commentators')) ? state.sources.comm_mic : '',
-          state.sources.bg_music,
           'ML_Frame_' + scKey + '_T' + state.tableNum,
           expectedPlayersName,
           'ML_Stinger_T' + state.tableNum
@@ -557,11 +711,7 @@
           }
         }
 
-        // Фоновая музыка OBS (в режиме «Судья-комментатор» фиксированно -10 dB ночью)
-        if ((scKey === 'night' || scKey === 'break') && state.sources.bg_music) {
-          const targetDb = state.profile === 'stream_judge_mic' ? -10 : Math.max(-60, Math.min(0, Number(state.sources.bg_music_db) || -18));
-          await ensureAudioSourceInScene(state.sources.bg_music, targetDb, false);
-        }
+        // Пункт 12: фоновая музыка OBS отключена на всех сценах
 
         if (scKey !== 'day') {
           const frId = await ensureBrowserLayer('ML_Frame_' + scKey + '_T' + state.tableNum, origin + '/overlay/scene.html?tournament=' + encodeURIComponent(state.tournamentId) + '&scene=' + scKey + '&table=' + state.tableNum + '&layer=stage');
@@ -689,14 +839,17 @@
             if (Math.abs((ny + slot.h) - ty) < SNAP_T) { ny = ty - slot.h; hLine = ty; break; }
           }
         }
+        const maxBot = state.activeScene === 'night' ? 0.722 : 1;
+        const minTop = (state.activeScene === 'night' && state.scene_template === 'network_bar') ? 0.064 : 0;
         slot.x = Number(Math.max(0, Math.min(1 - slot.w, nx)).toFixed(4));
-        slot.y = Number(Math.max(0, Math.min(1 - slot.h, ny)).toFixed(4));
+        slot.y = Number(Math.max(minTop, Math.min(maxBot - slot.h, ny)).toFixed(4));
       } else {
+        const maxBot = state.activeScene === 'night' ? 0.722 : 1;
         let nw = Math.max(0.14, Math.min(1 - slot.x, orig.w + dx));
-        let nh = Math.max(0.14, Math.min(1 - slot.y, orig.h + dy));
+        let nh = Math.max(0.14, Math.min(maxBot - slot.y, orig.h + dy));
         if (slot.lock169 || (state.lock169Global && slot.role !== 'chat_box')) {
           nh = nw;
-          if (slot.y + nh > 1) { nh = 1 - slot.y; nw = nh; }
+          if (slot.y + nh > maxBot) { nh = maxBot - slot.y; nw = nh; }
         }
         slot.w = Number(nw.toFixed(4));
         slot.h = Number(nh.toFixed(4));
@@ -809,14 +962,7 @@
                   '<div class="mls-fg"><label>' + (isJudgeMode ? 'Камера судьи' : 'Камера комментаторов') + '</label><select class="mls-sel" id="mlsSrcCommCam">' + makeSourceOpts(state.obs.inputs, state.sources.comm_cam) + '</select></div>' +
                   '<div class="mls-fg"><label>' + (isJudgeMode ? 'Микрофон судьи' : 'Микрофон комментаторов') + ' <span class="ml-help" tabindex="0" data-tip="' + (isJudgeMode ? 'Включается на Студии. На сцене Ночь автоматически выключаются все микрофоны.' : 'Работает на сценах Ночь и Студия.') + '">?</span></label><select class="mls-sel" id="mlsSrcCommMic">' + makeSourceOpts(state.obs.audioInputs, state.sources.comm_mic) + '</select></div>'
                 ) : '') +
-                '<div class="mls-fg"><label>Звук зала / стола <span class="ml-help" tabindex="0" data-tip="Автоматически глушится ночью и в трансляции, и в колонках ведущих.">?</span></label><select class="mls-sel" id="mlsSrcTableAud">' + makeSourceOpts(state.obs.audioInputs, state.sources.table_audio) + '</select></div>' +
-                '<div class="mls-fg"><label>Фоновая музыка OBS (дБ)</label>' +
-                  '<div style="display:grid;grid-template-columns:1fr 74px;gap:6px;">' +
-                    '<select class="mls-sel" id="mlsSrcBgMusic">' + makeSourceOpts(state.obs.audioInputs, state.sources.bg_music) + '</select>' +
-                    '<input type="number" class="mls-inp" id="mlsBgMusicDb" min="-55" max="0" step="1" value="' + (isJudgeMode ? -10 : (Number(state.sources.bg_music_db) || -18)) + '"' + (isJudgeMode ? ' disabled title="В режиме Судья-комментатор фиксировано -10 дБ"' : '') + '>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="mls-fg"><label>Задержка перехода в «Ночь» (сек)</label><input type="number" class="mls-inp" id="mlsNightDelay" min="0" max="5" step="0.5" value="' + state.sources.night_delay_sec + '"></div>'
+                '<div class="mls-fg"><label>Звук зала / стола <span class="ml-help" tabindex="0" data-tip="Автоматически глушится ночью и в трансляции, и в колонках ведущих.">?</span></label><select class="mls-sel" id="mlsSrcTableAud">' + makeSourceOpts(state.obs.audioInputs, state.sources.table_audio) + '</select></div>'
               ) : '') +
 
               (state.rightTab === 'chat' ? (
@@ -838,10 +984,21 @@
               ) : '') +
 
               (state.rightTab === 'fx' ? (
-                '<label class="mls-chk-card">' +
-                  '<span>Рождественский декор <span class="ml-help" tabindex="0" data-tip="Мягкий снег на фоне сцен Ночь, Студия и Перерыв (под окнами камер) + шапка Санты на логотипе турнира.">?</span></span>' +
-                  '<input type="checkbox" id="mlsHolidayChk" ' + (state.holiday_mode ? 'checked' : '') + ' style="width:16px;height:16px;">' +
-                '</label>' +
+                '<div class="mls-fg"><label>Шаблон ТВ-сцены (Ночь · Студия · Перерыв)</label>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                    SCENE_TEMPLATES.map(st => '<button type="button" data-sctpl="' + st.id + '" style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;background:' + (state.scene_template === st.id ? '#1E222E' : '#101217') + ';border:1px solid ' + (state.scene_template === st.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';cursor:pointer;text-align:left;color:#F4F4F6;"><div style="width:100%;aspect-ratio:80/46;border-radius:4px;overflow:hidden;">' + st.svg + '</div><div style="font-size:11.5px;font-weight:600;line-height:1.15;">' + st.label + '</div><div style="font-size:10px;color:#8E95A5;">' + st.sub + '</div></button>').join('') +
+                  '</div>' +
+                '</div>' +
+                '<div class="mls-fg"><label>Атмосферный декор фона (под камерами)</label>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                    DECOR_PACKS.map(dp => '<button type="button" data-decor="' + dp.id + '" style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;background:' + (state.decor_pack === dp.id ? '#1E222E' : '#101217') + ';border:1px solid ' + (state.decor_pack === dp.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';cursor:pointer;text-align:left;color:#F4F4F6;"><div style="width:100%;aspect-ratio:64/36;border-radius:4px;overflow:hidden;">' + dp.svg + '</div><div style="font-size:11.5px;font-weight:600;line-height:1.15;">' + dp.label + '</div><div style="font-size:10px;color:#8E95A5;">' + dp.sub + '</div></button>').join('') +
+                  '</div>' +
+                '</div>' +
+                '<div class="mls-fg"><label>Стиль стингера перехода (30 FPS)</label>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                    STINGER_VARIANTS.map(sv => '<button type="button" data-stvar="' + sv.id + '" style="display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:7px;background:' + ((state.stinger.variant || 'diagonal_blade') === sv.id ? '#1E222E' : '#101217') + ';border:1px solid ' + ((state.stinger.variant || 'diagonal_blade') === sv.id ? '#F4F4F6' : 'rgba(255,255,255,0.08)') + ';cursor:pointer;text-align:left;color:#F4F4F6;"><div style="width:100%;aspect-ratio:72/40;border-radius:4px;overflow:hidden;">' + sv.svg + '</div><div style="font-size:11.5px;font-weight:600;line-height:1.15;">' + sv.label + '</div><div style="font-size:10px;color:#8E95A5;">' + sv.sub + '</div></button>').join('') +
+                  '</div>' +
+                '</div>' +
                 '<label class="mls-chk-card">' +
                   '<span>Скрыть баллы лидеров в Студии <span class="ml-help" tabindex="0" data-tip="Защита от «игры в таблицу»: скрывает очки Топ-5 на Студии и Перерыве.">?</span></span>' +
                   '<input type="checkbox" id="mlsHideStandingsChk" ' + (state.hide_standings ? 'checked' : '') + ' style="width:16px;height:16px;">' +
@@ -850,7 +1007,7 @@
                   '<span>Авто-палитра фона от логотипа</span>' +
                   '<input type="checkbox" id="mlsAutoLogoPalChk" ' + (state.auto_logo_palette !== false ? 'checked' : '') + ' style="width:16px;height:16px;">' +
                 '</label>' +
-                '<div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:10px;">' +
+                '<div style="border-top:1px solid rgba(255,255,255,0.07);padding-top:8px;">' +
                   '<div class="mls-fg"><label>Заголовок на Перерыве</label><input type="text" class="mls-inp" id="mlsBreakHead" value="' + UI.escapeHtml((state.scenes.break && state.scenes.break.headline) || 'СКОРО ПРОДОЛЖИМ') + '"></div>' +
                   '<div style="display:flex;gap:5px;margin-top:6px;">' +
                     '<button type="button" class="mls-btn" data-brk="5" style="flex:1;">5 мин</button>' +
@@ -859,7 +1016,7 @@
                     '<button type="button" class="mls-btn" data-brk="0" style="flex:1;">Сброс</button>' +
                   '</div>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.07);padding-top:10px;">' +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.07);padding-top:8px;">' +
                   '<div class="mls-fg"><label>Стингер (мс)</label><input type="number" class="mls-inp" id="mlsMajorMs" min="800" max="3200" step="100" value="' + state.stinger.major_ms + '"></div>' +
                   '<div class="mls-fg"><label>День↔Ночь (мс)</label><input type="number" class="mls-inp" id="mlsDnMs" min="350" max="2000" step="50" value="' + state.stinger.dn_ms + '"></div>' +
                 '</div>'
@@ -942,8 +1099,47 @@
         renderCanvas();
       }
     };
-    const holChk = backEl.querySelector('#mlsHolidayChk');
-    if (holChk) holChk.onchange = (e) => { state.holiday_mode = e.target.checked; };
+    backEl.querySelectorAll('[data-sctpl]').forEach(b => {
+      b.onclick = async () => {
+        syncDrafts();
+        const nextTpl = b.dataset.sctpl;
+        state.scene_template = nextTpl;
+        currentSceneTpl = nextTpl;
+        const found = SCENE_TEMPLATES.find(x => x.id === nextTpl);
+        if (found) state.cut_radius = found.cut;
+        // Перестраиваем архитектуру расположения окон под выбранную концепцию (сохраняя заголовок Перерыва и таймер!)
+        const prevHeadline = state.scenes?.break?.headline || 'СКОРО ПРОДОЛЖИМ';
+        const prevUntil = state.scenes?.break?.break_until_ms || 0;
+        const fresh = defaultScenes(state.tableNum, state.profile, nextTpl);
+        fresh.break.headline = prevHeadline;
+        fresh.break.break_until_ms = prevUntil;
+        state.scenes = fresh;
+        state.night_cams_swapped = false;
+        renderModal();
+        await saveLayoutsToServer(true);
+        await pushAllSceneTransformsToObs();
+        UI.showToast('Концепция «' + (found ? found.label : nextTpl) + '» применена в OBS');
+      };
+    });
+    backEl.querySelectorAll('[data-decor]').forEach(b => {
+      b.onclick = async () => {
+        syncDrafts();
+        state.decor_pack = b.dataset.decor;
+        state.holiday_mode = (state.decor_pack === 'holiday');
+        renderModal();
+        await saveLayoutsToServer(true);
+        UI.showToast('Атмосферный декор обновлён');
+      };
+    });
+    backEl.querySelectorAll('[data-stvar]').forEach(b => {
+      b.onclick = () => {
+        syncDrafts();
+        state.stinger.variant = b.dataset.stvar;
+        ensureSocket();
+        if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'major', variant: state.stinger.variant, durationMs: Number(state.stinger.major_ms) || 1200, title: state.tournamentName || 'ПРЯМОЙ ЭФИР', subtitle: 'ПРЕВЬЮ ПЕРЕХОДА', logoUrl: state.logoUrl || '' });
+        renderModal();
+      };
+    });
     const hsChk = backEl.querySelector('#mlsHideStandingsChk');
     if (hsChk) hsChk.onchange = (e) => { state.hide_standings = e.target.checked; };
     const palChk = backEl.querySelector('#mlsAutoLogoPalChk');
@@ -961,7 +1157,7 @@
 
     backEl.querySelector('#mlsTestMajorStinger').onclick = () => {
       ensureSocket();
-      if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'major', durationMs: Number(state.stinger.major_ms) || 1200, title: state.tournamentName || 'ПРЯМОЙ ЭФИР', subtitle: 'СТУДИЯ', logoUrl: state.logoUrl || '' });
+      if (sock) sock.emit('trigger_stinger', { tournamentId: state.tournamentId, table: state.tableNum, style: 'major', variant: state.stinger.variant || 'diagonal_blade', durationMs: Number(state.stinger.major_ms) || 1200, title: state.tournamentName || 'ПРЯМОЙ ЭФИР', subtitle: 'СТУДИЯ', logoUrl: state.logoUrl || '' });
       UI.showToast('Переход отправлен в OBS');
     };
     backEl.querySelector('#mlsTestDnStinger').onclick = () => {
@@ -1031,8 +1227,11 @@
         state.overlaySettings = t.overlay_settings || {};
         state.logoUrl = state.overlaySettings.logo_url || '';
         state.holiday_mode = Boolean(state.overlaySettings.holiday_mode || t.scene_layouts?.holiday_mode);
+        state.decor_pack = state.overlaySettings.decor_pack || t.scene_layouts?.decor_pack || (state.holiday_mode ? 'holiday' : 'none');
         if (t.scene_layouts && typeof t.scene_layouts === 'object') {
           if (t.scene_layouts.profile) state.profile = t.scene_layouts.profile;
+          if (t.scene_layouts.scene_template) { state.scene_template = t.scene_layouts.scene_template; currentSceneTpl = t.scene_layouts.scene_template; }
+          if (typeof t.scene_layouts.cut_radius === 'number') state.cut_radius = t.scene_layouts.cut_radius;
           if (typeof t.scene_layouts.auto_logo_palette === 'boolean') state.auto_logo_palette = t.scene_layouts.auto_logo_palette;
           if (typeof t.scene_layouts.hide_standings === 'boolean') state.hide_standings = t.scene_layouts.hide_standings;
           if (typeof t.scene_layouts.holiday_mode === 'boolean') state.holiday_mode = t.scene_layouts.holiday_mode || state.holiday_mode;

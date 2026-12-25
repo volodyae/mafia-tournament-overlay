@@ -5,7 +5,7 @@
   const STORAGE_KEY = 'ml_obs_autopilot_cfg_v4';
   const PROFILES = {
     stream_commentators: { label: 'С комментаторами', badge: '4 сцены', scenes: ['day', 'night', 'comm', 'break'], muteTableOnNight: true, playSiteMusicOnNight: false },
-    stream_no_comm:      { label: 'Без комментаторов', badge: '3 сцены', scenes: ['day', 'night', 'break'], muteTableOnNight: false, playSiteMusicOnNight: true },
+    stream_no_comm:      { label: 'Без комментаторов', badge: '3 сцены', scenes: ['day', 'night', 'break'], muteTableOnNight: false, playSiteMusicOnNight: false },
     stream_judge_mic:    { label: 'Судья-комментатор', badge: '4 сцены', scenes: ['day', 'night', 'comm', 'break'], muteTableOnNight: true, playSiteMusicOnNight: false },
     plates_only:         { label: 'Только плашки', badge: '1 сцена', scenes: [], muteTableOnNight: false, playSiteMusicOnNight: false },
     no_stream:           { label: 'Без трансляции', badge: 'Протокол', scenes: [], muteTableOnNight: false, playSiteMusicOnNight: false }
@@ -64,7 +64,9 @@
     if (sl.stinger) {
       if (sl.stinger.major_ms) cfg.majorStingerMs = Number(sl.stinger.major_ms) || 1200;
       if (sl.stinger.dn_ms) cfg.dnStingerMs = Number(sl.stinger.dn_ms) || 600;
+      if (sl.stinger.variant) cfg.stingerVariant = sl.stinger.variant;
     }
+    cfg.nightDelaySec = 0;
     if (sl.sources && typeof sl.sources === 'object') {
       serverSources = { ...serverSources, ...sl.sources };
       if (sl.sources.table_audio && cfg.tableAudioInput !== sl.sources.table_audio) { cfg.tableAudioInput = sl.sources.table_audio; changed = true; }
@@ -202,26 +204,18 @@
     const bgMusic = resolveBgMusicName();
     const steps = [];
 
+    // Пункт 12: фоновая музыка убрана на всех сценах — если источник остался в OBS, гарантированно держим его muted
+    if (bgMusic) steps.push({ type: 'mute', inputName: bgMusic, muted: true });
+
     if (targetKey === 'night') {
       if (prof.muteTableOnNight && tblAudio) {
         steps.push({ type: 'mute', inputName: tblAudio, muted: true });
         steps.push({ type: 'monitor', inputName: tblAudio, monitorType: 'OBS_MONITORING_TYPE_NONE' });
       }
       if (cfg.profile === 'stream_judge_mic') {
-        // Строго: в сценарии «Судья-комментатор» на сцене Ночь ВСЕ микрофоны выключены, играет только музыка -10 dB!
         if (micInput) steps.push({ type: 'mute', inputName: micInput, muted: true });
-        if (bgMusic) {
-          steps.push({ type: 'mute', inputName: bgMusic, muted: false });
-          steps.push({ type: 'volume_db', inputName: bgMusic, db: -10 });
-        }
-      } else {
-        if (micInput && cfg.profile === 'stream_commentators') {
-          steps.push({ type: 'mute', inputName: micInput, muted: false });
-        }
-        if (bgMusic) {
-          steps.push({ type: 'mute', inputName: bgMusic, muted: false });
-          steps.push({ type: 'volume_db', inputName: bgMusic, db: Number(cfg.bgMusicDb) || -18 });
-        }
+      } else if (micInput && cfg.profile === 'stream_commentators') {
+        steps.push({ type: 'mute', inputName: micInput, muted: false });
       }
     } else if (targetKey === 'day') {
       if (tblAudio) {
@@ -233,7 +227,6 @@
       if (micInput && (cfg.profile === 'stream_judge_mic' || cfg.profile === 'stream_commentators')) {
         steps.push({ type: 'mute', inputName: micInput, muted: true });
       }
-      if (bgMusic) steps.push({ type: 'mute', inputName: bgMusic, muted: true });
     } else if (targetKey === 'comm' || targetKey === 'break') {
       if (tblAudio) {
         steps.push({ type: 'mute', inputName: tblAudio, muted: true });
@@ -241,13 +234,8 @@
       }
       if (targetKey === 'comm') {
         if (micInput) steps.push({ type: 'mute', inputName: micInput, muted: false });
-        if (bgMusic) steps.push({ type: 'mute', inputName: bgMusic, muted: true });
-      } else {
-        if (micInput && cfg.profile === 'stream_judge_mic') steps.push({ type: 'mute', inputName: micInput, muted: true });
-        if (bgMusic) {
-          steps.push({ type: 'mute', inputName: bgMusic, muted: false });
-          steps.push({ type: 'volume_db', inputName: bgMusic, db: cfg.profile === 'stream_judge_mic' ? -10 : (Number(cfg.bgMusicDb) || -18) });
-        }
+      } else if (micInput && cfg.profile === 'stream_judge_mic') {
+        steps.push({ type: 'mute', inputName: micInput, muted: true });
       }
     }
     return steps;
@@ -387,7 +375,9 @@
       if (cfg.useStingers && activeTid) {
         const subText = realTournamentTables > 1 ? (SCENE_META[targetKey].label.toUpperCase() + ' · СТОЛ ' + tableNum) : SCENE_META[targetKey].label.toUpperCase();
         activeSock.emit('trigger_stinger', {
-          tournamentId: activeTid, table: tableNum, style: stingerStyle, durationMs: durMs, cutMs: cutDelayMs,
+          tournamentId: activeTid, table: tableNum, style: stingerStyle,
+          variant: cfg.stingerVariant || (serverLayouts && serverLayouts.stinger && serverLayouts.stinger.variant) || 'diagonal_blade',
+          durationMs: durMs, cutMs: cutDelayMs,
           title: realTournamentTitle || (window.gameData && window.gameData.tournament_name) || '',
           subtitle: subText, logoUrl: realTournamentLogo || ''
         });
@@ -397,15 +387,11 @@
         const steps = buildAudioStepsForSlot(targetKey);
         steps.push({ type: 'scene', sceneName: targetSceneName, instantCut: cfg.useStingers });
         activeSock.emit('obs_command', { action: 'batch', steps });
-        if (targetKey === 'night' && prof.playSiteMusicOnNight) controlSiteMusic(true);
-        else if (targetKey === 'day') controlSiteMusic(false);
       }, cutDelayMs);
     };
 
-    if (targetKey === 'night' && cfg.nightDelaySec > 0) {
-      if (btnEl) btnEl.classList.add('is-pending');
-      nightTimer = setTimeout(() => { if (btnEl) btnEl.classList.remove('is-pending'); execSwitch(); }, Math.round(cfg.nightDelaySec * 1000));
-    } else execSwitch();
+    // Пункт 13: переход в «Ночь» всегда мгновенный без задержки
+    execSwitch();
   }
 
   let openMenuEl = null;
@@ -482,7 +468,6 @@
           '<button type="button" class="ml-obs-topbtn" id="mlCopyDockBtn">Ссылка Док-панели</button>' +
         '</div>' +
         '<div class="ml-field-row"><span>Плавные переходы (30 FPS)</span><input type="checkbox" id="mlUseStingersChk" ' + (cfg.useStingers ? 'checked' : '') + '></div>' +
-        '<div class="ml-field-row"><span>Задержка после слова «Ночь» (с)</span><input type="number" id="mlNightDelayInp" min="0" max="5" step="0.5" value="' + cfg.nightDelaySec + '" style="width:74px;"></div>' +
         (cfg.profile === 'stream_commentators' || cfg.profile === 'stream_judge_mic' ? (
           '<div class="ml-field-row"><span>Звук стола</span><select id="mlTableAudSel" style="max-width:200px;">' + audioOpts + '</select></div>' +
           '<div class="ml-field-row"><span>Слышать стол в колонках Днём</span><input type="checkbox" id="mlMonTableDayChk" ' + (cfg.monitorTableOnDay !== false ? 'checked' : '') + '></div>'
@@ -508,7 +493,7 @@
       b.onclick = () => { cfg.profile = b.dataset.prof; saveCfg(); renderStrip(); openSettingsModal(); };
     });
     modalBack.querySelector('#mlUseStingersChk').onchange = (e) => { cfg.useStingers = e.target.checked; saveCfg(); };
-    modalBack.querySelector('#mlNightDelayInp').onchange = (e) => { cfg.nightDelaySec = Math.max(0, Math.min(5, parseFloat(e.target.value) || 0)); saveCfg(); };
+    const ndEl = modalBack.querySelector('#mlNightDelayInp'); if (ndEl) ndEl.onchange = () => {};
     modalBack.querySelector('#mlPaperModeChk').onchange = (e) => { cfg.paperMode = e.target.checked; saveCfg(); applyPaperModeClass(); };
     if (tSel) tSel.onchange = () => { cfg.tableAudioInput = tSel.value; saveCfg(); };
     if (jSel) jSel.onchange = () => { cfg.judgeMicInput = jSel.value; saveCfg(); };

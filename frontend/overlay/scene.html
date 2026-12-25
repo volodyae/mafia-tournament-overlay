@@ -53,7 +53,7 @@
 
   /* ================== ВЕРХНЯЯ ЭФИРНАЯ ШИНА (СТРОГО ПО ОСЯМ СЛОТОВ СЦЕНЫ) ================== */
   .masthead {
-    position: fixed; top: 0; left: 0; right: 0; height: 7.0vh;
+    position: fixed; top: 0; left: 0; right: 0; height: 5.8vh;
     padding-left: var(--pad-x-left); padding-right: var(--pad-x-right);
     display: none; align-items: center; justify-content: space-between;
     z-index: 20;
@@ -705,6 +705,165 @@
   }
   .sd-fdot.w { background: rgba(52,211,153,0.24); border: 1px solid rgba(52,211,153,0.62); color: #6EE7B7; }
   .sd-fdot.l { background: rgba(244,63,94,0.20); border: 1px solid rgba(244,63,94,0.48); color: #FDA4AF; }
+
+  /* ======================================================================
+     КОНЦЕПЦИЯ 2: FLOATING GLASS (Apple Keynote / Cinema Glass)
+     - Парящий центральный остров Dynamic Island вместо полноширинной шапки
+     - Зеркальная левая колонка с БЕСКОРОБОЧНЫМ чатом (облака сообщений!)
+     - Скруглённые парящие стеклянные капсулы 22px
+     ====================================================================== */
+  body[data-scene-tpl="floating_glass"] .night-Roster-Rail { display: none !important; }
+  body[data-scene-tpl="floating_glass"].has-masthead .masthead {
+    left: 50% !important; right: auto !important; top: 1.4vh !important;
+    transform: translateX(-50%);
+    width: auto; min-width: 44vw; max-width: 78vw; height: 5.2vh;
+    padding: 0 1.4vw !important;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78) !important;
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.25);
+    gap: 2.2vw;
+  }
+  body[data-scene-tpl="floating_glass"] .masthead::after,
+  body[data-scene-tpl="floating_glass"] .mh-accent-pill { display: none !important; }
+  body[data-scene-tpl="floating_glass"] .mh-meta-pill,
+  body[data-scene-tpl="floating_glass"] .mh-live-tag,
+  body[data-scene-tpl="floating_glass"] .mh-stage-tag {
+    border-radius: 999px !important; border-left-width: 1px !important;
+  }
+  /* Бескоробочный чат: нет глухого прямоугольника и нет шапки, сообщения парят стеклянными капсулами! */
+  body[data-scene-tpl="floating_glass"] .chat-panel {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body[data-scene-tpl="floating_glass"] .chat-head {
+    background: rgba(15, 23, 42, 0.68) !important;
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.18) !important;
+    border-radius: 999px !important;
+    height: 3.4vh !important; margin-bottom: 0.6vh;
+  }
+  body[data-scene-tpl="floating_glass"] .chat-empty-state {
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px dashed rgba(255,255,255,0.16);
+    border-radius: 18px;
+  }
+  body[data-scene-tpl="floating_glass"] .chat-row {
+    background: rgba(15, 23, 42, 0.84) !important;
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    border-radius: 14px !important;
+    padding: 0.68vh 0.85vw !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  }
+  body[data-scene-tpl="floating_glass"] .lower-deck {
+    border-radius: 20px !important;
+    background: linear-gradient(160deg, rgba(19,28,46,0.82) 0%, rgba(10,15,26,0.90) 100%) !important;
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.22) !important;
+    border-left: 1px solid rgba(255,255,255,0.22) !important;
+    box-shadow: 0 24px 56px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.24) !important;
+  }
+
+  /* ======================================================================
+     КОНЦЕПЦИЯ 3: NETWORK NEWSROOM (Sky Sports / ESPN Broadcast Desk)
+     - Полноценная верхняя эфирная ТВ-балка на ВСЕХ сценах (включая Ночь!)
+     - Острые углы 90°, яркий красный блок канала слева, плотная лента чата
+     ====================================================================== */
+  body[data-scene-tpl="network_bar"] .masthead {
+    height: 5.4vh !important;
+    padding-left: 0 !important;
+    background: #0B0E15 !important;
+    border-bottom: 2px solid #F8FAFC !important;
+  }
+  body[data-scene-tpl="network_bar"] .masthead::after { display: none !important; }
+  body[data-scene-tpl="network_bar"] .mh-left {
+    height: 100%; background: var(--accent-a); padding: 0 1.6vw 0 1.4vw;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  }
+  body[data-scene-tpl="network_bar"] .mh-accent-pill { display: none !important; }
+  body[data-scene-tpl="network_bar"] .mh-stage-tag {
+    background: #090B10 !important; border: none !important; border-radius: 0 !important;
+  }
+  body[data-scene-tpl="network_bar"] .mh-meta-pill,
+  body[data-scene-tpl="network_bar"] .mh-live-tag {
+    border-radius: 0 !important;
+  }
+  body[data-scene-tpl="network_bar"] .chat-panel,
+  body[data-scene-tpl="network_bar"] .lower-deck {
+    border-radius: 0 !important;
+    background: #07090E !important;
+    border: 1.5px solid rgba(248,250,252,0.38) !important;
+    border-top: 4px solid #F8FAFC !important;
+  }
+  body[data-scene-tpl="network_bar"] .chat-head {
+    background: #F8FAFC !important;
+    height: 3.4vh !important;
+  }
+  body[data-scene-tpl="network_bar"] .chat-head-title { color: #090B10 !important; font-weight: 800 !important; }
+  body[data-scene-tpl="network_bar"] .c-pill.tw { background: #7C3AED !important; color: #FFFFFF !important; border-color: #6D28D9 !important; }
+  body[data-scene-tpl="network_bar"] .c-pill.yt { background: #DC2626 !important; color: #FFFFFF !important; border-color: #B91C1C !important; }
+  body[data-scene-tpl="network_bar"] .c-pill.vk { background: #2563EB !important; color: #FFFFFF !important; border-color: #1D4ED8 !important; }
+  body[data-scene-tpl="network_bar"] .chat-head-title::before { background: var(--accent-a) !important; box-shadow: none !important; }
+  body[data-scene-tpl="network_bar"] .chat-row {
+    border-radius: 0 !important;
+    background: #0E121B !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+    border-left: 3px solid #F8FAFC !important;
+  }
+
+  /* ======================================================================
+     КОНЦЕПЦИЯ 4: ESPORTS ARENA HUD (PGL Major / Championship Stage)
+     - Тактические прицелы-скобы вокруг камер, скошенные шевроны
+     - Тёмно-золотая киберспортивная палуба и HUD-карточки чата
+     ====================================================================== */
+  body[data-scene-tpl="arena_gold"] .masthead {
+    background: linear-gradient(90deg, #090705 0%, #1C140A 50%, #090705 100%) !important;
+    border-bottom: 2px solid #F59E0B !important;
+  }
+  body[data-scene-tpl="arena_gold"] .masthead::after { display: none !important; }
+  body[data-scene-tpl="arena_gold"] .mh-stage-tag {
+    background: rgba(245, 158, 11, 0.18) !important;
+    border: 1px solid #F59E0B !important;
+    color: #FDE68A !important;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  body[data-scene-tpl="arena_gold"] .lower-deck,
+  body[data-scene-tpl="arena_gold"] .chat-panel {
+    background: linear-gradient(160deg, rgba(24,18,9,0.95) 0%, rgba(9,7,4,0.98) 100%) !important;
+    border: 1.5px solid rgba(251,191,36,0.58) !important;
+    box-shadow: 0 22px 54px rgba(0,0,0,0.92), inset 0 0 32px rgba(245,158,11,0.14) !important;
+  }
+  body[data-scene-tpl="arena_gold"] .chat-head {
+    background: linear-gradient(90deg, rgba(245,158,11,0.34) 0%, rgba(18,13,7,0.98) 80%) !important;
+    border-bottom: 1px solid rgba(251,191,36,0.40) !important;
+  }
+  body[data-scene-tpl="arena_gold"] .chat-row {
+    background: rgba(245, 158, 11, 0.06) !important;
+    border: 1px solid rgba(251, 191, 36, 0.18) !important;
+    border-left: 3px solid #FBBF24 !important;
+    border-radius: 0 !important;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  }
+
+  /* Донат-плашка на ТВ-сценах */
+  .scene-don-toast {
+    position: fixed; top: 7.2vh; left: 2.2vw; width: 25vw; min-width: 320px; z-index: 45;
+    background: linear-gradient(135deg, rgba(12,15,24,0.96) 0%, rgba(7,9,15,0.98) 100%);
+    border: 1px solid rgba(255,255,255,0.16); border-left: 4px solid var(--accent-b);
+    border-radius: 8px; padding: 1.0vh 1.1vw;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.85);
+    opacity: 0; transform: translate3d(0, -14px, 0); pointer-events: none;
+    transition: opacity 0.33s ease, transform 0.33s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .scene-don-toast.is-visible { opacity: 1; transform: translate3d(0, 0, 0); }
+  .scene-don-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6vw; margin-bottom: 0.35vh; }
+  .scene-don-user { font-family: var(--font-display); font-size: 1.25vw; font-weight: 700; color: #FFF; text-transform: uppercase; }
+  .scene-don-sum { font-family: var(--font-display); font-size: 1.18vw; font-weight: 700; color: var(--accent-b); background: rgba(var(--accent-b-rgb),0.15); border: 1px solid rgba(var(--accent-b-rgb),0.45); padding: 0.1vh 0.55vw; border-radius: 4px; }
+  .scene-don-msg { font-family: var(--font-ui); font-size: 0.86vw; line-height: 1.35; color: rgba(248,250,252,0.9); }
 </style>
 </head>
 <body data-font="oswald">
@@ -757,15 +916,15 @@
       },
       comm: {
         slots: [
-          { id: 'comm_cam', role: 'comm_cam', label: 'Студия аналитики', x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
-          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.696, y: 0.092, w: 0.280, h: 0.280, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.390, w: 0.280, h: 0.574, enabled: true, lock169: false }
+          { id: 'comm_cam', role: 'comm_cam', label: 'Студия аналитики', x: 0.020, y: 0.076, w: 0.668, h: 0.668, enabled: true, lock169: true },
+          { id: 'table_cam', role: 'table_cam', label: 'Стол ' + tableNum, x: 0.702, y: 0.076, w: 0.278, h: 0.278, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.702, y: 0.370, w: 0.278, h: 0.598, enabled: true, lock169: false }
         ]
       },
       break: {
         slots: [
-          { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.024, y: 0.092, w: 0.656, h: 0.656, enabled: true, lock169: true },
-          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.696, y: 0.092, w: 0.280, h: 0.872, enabled: true, lock169: false }
+          { id: 'table_cam', role: 'table_cam', label: 'Зал · Стол ' + tableNum, x: 0.020, y: 0.076, w: 0.668, h: 0.668, enabled: true, lock169: true },
+          { id: 'chat_box', role: 'chat_box', label: 'Чат трансляции', x: 0.702, y: 0.076, w: 0.278, h: 0.892, enabled: true, lock169: false }
         ],
         headline: 'СКОРО ПРОДОЛЖИМ',
         break_until_ms: 0
@@ -863,8 +1022,23 @@
       img.src = url;
     }
 
+    function traceRoundedRect(ctx, x, y, w, h, r) {
+      const rad = Math.max(0, Math.min(r, w * 0.25, h * 0.25));
+      ctx.beginPath();
+      if (rad <= 0) { ctx.rect(x, y, w, h); return; }
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
     function traceChamferRect(ctx, x, y, w, h, cut) {
-      const c = Math.max(0, Math.min(cut, w * 0.2, h * 0.2));
+      const tpl = sceneLayouts.scene_template || 'classic_broadcast';
+      if (tpl === 'floating_glass') { traceRoundedRect(ctx, x, y, w, h, Math.max(16, cut || 18)); return; }
+      if (tpl === 'network_bar') { ctx.beginPath(); ctx.rect(x, y, w, h); return; }
+      const effCut = tpl === 'arena_gold' ? Math.max(20, cut || 22) : cut;
+      const c = Math.max(0, Math.min(effCut, w * 0.2, h * 0.2));
       ctx.beginPath();
       if (c <= 0) ctx.rect(x, y, w, h);
       else {
@@ -892,11 +1066,26 @@
         return;
       }
 
+      const scTplNow = sceneLayouts.scene_template || 'classic_broadcast';
       sCtx.globalCompositeOperation = 'source-over';
       const baseGrad = sCtx.createLinearGradient(0, 0, W, H);
-      baseGrad.addColorStop(0, '#070A12');
-      baseGrad.addColorStop(0.52, '#04060B');
-      baseGrad.addColorStop(1, '#080C16');
+      if (scTplNow === 'floating_glass') {
+        baseGrad.addColorStop(0, '#0B101D');
+        baseGrad.addColorStop(0.50, '#070A12');
+        baseGrad.addColorStop(1, '#0D1322');
+      } else if (scTplNow === 'network_bar') {
+        baseGrad.addColorStop(0, '#06070A');
+        baseGrad.addColorStop(0.50, '#090B10');
+        baseGrad.addColorStop(1, '#050608');
+      } else if (scTplNow === 'arena_gold') {
+        baseGrad.addColorStop(0, '#120E08');
+        baseGrad.addColorStop(0.52, '#070605');
+        baseGrad.addColorStop(1, '#140D09');
+      } else {
+        baseGrad.addColorStop(0, '#070A12');
+        baseGrad.addColorStop(0.52, '#04060B');
+        baseGrad.addColorStop(1, '#080C16');
+      }
       sCtx.fillStyle = baseGrad;
       sCtx.fillRect(0, 0, W, H);
 
@@ -919,24 +1108,45 @@
       sCtx.fillStyle = g2;
       sCtx.fillRect(0, 0, W, H);
 
-      // Архитектурные световые плоскости (уровень BLAST Premier / Premier League)
-      sCtx.save();
-      sCtx.translate(W * 0.5, H * 0.5);
-      sCtx.rotate(-0.28);
-      const beamSpan = W * 0.14;
-      const drift = (t * 18) % beamSpan;
-      for (let i = -6; i <= 6; i++) {
-        const bx = i * beamSpan + drift;
-        const bg = sCtx.createLinearGradient(bx, -H, bx + beamSpan * 0.42, H);
-        bg.addColorStop(0, 'rgba(255,255,255,0)');
-        bg.addColorStop(0.5, i % 2 === 0
-          ? 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.042)'
-          : 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.032)');
-        bg.addColorStop(1, 'rgba(255,255,255,0)');
-        sCtx.fillStyle = bg;
-        sCtx.fillRect(bx, -H * 1.25, beamSpan * 0.42, H * 2.5);
+      if (scTplNow === 'floating_glass') {
+        // Мягкое северное свечение без острых диагональных лучей
+        const glassGlow = sCtx.createRadialGradient(W * 0.5, H * 0.05, 0, W * 0.5, H * 0.35, W * 0.65);
+        glassGlow.addColorStop(0, 'rgba(148, 197, 255, 0.11)');
+        glassGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        sCtx.fillStyle = glassGlow;
+        sCtx.fillRect(0, 0, W, H);
+      } else if (scTplNow === 'network_bar') {
+        // Строгая телевизионная студия: тонкая горизонтальная растровая сетка без косых лучей
+        sCtx.fillStyle = 'rgba(255, 255, 255, 0.012)';
+        for (let y = 0; y < H; y += 6) sCtx.fillRect(0, y, W, 1);
+      } else if (scTplNow === 'arena_gold') {
+        // Гранд-финал PGL: мощный золотой контровой прожектор снизу арены
+        const goldStage = sCtx.createRadialGradient(W * 0.42, H * 0.98, 0, W * 0.42, H * 0.85, W * 0.62);
+        goldStage.addColorStop(0, 'rgba(245, 158, 11, 0.24)');
+        goldStage.addColorStop(0.55, 'rgba(180, 83, 9, 0.07)');
+        goldStage.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        sCtx.fillStyle = goldStage;
+        sCtx.fillRect(0, 0, W, H);
+      } else {
+        // Классические архитектурные световые плоскости
+        sCtx.save();
+        sCtx.translate(W * 0.5, H * 0.5);
+        sCtx.rotate(-0.28);
+        const beamSpan = W * 0.14;
+        const drift = (t * 18) % beamSpan;
+        for (let i = -6; i <= 6; i++) {
+          const bx = i * beamSpan + drift;
+          const bg = sCtx.createLinearGradient(bx, -H, bx + beamSpan * 0.42, H);
+          bg.addColorStop(0, 'rgba(255,255,255,0)');
+          bg.addColorStop(0.5, i % 2 === 0
+            ? 'rgba(' + colorA.r + ',' + colorA.g + ',' + colorA.b + ', 0.042)'
+            : 'rgba(' + colorB.r + ',' + colorB.g + ',' + colorB.b + ', 0.032)');
+          bg.addColorStop(1, 'rgba(255,255,255,0)');
+          sCtx.fillStyle = bg;
+          sCtx.fillRect(bx, -H * 1.25, beamSpan * 0.42, H * 2.5);
+        }
+        sCtx.restore();
       }
-      sCtx.restore();
 
       // Тонкая архитектурная координатная линия без мусорных крестиков
       const gridStep = Math.max(72, Math.round(W / 20));
@@ -959,8 +1169,41 @@
         sCtx.restore();
       }
 
+      const activeDecor = window.__mlDecorPack || sceneLayouts.decor_pack || ((window.__mlHoliday || sceneLayouts.holiday_mode) ? 'holiday' : 'none');
+      // Золотой Финал / Нуар (30 FPS частицы под окнами камер)
+      if ((activeDecor === 'gold_finale' || activeDecor === 'noir_amber') && (sceneKey === 'night' || sceneKey === 'comm' || sceneKey === 'break')) {
+        if (!window.__mlEmberSeeds) {
+          window.__mlEmberSeeds = Array.from({ length: 72 }, (_, idx) => ({
+            x: ((idx * 61.7) % 100) / 100,
+            y: ((idx * 43.3) % 100) / 100,
+            r: 1.3 + (idx % 4) * 0.9,
+            vy: 0.016 + (idx % 6) * 0.005,
+            sway: 0.008 + (idx % 4) * 0.004,
+            ph: idx * 1.9,
+            a: 0.16 + (idx % 5) * 0.10
+          }));
+        }
+        const isGold = activeDecor === 'gold_finale';
+        const cR = isGold ? 245 : colorA.r, cG = isGold ? 184 : colorA.g, cB = isGold ? 65 : colorA.b;
+        const scaleK = W / 1920;
+        sCtx.save();
+        for (const em of window.__mlEmberSeeds) {
+          const fy = 1.03 - ((em.y + t * em.vy) % 1.06);
+          const fx = (em.x + Math.sin(t * 0.6 + em.ph) * em.sway + 1) % 1;
+          const px = fx * W, py = fy * H, pr = em.r * scaleK;
+          const g = sCtx.createRadialGradient(px, py, 0, px, py, pr * 2.6);
+          g.addColorStop(0, 'rgba(255,248,225,' + em.a.toFixed(2) + ')');
+          g.addColorStop(0.45, 'rgba(' + cR + ',' + cG + ',' + cB + ',' + (em.a * 0.65).toFixed(2) + ')');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          sCtx.fillStyle = g;
+          sCtx.beginPath();
+          sCtx.arc(px, py, pr * 2.6, 0, Math.PI * 2);
+          sCtx.fill();
+        }
+        sCtx.restore();
+      }
       // Рождественский фоновый снег 30 FPS (рисуется строго ДО пробивки окон камер и под чатом!)
-      if ((window.__mlHoliday || sceneLayouts.holiday_mode) && (sceneKey === 'night' || sceneKey === 'comm' || sceneKey === 'break')) {
+      if (activeDecor === 'holiday' && (sceneKey === 'night' || sceneKey === 'comm' || sceneKey === 'break')) {
         if (!window.__mlSnowFlakes) {
           window.__mlSnowFlakes = Array.from({ length: 95 }, (_, idx) => ({
             x: ((idx * 73.13) % 100) / 100,
@@ -1018,8 +1261,21 @@
       }
     }
 
+    function roundedSvgPath(x, y, w, h, r) {
+      const rad = Math.max(0, Math.min(r, w * 0.25, h * 0.25));
+      if (rad <= 0) return 'M' + x + ',' + y + ' H' + (x + w) + ' V' + (y + h) + ' H' + x + ' Z';
+      return 'M' + (x + rad).toFixed(1) + ',' + y.toFixed(1) +
+        ' H' + (x + w - rad).toFixed(1) + ' A' + rad + ',' + rad + ' 0 0 1 ' + (x + w).toFixed(1) + ',' + (y + rad).toFixed(1) +
+        ' V' + (y + h - rad).toFixed(1) + ' A' + rad + ',' + rad + ' 0 0 1 ' + (x + w - rad).toFixed(1) + ',' + (y + h).toFixed(1) +
+        ' H' + (x + rad).toFixed(1) + ' A' + rad + ',' + rad + ' 0 0 1 ' + x.toFixed(1) + ',' + (y + h - rad).toFixed(1) +
+        ' V' + (y + rad).toFixed(1) + ' A' + rad + ',' + rad + ' 0 0 1 ' + (x + rad).toFixed(1) + ',' + y.toFixed(1) + ' Z';
+    }
     function chamferSvgPath(x, y, w, h, c) {
-      const cut = Math.max(0, Math.min(c, w * 0.2, h * 0.2));
+      const tpl = sceneLayouts.scene_template || 'classic_broadcast';
+      if (tpl === 'floating_glass') return roundedSvgPath(x, y, w, h, Math.max(16, c || 18));
+      if (tpl === 'network_bar') return 'M' + x + ',' + y + ' H' + (x + w) + ' V' + (y + h) + ' H' + x + ' Z';
+      const effCut = tpl === 'arena_gold' ? Math.max(20, c || 22) : c;
+      const cut = Math.max(0, Math.min(effCut, w * 0.2, h * 0.2));
       if (cut <= 0) return 'M' + x + ',' + y + ' H' + (x + w) + ' V' + (y + h) + ' H' + x + ' Z';
       return ['M', (x + cut).toFixed(1), y.toFixed(1), 'L', (x + w).toFixed(1), y.toFixed(1), 'L', (x + w).toFixed(1), (y + h - cut).toFixed(1), 'L', (x + w - cut).toFixed(1), (y + h).toFixed(1), 'L', x.toFixed(1), (y + h).toFixed(1), 'L', x.toFixed(1), (y + cut).toFixed(1), 'Z'].join(' ');
     }
@@ -1227,16 +1483,37 @@
     function renderSceneChrome() {
       const W = 2560, H = 1440;
       const sc = (sceneLayouts.scenes && sceneLayouts.scenes[sceneKey]) || DEFAULT_SCENES[sceneKey] || DEFAULT_SCENES.night;
-      const slots = (Array.isArray(sc.slots) ? sc.slots : []).filter(s => s && s.enabled !== false);
+      const curTplForBounds = sceneLayouts.scene_template || 'classic_broadcast';
+      const rawSlots = (Array.isArray(sc.slots) ? sc.slots : []).filter(s => s && s.enabled !== false);
+      const slots = rawSlots.map(orig => {
+        if (sceneKey !== 'night') return orig;
+        const s = { ...orig };
+        const minY = curTplForBounds === 'network_bar' ? 0.066 : 0.020;
+        const maxBottom = curTplForBounds === 'arena_gold' ? 0.716 : 0.722;
+        if (s.y < minY) s.y = minY;
+        if (s.y + s.h > maxBottom) {
+          const clampedH = Math.max(0.15, maxBottom - s.y);
+          if (s.lock169 || s.role === 'table_cam' || s.role === 'comm_cam') {
+            s.h = clampedH;
+            s.w = clampedH;
+          } else {
+            s.h = clampedH;
+          }
+        }
+        return s;
+      });
       const chatCfg = sceneLayouts.chat || { mode: 'builtin' };
       const cutPx = Number(sceneLayouts.cut_radius ?? 14);
 
       const activeProf = sceneLayouts.profile || 'stream_commentators';
       const profSlots = activeProf === 'stream_no_comm' ? slots.filter(s => s.role !== 'comm_cam') : slots;
       activeCutoutSlots = profSlots.filter(s => s.role !== 'chat_box' || chatCfg.mode === 'obs_source');
-      document.body.classList.toggle('holiday-mode', Boolean(window.__mlHoliday || sceneLayouts.holiday_mode));
+      const scTpl = sceneLayouts.scene_template || 'classic_broadcast';
+      document.body.setAttribute('data-scene-tpl', scTpl);
+      const isHol = (window.__mlDecorPack || sceneLayouts.decor_pack) === 'holiday' || Boolean(window.__mlHoliday || sceneLayouts.holiday_mode);
+      document.body.classList.toggle('holiday-mode', isHol);
 
-      const hasMasthead = (sceneKey === 'comm' || sceneKey === 'break');
+      const hasMasthead = (sceneKey === 'comm' || sceneKey === 'break' || (sceneKey === 'night' && scTpl === 'network_bar'));
       document.body.classList.toggle('has-masthead', hasMasthead);
       document.body.classList.toggle('is-night-scene', sceneKey === 'night');
 
@@ -1252,9 +1529,11 @@
       const stageTag = document.getElementById('mhStageTag');
       const en = window.__mlSceneLang === 'en';
       if (stageTag) {
-        stageTag.textContent = sceneKey === 'comm'
-          ? (en ? (finalsActive ? 'STUDIO · FINAL' : 'BROADCAST STUDIO') : (finalsActive ? 'СТУДИЯ · ФИНАЛ' : 'СТУДИЯ АНАЛИТИКИ'))
-          : (en ? 'INTERMISSION' : 'ПЕРЕРЫВ В ЭФИРЕ');
+        stageTag.textContent = sceneKey === 'night'
+          ? (en ? 'NIGHT PHASE · LIVE' : 'НОЧНАЯ ФАЗА · ПРЯМОЙ ЭФИР')
+          : sceneKey === 'comm'
+            ? (en ? (finalsActive ? 'STUDIO · FINAL' : 'BROADCAST STUDIO') : (finalsActive ? 'СТУДИЯ · ФИНАЛ' : 'СТУДИЯ АНАЛИТИКИ'))
+            : (en ? 'INTERMISSION' : 'ПЕРЕРЫВ В ЭФИРЕ');
       }
       const tPill = document.getElementById('mhTablePill');
       if (tPill) {
@@ -1302,17 +1581,57 @@
         return;
       }
 
-      let svgParts = '<defs><linearGradient id="rimStroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--accent-b)" stop-opacity="0.88"/><stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="100%" stop-color="var(--accent-a)" stop-opacity="0.88"/></linearGradient></defs>';
+      let svgParts = '<defs><linearGradient id="rimStroke" x1="0" y1="0" x2="1" y2="1">' +
+        (scTpl === 'floating_glass'
+          ? '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="50%" stop-color="#94A3B8" stop-opacity="0.22"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.42"/>'
+          : scTpl === 'network_bar'
+            ? '<stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.85"/><stop offset="100%" stop-color="#64748B" stop-opacity="0.55"/>'
+            : scTpl === 'arena_gold'
+              ? '<stop offset="0%" stop-color="#FBBF24" stop-opacity="0.96"/><stop offset="50%" stop-color="#FEF3C7" stop-opacity="0.55"/><stop offset="100%" stop-color="#D97706" stop-opacity="0.92"/>'
+              : '<stop offset="0%" stop-color="var(--accent-b)" stop-opacity="0.88"/><stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.18"/><stop offset="100%" stop-color="var(--accent-a)" stop-opacity="0.88"/>') +
+        '</linearGradient></defs>';
+      let camIdx = 1;
       for (const s of activeCutoutSlots) {
         if (s.frameless) continue;
         const rx = s.x * W, ry = s.y * H, rw = s.w * W, rh = s.h * H;
-        svgParts += '<path d="' + chamferSvgPath(rx - 4, ry - 4, rw + 8, rh + 8, cutPx + 3) + '" fill="none" stroke="rgba(255,255,255,0.065)" stroke-width="1"/>';
-        svgParts += '<path d="' + chamferSvgPath(rx, ry, rw, rh, cutPx) + '" fill="none" stroke="url(#rimStroke)" stroke-width="2.2"/>';
+        const camTag = s.role === 'table_cam' ? ('CAM 0' + camIdx + ' · СТОЛ') : ('CAM 0' + camIdx + ' · ЭФИР');
+        camIdx++;
+        if (scTpl === 'floating_glass') {
+          // Мягкий воздушный стеклянный контур с внешним ореолом
+          svgParts += '<path d="' + chamferSvgPath(rx - 5, ry - 5, rw + 10, rh + 10, 30) + '" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1.5"/>';
+          svgParts += '<path d="' + chamferSvgPath(rx, ry, rw, rh, 26) + '" fill="none" stroke="rgba(255,255,255,0.46)" stroke-width="2.2"/>';
+        } else if (scTpl === 'network_bar') {
+          // Телестудия Sky Sports / ESPN: чёткая белая рамка + врезанный телевизионный шильд канала сверху слева
+          svgParts += '<rect x="' + rx.toFixed(1) + '" y="' + ry.toFixed(1) + '" width="' + rw.toFixed(1) + '" height="' + rh.toFixed(1) + '" fill="none" stroke="rgba(248,250,252,0.82)" stroke-width="2.2"/>';
+          const tagW = Math.min(184, rw * 0.42), tagH = 26;
+          const tx = rx + rw - tagW, ty = ry + rh - tagH;
+          svgParts += '<rect x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" width="' + tagW.toFixed(1) + '" height="' + tagH + '" fill="#090B10" opacity="0.94"/>';
+          svgParts += '<rect x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" width="5" height="' + tagH + '" fill="var(--accent-a)"/>';
+          svgParts += '<text x="' + (tx + 14).toFixed(1) + '" y="' + (ty + 17.5).toFixed(1) + '" fill="#F8FAFC" font-family="Inter, sans-serif" font-size="12.5" font-weight="800" letter-spacing="1.8">' + camTag + '</text>';
+        } else if (scTpl === 'arena_gold') {
+          // Киберспорт PGL Major: тонкая золотая грань + массивные угловые тактические прицелы-скобы (HUD Reticles)
+          svgParts += '<path d="' + chamferSvgPath(rx, ry, rw, rh, 22) + '" fill="none" stroke="rgba(251,191,36,0.34)" stroke-width="1.4"/>';
+          const bL = Math.min(54, rw * 0.12);
+          // Верхний-правый и нижний-левый силовые уголки + скошенные углы
+          svgParts += '<path d="M ' + (rx + rw - bL).toFixed(1) + ' ' + (ry - 5).toFixed(1) + ' H ' + (rx + rw + 5).toFixed(1) + ' V ' + (ry + bL).toFixed(1) + '" fill="none" stroke="#FBBF24" stroke-width="4"/>';
+          svgParts += '<path d="M ' + (rx - 5).toFixed(1) + ' ' + (ry + rh - bL).toFixed(1) + ' V ' + (ry + rh + 5).toFixed(1) + ' H ' + (rx + bL).toFixed(1) + '" fill="none" stroke="#FBBF24" stroke-width="4"/>';
+          svgParts += '<polygon points="' + (rx + 26).toFixed(1) + ',' + (ry - 13).toFixed(1) + ' ' + (rx + 178).toFixed(1) + ',' + (ry - 13).toFixed(1) + ' ' + (rx + 168).toFixed(1) + ',' + (ry + 9).toFixed(1) + ' ' + (rx + 16).toFixed(1) + ',' + (ry + 9).toFixed(1) + '" fill="#140F08" stroke="#FBBF24" stroke-width="1.5"/>';
+          svgParts += '<text x="' + (rx + 30).toFixed(1) + '" y="' + (ry + 2).toFixed(1) + '" fill="#FDE68A" font-family="Inter, sans-serif" font-size="12" font-weight="800" letter-spacing="2.2">' + camTag + '</text>';
+        } else {
+          svgParts += '<path d="' + chamferSvgPath(rx - 4, ry - 4, rw + 8, rh + 8, cutPx + 3) + '" fill="none" stroke="rgba(255,255,255,0.065)" stroke-width="1"/>';
+          svgParts += '<path d="' + chamferSvgPath(rx, ry, rw, rh, cutPx) + '" fill="none" stroke="url(#rimStroke)" stroke-width="2.2"/>';
+        }
       }
       chromeSvg.innerHTML = svgParts;
 
-      // Пространство под главным левым окном 16:9 на Студии и Перерыве -> Broadcast Lower Deck (строго по нижней грани сайдбара чата!)
-      const mainLeftSlot = slots.find(s => s.role !== 'chat_box' && s.x < 0.25);
+      const makeBoxClip = () => {
+        if (scTpl === 'floating_glass' || scTpl === 'network_bar') return 'none';
+        const c = scTpl === 'arena_gold' ? 22 : cutPx;
+        return c > 0 ? ('polygon(' + c + 'px 0, 100% 0, 100% calc(100% - ' + c + 'px), calc(100% - ' + c + 'px) 100%, 0 100%, 0 ' + c + 'px)') : 'none';
+      };
+
+      // Находим главное большое окно 16:9 (неважно, слева оно или справа в зеркальном Floating Glass!)
+      const mainLeftSlot = slots.filter(s => s.role !== 'chat_box').sort((a, b) => (b.w * b.h) - (a.w * a.h))[0];
       const chatSlot = slots.find(s => s.role === 'chat_box');
 
       if ((sceneKey === 'break' || sceneKey === 'comm') && mainLeftSlot && (mainLeftSlot.y + mainLeftSlot.h) < 0.86) {
@@ -1329,7 +1648,7 @@
         lowerDeckEl.style.top = (deckTop * 100) + 'vh';
         lowerDeckEl.style.width = (mainLeftSlot.w * 100) + 'vw';
         lowerDeckEl.style.height = (deckHeight * 100) + 'vh';
-        lowerDeckEl.style.clipPath = 'polygon(' + cutPx + 'px 0, 100% 0, 100% calc(100% - ' + cutPx + 'px), calc(100% - ' + cutPx + 'px) 100%, 0 100%, 0 ' + cutPx + 'px)';
+        lowerDeckEl.style.clipPath = makeBoxClip();
         renderLowerDeckContent();
       } else if (lowerDeckEl) {
         lowerDeckEl.remove();
@@ -1339,7 +1658,7 @@
       if (!chatSlot || chatCfg.mode === 'obs_source') {
         if (chatPanelEl) { chatPanelEl.remove(); chatPanelEl = null; chatFeedEl = null; chatEmptyEl = null; currentChatSig = ''; }
       } else {
-        const sig = [chatCfg.mode, chatCfg.widget_url || '', chatSlot.x, chatSlot.y, chatSlot.w, chatSlot.h, cutPx, sceneKey].join('|');
+        const sig = [chatCfg.mode, chatCfg.widget_url || '', chatSlot.x, chatSlot.y, chatSlot.w, chatSlot.h, cutPx, scTpl, sceneKey].join('|');
         if (!chatPanelEl || currentChatSig !== sig) {
           if (chatPanelEl) chatPanelEl.remove();
           currentChatSig = sig;
@@ -1349,7 +1668,7 @@
           chatPanelEl.style.top = (chatSlot.y * 100) + 'vh';
           chatPanelEl.style.width = (chatSlot.w * 100) + 'vw';
           chatPanelEl.style.height = (chatSlot.h * 100) + 'vh';
-          chatPanelEl.style.clipPath = 'polygon(' + cutPx + 'px 0, 100% 0, 100% calc(100% - ' + cutPx + 'px), calc(100% - ' + cutPx + 'px) 100%, 0 100%, 0 ' + cutPx + 'px)';
+          chatPanelEl.style.clipPath = makeBoxClip();
           if (chatCfg.mode === 'widget_url' && chatCfg.widget_url) {
             chatPanelEl.innerHTML = '<iframe class="chat-widget-iframe" src="' + escapeHtml(chatCfg.widget_url) + '" allow="autoplay"></iframe>';
             chatFeedEl = null;
@@ -1756,7 +2075,10 @@
           totalTablesCount = Number(t.total_tables) || 1;
           const ov = t.overlay_settings || {};
           window.__mlSceneLang = ov.broadcast_lang === 'en' ? 'en' : 'ru';
-          window.__mlHoliday = Boolean(ov.holiday_mode);
+          window.__mlHoliday = Boolean(ov.holiday_mode || ov.decor_pack === 'holiday');
+          window.__mlDecorPack = ov.decor_pack || '';
+          window.__mlDaEnabled = ov.da_enabled !== false;
+          window.__mlDaDurSec = Number(ov.da_duration_sec) || 8;
           document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
           applyPalette(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
           logoUrl = (ov.logo_url || '').trim();
@@ -1802,6 +2124,27 @@
     sock.on('studio_player_dossier', (pkt = {}) => {
       if (pkt.tournamentId && pkt.tournamentId !== tournamentId) return;
       renderStudioDossier(pkt, true);
+    });
+    sock.on('donation_alert', (pkt = {}) => {
+      if (sceneKey === 'day' || sceneKey === 'night') return;
+      if (pkt.tournamentId && tournamentId && String(pkt.tournamentId) !== String(tournamentId)) return;
+      if (window.__mlDaEnabled === false && !pkt.isTest) return;
+      let el = document.getElementById('sceneDonToast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'sceneDonToast';
+        el.className = 'scene-don-toast';
+        el.innerHTML = '<div class="scene-don-head"><span class="scene-don-user"></span><span class="scene-don-sum"></span></div><div class="scene-don-msg"></div>';
+        document.body.appendChild(el);
+      }
+      el.querySelector('.scene-don-user').textContent = pkt.username || 'Донат';
+      el.querySelector('.scene-don-sum').textContent = (pkt.amount || '') + (pkt.currency ? (' ' + pkt.currency) : '');
+      const m = el.querySelector('.scene-don-msg');
+      m.textContent = pkt.message || '';
+      m.style.display = pkt.message ? 'block' : 'none';
+      el.classList.add('is-visible');
+      clearTimeout(el._hideT);
+      el._hideT = setTimeout(() => el.classList.remove('is-visible'), Math.max(4000, (window.__mlDaDurSec || 8) * 1000));
     });
 
     if (tournamentId && sceneKey === 'comm') {

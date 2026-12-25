@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<title>MafLegend Broadcast Stinger 30FPS v31</title>
+<title>MafLegend Broadcast Stinger 30FPS v47</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@600;700;800&family=Fira+Sans+Extra+Condensed:wght@600;700;800&family=Inter:wght@600;700;800&family=Oswald:wght@500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Tektur:wght@600;700;800&display=swap" rel="stylesheet">
@@ -29,6 +29,7 @@
   .stage { position: fixed; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; }
   .stage.is-active { opacity: 1; visibility: visible; }
 
+  /* 1. ДИАГОНАЛЬНЫЙ КЛИНОК (diagonal_blade) */
   .blade {
     position: absolute; top: -22vh; bottom: -22vh; left: -65vw; width: 230vw;
     will-change: transform; transform: translate3d(-120%, 0, 0) skewX(-14deg);
@@ -51,10 +52,59 @@
     background: linear-gradient(90deg, transparent 0%, rgba(var(--accent-b-rgb), 0.82) 40%, rgba(255,255,255,0.92) 50%, rgba(var(--accent-b-rgb), 0) 100%);
   }
 
+  /* 2. ЗАТВОР АПЕРТУРЫ (camera_shutter) */
+  .shutter-top, .shutter-bot {
+    position: absolute; left: 0; right: 0; height: 53vh;
+    background: linear-gradient(180deg, #05070C 0%, #0B0F18 100%);
+    will-change: transform; backface-visibility: hidden;
+  }
+  .shutter-top {
+    top: 0; border-bottom: 2.5px solid var(--accent-b);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.92);
+    transform: translate3d(0, -105%, 0);
+  }
+  .shutter-bot {
+    bottom: 0; border-top: 2.5px solid var(--accent-a);
+    box-shadow: 0 -18px 46px rgba(0,0,0,0.92);
+    transform: translate3d(0, 105%, 0);
+  }
+
+  /* 3. ВСТРЕЧНОЕ СВЕДЕНИЕ (twin_chevrons) */
+  .chev-left, .chev-right {
+    position: absolute; top: -15vh; bottom: -15vh; width: 68vw;
+    background: linear-gradient(135deg, #06080E 0%, #0D111B 100%);
+    will-change: transform; backface-visibility: hidden;
+    box-shadow: 0 0 70px rgba(0,0,0,0.92);
+  }
+  .chev-left {
+    left: -14vw; border-right: 3px solid var(--accent-b);
+    transform: translate3d(-115%, 0, 0) skewX(-12deg);
+  }
+  .chev-right {
+    right: -14vw; border-left: 3px solid var(--accent-a);
+    transform: translate3d(115%, 0, 0) skewX(-12deg);
+  }
+
+  /* 4. ЗОЛОТОЕ ЗАТМЕНИЕ (obsidian_eclipse) */
+  .eclipse-veil {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(54% 62% at 50% 50%, rgba(var(--accent-b-rgb), 0.18) 0%, rgba(7,9,15,0.98) 64%, #04060A 100%);
+    opacity: 0; will-change: opacity;
+  }
+  .eclipse-ring {
+    position: absolute; left: 50%; top: 50%; width: 38vw; height: 38vw;
+    margin-left: -19vw; margin-top: -19vw; border-radius: 50%;
+    border: 1.5px solid rgba(var(--accent-b-rgb), 0.42);
+    box-shadow: 0 0 80px rgba(var(--accent-a-rgb), 0.25), inset 0 0 50px rgba(var(--accent-b-rgb), 0.14);
+    opacity: 0; will-change: transform, opacity;
+  }
+
+  /* ЦЕНТРАЛЬНЫЙ ЗАМОК ТИТРА */
   .center-lockup {
     position: absolute; inset: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 1.4vh; opacity: 0; will-change: transform, opacity; z-index: 6;
+    gap: 1.3vh; opacity: 0; will-change: transform, opacity; z-index: 8;
   }
   .st-logo-wrap {
     position: relative; display: none; align-items: center; justify-content: center;
@@ -80,7 +130,7 @@
     background: linear-gradient(90deg, rgba(var(--accent-b-rgb), 0.75), transparent);
   }
   .st-title {
-    font-family: var(--font-display); font-size: 4.35vw; font-weight: 700;
+    font-family: var(--font-display); font-size: 4.25vw; font-weight: 700;
     letter-spacing: 0.045em; line-height: 1.02; color: #FFFFFF;
     text-transform: uppercase; text-align: center; padding: 0 5vw;
     text-shadow: 0 14px 40px rgba(0,0,0,0.92);
@@ -90,7 +140,7 @@
     background: linear-gradient(90deg, transparent 0%, var(--accent-a) 28%, var(--accent-b) 50%, var(--accent-a) 72%, transparent 100%);
   }
 
-  /* Сверхплавный 30 FPS затвор День <-> Ночь */
+  /* Быстрый затвор День <-> Ночь (30 FPS) */
   .dn-wing-top, .dn-wing-bot {
     position: absolute; left: 0; right: 0; height: 52.5vh;
     background: linear-gradient(180deg, #05070B 0%, #0B0F18 100%);
@@ -113,6 +163,16 @@
     <div class="blade blade-lead" id="bCrimson"></div>
     <div class="blade blade-core" id="bCore"></div>
     <div class="blade blade-sheen" id="bGold"></div>
+
+    <div class="shutter-top" id="shTop"></div>
+    <div class="shutter-bot" id="shBot"></div>
+
+    <div class="chev-left" id="chLeft"></div>
+    <div class="chev-right" id="chRight"></div>
+
+    <div class="eclipse-veil" id="ecVeil"></div>
+    <div class="eclipse-ring" id="ecRing"></div>
+
     <div class="center-lockup" id="bLockup">
       <div class="st-logo-wrap" id="stLogoWrap"><img class="st-logo" id="stLogo" alt=""><svg class="st-santa-hat" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 60C38 45 68 45 94 59" stroke="#0F172A" stroke-width="16" stroke-linecap="round" opacity="0.32"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><path d="M15 61C39 47 67 47 91 60" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/><circle cx="104" cy="53" r="3.5" fill="#F8FAFC"/></svg></div>
       <div class="st-kicker" id="stKicker">ПРЯМАЯ ТРАНСЛЯЦИЯ</div>
@@ -136,6 +196,12 @@
     const bCrimson = document.getElementById('bCrimson');
     const bCore = document.getElementById('bCore');
     const bGold = document.getElementById('bGold');
+    const shTop = document.getElementById('shTop');
+    const shBot = document.getElementById('shBot');
+    const chLeft = document.getElementById('chLeft');
+    const chRight = document.getElementById('chRight');
+    const ecVeil = document.getElementById('ecVeil');
+    const ecRing = document.getElementById('ecRing');
     const bLockup = document.getElementById('bLockup');
     const dnTop = document.getElementById('dnTop');
     const dnBot = document.getElementById('dnBot');
@@ -144,7 +210,7 @@
     const stLogo = document.getElementById('stLogo');
     const stLogoWrap = document.getElementById('stLogoWrap');
 
-    let cachedName = '', cachedLogo = '', cachedTotalTables = 1, autoPalette = true, hideTimer = null, activeAnims = [];
+    let cachedName = '', cachedLogo = '', cachedTotalTables = 1, cachedVariant = 'diagonal_blade', autoPalette = true, hideTimer = null, activeAnims = [];
     const apiBase = (window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.API_URL) || (location.origin + '/api');
     const FONT_MAP = { oswald: 'oswald', bebas: 'bebas', fira: 'fira', alumni: 'alumni', tektur: 'tektur', montserrat: 'fira', russo: 'alumni' };
 
@@ -207,10 +273,15 @@
         const t = await r.json();
         if (t && t.name) cachedName = t.name;
         if (t && t.total_tables) cachedTotalTables = Math.max(1, Number(t.total_tables) || 1);
-        const ov = (t && t.overlay_settings) || {}; window.__mlStLang = ov.broadcast_lang === 'en' ? 'en' : 'ru'; document.body.classList.toggle('holiday-mode', Boolean(ov.holiday_mode || (t && t.scene_layouts && t.scene_layouts.holiday_mode)));
+        const ov = (t && t.overlay_settings) || {};
+        const sl = (t && t.scene_layouts) || {};
+        window.__mlStLang = ov.broadcast_lang === 'en' ? 'en' : 'ru';
+        const isHol = ov.decor_pack === 'holiday' || sl.decor_pack === 'holiday' || Boolean(ov.holiday_mode || sl.holiday_mode);
+        document.body.classList.toggle('holiday-mode', isHol);
+        if (sl.stinger && sl.stinger.variant) cachedVariant = sl.stinger.variant;
         document.body.setAttribute('data-font', FONT_MAP[ov.font_family] || 'oswald');
         setColors(ov.red_color || '#C41E3A', ov.sheriff_color || '#E5A93C');
-        autoPalette = !(t && t.scene_layouts && t.scene_layouts.auto_logo_palette === false);
+        autoPalette = !(sl && sl.auto_logo_palette === false);
         if (ov.logo_url) {
           cachedLogo = ov.logo_url;
           extractPaletteFromLogo(cachedLogo);
@@ -219,12 +290,20 @@
     }
     loadBrand();
 
+    function resetStageElements() {
+      [bCrimson, bCore, bGold].forEach(el => { el.style.display = 'none'; });
+      [shTop, shBot].forEach(el => { el.style.display = 'none'; });
+      [chLeft, chRight].forEach(el => { el.style.display = 'none'; });
+      [ecVeil, ecRing].forEach(el => { el.style.display = 'none'; });
+    }
+
     function cancelAll() {
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
       activeAnims.forEach(a => { try { a.cancel(); } catch (_) {} });
       activeAnims = [];
       majorStage.classList.remove('is-active');
       dnStage.classList.remove('is-active');
+      resetStageElements();
     }
 
     function snap30Fps(ms, defMs) {
@@ -234,10 +313,11 @@
 
     function playStinger(pkt = {}) {
       cancelAll();
-      // Нативная калибровка 30 FPS: кривая без рывков, широкое плато перекрытия вокруг точки склейки 0.50
       const smoothCurve = 'cubic-bezier(0.32, 0.0, 0.22, 1)';
+      const variant = pkt.variant || cachedVariant || 'diagonal_blade';
+
       if (pkt.style === 'day_night') {
-        const dur = Math.max(333, Math.min(2000, snap30Fps(pkt.durationMs, 600)));
+        const dur = Math.max(333, Math.min(2000, snap30Fps(pkt.durationMs, 567)));
         dnStage.classList.add('is-active');
         activeAnims.push(
           dnTop.animate([
@@ -275,24 +355,79 @@
       }
 
       majorStage.classList.add('is-active');
+
+      if (variant === 'camera_shutter') {
+        shTop.style.display = 'block'; shBot.style.display = 'block';
+        activeAnims.push(
+          shTop.animate([
+            { transform: 'translate3d(0, -105%, 0)', offset: 0 },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.30, easing: smoothCurve },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.70 },
+            { transform: 'translate3d(0, -105%, 0)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' }),
+          shBot.animate([
+            { transform: 'translate3d(0, 105%, 0)', offset: 0 },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.30, easing: smoothCurve },
+            { transform: 'translate3d(0, 0%, 0)', offset: 0.70 },
+            { transform: 'translate3d(0, 105%, 0)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' })
+        );
+      } else if (variant === 'twin_chevrons') {
+        chLeft.style.display = 'block'; chRight.style.display = 'block';
+        activeAnims.push(
+          chLeft.animate([
+            { transform: 'translate3d(-115%, 0, 0) skewX(-12deg)', offset: 0 },
+            { transform: 'translate3d(0%, 0, 0) skewX(-12deg)', offset: 0.30, easing: smoothCurve },
+            { transform: 'translate3d(0%, 0, 0) skewX(-12deg)', offset: 0.70 },
+            { transform: 'translate3d(-115%, 0, 0) skewX(-12deg)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' }),
+          chRight.animate([
+            { transform: 'translate3d(115%, 0, 0) skewX(-12deg)', offset: 0 },
+            { transform: 'translate3d(0%, 0, 0) skewX(-12deg)', offset: 0.30, easing: smoothCurve },
+            { transform: 'translate3d(0%, 0, 0) skewX(-12deg)', offset: 0.70 },
+            { transform: 'translate3d(115%, 0, 0) skewX(-12deg)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' })
+        );
+      } else if (variant === 'obsidian_eclipse') {
+        ecVeil.style.display = 'block'; ecRing.style.display = 'block';
+        activeAnims.push(
+          ecVeil.animate([
+            { opacity: 0, offset: 0 },
+            { opacity: 1, offset: 0.32, easing: 'ease-out' },
+            { opacity: 1, offset: 0.68 },
+            { opacity: 0, offset: 1, easing: 'ease-in' }
+          ], { duration: dur, fill: 'forwards' }),
+          ecRing.animate([
+            { opacity: 0, transform: 'scale(0.72)', offset: 0 },
+            { opacity: 1, transform: 'scale(1)', offset: 0.35, easing: smoothCurve },
+            { opacity: 1, transform: 'scale(1.06)', offset: 0.68 },
+            { opacity: 0, transform: 'scale(1.22)', offset: 1, easing: 'ease-in' }
+          ], { duration: dur, fill: 'forwards' })
+        );
+      } else {
+        bCrimson.style.display = 'block'; bCore.style.display = 'block'; bGold.style.display = 'block';
+        activeAnims.push(
+          bCrimson.animate([
+            { transform: 'translate3d(-120%, 0, 0) skewX(-14deg)', offset: 0 },
+            { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.28, easing: smoothCurve },
+            { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.70 },
+            { transform: 'translate3d(120%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' }),
+          bCore.animate([
+            { transform: 'translate3d(-122%, 0, 0) skewX(-14deg)', offset: 0 },
+            { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.32, easing: smoothCurve },
+            { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.68 },
+            { transform: 'translate3d(122%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
+          ], { duration: dur, fill: 'forwards' }),
+          bGold.animate([
+            { transform: 'translate3d(-45vw, 0, 0) skewX(-14deg)', offset: 0 },
+            { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 0.56, easing: 'ease-out' },
+            { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 1 }
+          ], { duration: dur, fill: 'forwards' })
+        );
+      }
+
       activeAnims.push(
-        bCrimson.animate([
-          { transform: 'translate3d(-120%, 0, 0) skewX(-14deg)', offset: 0 },
-          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.28, easing: smoothCurve },
-          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.70 },
-          { transform: 'translate3d(120%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
-        ], { duration: dur, fill: 'forwards' }),
-        bCore.animate([
-          { transform: 'translate3d(-122%, 0, 0) skewX(-14deg)', offset: 0 },
-          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.32, easing: smoothCurve },
-          { transform: 'translate3d(0%, 0, 0) skewX(-14deg)', offset: 0.68 },
-          { transform: 'translate3d(122%, 0, 0) skewX(-14deg)', offset: 1, easing: smoothCurve }
-        ], { duration: dur, fill: 'forwards' }),
-        bGold.animate([
-          { transform: 'translate3d(-45vw, 0, 0) skewX(-14deg)', offset: 0 },
-          { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 0.56, easing: 'ease-out' },
-          { transform: 'translate3d(250vw, 0, 0) skewX(-14deg)', offset: 1 }
-        ], { duration: dur, fill: 'forwards' }),
         bLockup.animate([
           { opacity: 0, transform: 'translate3d(0, 12px, 0) scale(0.97)', offset: 0 },
           { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.985)', offset: 0.22 },

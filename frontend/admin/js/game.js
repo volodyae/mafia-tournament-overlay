@@ -459,7 +459,7 @@ function renderRoles() {
   }
 
   if (tBtnEl) tBtnEl.style.display = 'inline-flex';
-  rolesGrid.innerHTML = gameData.seating.map(seat => {
+  rolesGrid.innerHTML = '<div class="pl-cols-head"><span class="pl-cols-head-player">Игрок</span><span class="pl-cols-head-fouls">Фолы</span><span class="pl-cols-head-cards">Дисциплина</span></div>' + gameData.seating.map(seat => {
     const fouls = seat.fouls || 0;
     const out = seat.is_eliminated;
     const bars = Array.from({ length: 4 }, (_, i) =>
@@ -500,7 +500,7 @@ function renderRoles() {
       '<button class="pl-nom ' + (nominated ? 'active' : '') + ' ' + (outNow ? 'is-hidden' : '') + '" type="button" data-player-id="' + seat.player_id + '" title="Выставить / снять">Выст.</button>' +
       '<div class="pl-fouls" title="Фолы (0-4). Клик по полоскам +1, «−» убирает">' +
         '<div class="foul-bars foul-plus" data-player-id="' + seat.player_id + '">' + bars + '</div>' +
-        '<button class="foul-minus-btn foul-minus" type="button" data-player-id="' + seat.player_id + '">−</button>' +
+        '<button class="foul-minus-btn foul-minus" type="button" data-player-id="' + seat.player_id + '" title="Снять 1 фол">−1</button>' +
       '</div>' +
       '<button class="pl-more" type="button" data-position="' + seat.position + '" aria-label="Карточки и статус">' +
         '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>' +
