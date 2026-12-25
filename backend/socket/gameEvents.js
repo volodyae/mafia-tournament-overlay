@@ -1,6 +1,7 @@
 const { verifyActiveUserToken, hasGameAccess } = require('../middleware/auth');
 const pool = require('../config/database');
 const { updateTournamentYoutubeWatch, resolveVkVideoLiveBootstrap } = require('../utils/liveChatPoller');
+const { updateTournamentDonationWatch, emitDonationToTournament } = require('../utils/donationAlertsPoller');
 
 const obsBridgesByUser = new Map();
 const obsLastStatusByUser = new Map();
@@ -49,9 +50,11 @@ function setupGameEvents(io) {
       if (!tid) return;
       socket.join('scene_t_' + tid);
       try {
-        const r = await pool.query('SELECT scene_layouts FROM tournaments WHERE id = $1', [tid]);
+        const r = await pool.query('SELECT scene_layouts, overlay_settings FROM tournaments WHERE id = $1', [tid]);
         const ytUrl = r.rows[0]?.scene_layouts?.chat?.youtube_url || '';
         updateTournamentYoutubeWatch(io, tid, ytUrl);
+        const ov = r.rows[0]?.overlay_settings || {};
+        if (ov.da_token) updateTournamentDonationWatch(io, tid, ov.da_token, ov.da_enabled !== false);
       } catch (_) {}
     });
 
@@ -89,15 +92,31 @@ function setupGameEvents(io) {
       });
     });
 
+    socket.on('send_test_donation', (payload = {}) => {
+      if (!socket.user) return;
+      const tid = String(payload.tournamentId || '').trim();
+      if (!tid) return;
+      emitDonationToTournament(io, tid, {
+        username: payload.username || 'MafLegend_VIP',
+        amount: payload.amount || '1 500',
+        currency: payload.currency || 'BYN',
+        message: payload.message || 'Лучшему столу за красивую игру и точную проверку шерифа!',
+        isTest: true
+      });
+    });
+
     socket.on('trigger_stinger', (payload = {}) => {
       if (!socket.user) return;
       const tid = String(payload.tournamentId || '').trim();
+      const allowedVariants = ['diagonal_blade', 'camera_shutter', 'twin_chevrons', 'obsidian_eclipse'];
+      const variant = allowedVariants.includes(payload.variant) ? payload.variant : '';
       const packet = {
         tournamentId: tid,
         table: Number(payload.table) || 1,
         style: payload.style === 'day_night' ? 'day_night' : 'major',
-        durationMs: Number(payload.durationMs) || (payload.style === 'day_night' ? 560 : 1500),
-        cutMs: Number(payload.cutMs) || (payload.style === 'day_night' ? 250 : 700),
+        variant,
+        durationMs: Number(payload.durationMs) || (payload.style === 'day_night' ? 560 : 1200),
+        cutMs: Number(payload.cutMs) || (payload.style === 'day_night' ? 250 : 600),
         title: String(payload.title || '').slice(0, 90),
         subtitle: String(payload.subtitle || '').slice(0, 60),
         logoUrl: String(payload.logoUrl || '').slice(0, 500),

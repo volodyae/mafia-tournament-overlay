@@ -407,13 +407,19 @@ async function populateAvailablePlayersBySearch(query) {
         return;
     }
 
-playerSearchResults.innerHTML = availablePlayers.map(p => `
+playerSearchResults.innerHTML = availablePlayers.map(p => {
+    const ava = p.photo_url
+      ? `<img src="${UI.escapeHtml(p.photo_url)}" class="player-search-ava" alt="" onerror="this.style.display='none'">`
+      : `<span class="player-search-ava"><svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>`;
+    return `
     <div class="player-search-item" onclick="addPlayerToTournament('${p.id}')">
-        <div>
+        <div class="player-search-left">
+            ${ava}
             <span class="player-search-name">${UI.escapeHtml(p.nickname)}</span>
         </div>
-    </div>
-`).join('');
+        <span class="player-search-add-pill">+ Добавить</span>
+    </div>`;
+}).join('');
 
 }
 
@@ -1062,8 +1068,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const watermarkCheck = document.getElementById('ovResultsWatermark');
   const hideVigCheck = document.getElementById('ovHideVignette');
   const holidayCheck = document.getElementById('ovHolidayMode');
+  const daTokenInput = document.getElementById('ovDaToken');
+  const daEnabledCheck = document.getElementById('ovDaEnabled');
+  const daDurationInput = document.getElementById('ovDaDuration');
+  const testDonationBtn = document.getElementById('ovTestDonationBtn');
 
   const DEFAULTS = {
+    overlay_template: 'classic',
+    decor_pack: 'none',
     broadcast_lang: 'ru',
     red_color: '#C41E3A',
     sheriff_color: '#E5A93C',
@@ -1080,6 +1092,9 @@ document.addEventListener('DOMContentLoaded', () => {
     results_watermark: true,
     hide_vignette: false,
     holiday_mode: false,
+    da_token: '',
+    da_enabled: true,
+    da_duration_sec: 8,
     logo_url: ''
   };
 
@@ -1116,12 +1131,22 @@ document.addEventListener('DOMContentLoaded', () => {
     sheriffInput.value = state.sheriff_color;
     syncSwatches(sheriffRow, state.sheriff_color);
 
+    if (!state.decor_pack && state.holiday_mode) state.decor_pack = 'holiday';
     modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
       const key = seg.dataset.setting;
       seg.querySelectorAll('.cust-seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.val === state[key]);
       });
     });
+    modal.querySelectorAll('.cust-tpl-grid[data-setting]').forEach(grid => {
+      const key = grid.dataset.setting;
+      grid.querySelectorAll('.cust-tpl-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.val === (state[key] || 'classic'));
+      });
+    });
+    if (daTokenInput) daTokenInput.value = state.da_token || '';
+    if (daEnabledCheck) daEnabledCheck.checked = state.da_enabled !== false;
+    if (daDurationInput) daDurationInput.value = Number(state.da_duration_sec) || 8;
 
     frameCheck.checked = Boolean(state.portrait_frame);
     opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
@@ -1186,8 +1211,32 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!btn) return;
       const key = seg.dataset.setting;
       state[key] = btn.dataset.val;
+      if (key === 'decor_pack') state.holiday_mode = (btn.dataset.val === 'holiday');
       seg.querySelectorAll('.cust-seg-btn').forEach(b => b.classList.toggle('active', b === btn));
     });
+  });
+
+  modal.querySelectorAll('.cust-tpl-grid[data-setting]').forEach(grid => {
+    grid.addEventListener('click', (e) => {
+      const card = e.target.closest('.cust-tpl-card');
+      if (!card) return;
+      const key = grid.dataset.setting;
+      state[key] = card.dataset.val;
+      grid.querySelectorAll('.cust-tpl-card').forEach(c => c.classList.toggle('active', c === card));
+    });
+  });
+
+  testDonationBtn?.addEventListener('click', () => {
+    try {
+      const sock = window.io ? window.io((window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin, { auth: { token: API.getToken() } }) : null;
+      if (sock) {
+        sock.on('connect', () => {
+          sock.emit('send_test_donation', { tournamentId });
+          setTimeout(() => { try { sock.disconnect(); } catch (_) {} }, 1200);
+        });
+      }
+      UI.showToast('Тестовый донат отправлен в эфир');
+    } catch (_) {}
   });
 
   frameCheck.addEventListener('change', () => {
@@ -1291,7 +1340,10 @@ document.addEventListener('DOMContentLoaded', () => {
       state.logo_url = logoUrlInput.value.trim();
       state.results_watermark = watermarkCheck.checked;
       state.hide_vignette = hideVigCheck.checked;
-      if (holidayCheck) state.holiday_mode = holidayCheck.checked;
+      state.holiday_mode = (state.decor_pack === 'holiday');
+      if (daTokenInput) state.da_token = daTokenInput.value.trim();
+      if (daEnabledCheck) state.da_enabled = daEnabledCheck.checked;
+      if (daDurationInput) state.da_duration_sec = Math.max(4, Math.min(20, parseInt(daDurationInput.value, 10) || 8));
 
       const updated = await API.updateTournament(tournamentId, {
         overlay_theme: 'obsidian',
@@ -1508,10 +1560,9 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="game-card" data-stage="${isFin ? 'finals' : 'qual'}" data-table="${g.table_number}" data-round="${g.game_number}">
             <div class="game-card-head">
               <span class="game-title">ИГРА №${g.game_number}${isFin ? ' · ФИНАЛ' : ''}</span>
-              <span class="game-stage">СТОЛ ${g.table_number}</span>
+              ${tTables > 1 ? `<span class="game-stage">СТОЛ ${g.table_number}</span>` : ''}
             </div>
             <table class="slots-table">
-              <thead><tr><th style="width:32px;">№</th><th>Игрок</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
             ${restHtml}
@@ -1671,10 +1722,10 @@ document.addEventListener('DOMContentLoaded', () => {
   .p-step { display: flex; justify-content: space-between; border-bottom: 1px dashed #E5E7EB; padding: 2px 0; }
 
   @media print {
-    @page { size: A4; margin: 9mm; }
-    body { background: #FFFFFF; padding: 0; }
+    @page { size: A4; margin: 0; }
+    body { background: #FFFFFF; padding: 0; margin: 0; }
     .toolbar { display: none !important; }
-    .sheet { box-shadow: none; padding: 0; max-width: 100%; }
+    .sheet { box-shadow: none; padding: 10mm 11mm; max-width: 100%; }
   }
 </style>
 </head>
@@ -1714,11 +1765,6 @@ document.addEventListener('DOMContentLoaded', () => {
     <div class="doc-header">
       <div>
         <h1>${tName}</h1>
-        <div class="doc-sub">Система: ${sysName} · Игр (туров): ${totalG}${tTables > 1 ? ` · Столов: ${tTables}` : ''}${cutoff > 0 ? ` · Отсев после №${cutoff}` : ''}</div>
-      </div>
-      <div class="doc-meta">
-        <div>Участников: <b>${pStats.length}</b></div>
-        <div>Дата: ${dateStr}</div>
       </div>
     </div>
 

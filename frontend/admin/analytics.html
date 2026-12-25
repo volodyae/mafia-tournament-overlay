@@ -158,25 +158,6 @@
     const sortSelect = document.getElementById('sortPlayersSelect');
 
     async function init() {
-      const qTrn = new URLSearchParams(location.search).get('tournament') || localStorage.getItem('ml_analytics_trn') || '';
-      try {
-        tournaments = await API.getTournaments();
-        if (tournaments.length) {
-          trnSelect.innerHTML = tournaments.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-          if (qTrn && tournaments.some(t => t.id === qTrn)) trnSelect.value = qTrn;
-          await syncSelectedTournament();
-        } else {
-          trnSelect.innerHTML = '<option value="">Нет турниров</option>';
-        }
-      } catch (_) {}
-
-      const cached = await API.getCachedSeriesStats(urlInput.value.trim(), getFinalistsFilterId());
-      if (cached && Array.isArray(cached.players) && cached.players.length) {
-        currentData = cached;
-        selectedPlayerKey = cached.players[0].key;
-        renderAll();
-      }
-
       const tabDos = document.getElementById('stTabDossier');
       const tabAud = document.getElementById('stTabAudio');
       const paneDos = document.getElementById('studioPaneDossier');
@@ -194,6 +175,28 @@
       }
       tabDos?.addEventListener('click', () => showStudioSubtab('dossier'));
       tabAud?.addEventListener('click', () => showStudioSubtab('audio'));
+      if (location.hash === '#audio') showStudioSubtab('audio');
+
+      const qTrn = new URLSearchParams(location.search).get('tournament') || localStorage.getItem('ml_analytics_trn') || '';
+      try {
+        tournaments = await API.getTournaments();
+        if (tournaments.length) {
+          trnSelect.innerHTML = tournaments.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+          if (qTrn && tournaments.some(t => t.id === qTrn)) trnSelect.value = qTrn;
+          await syncSelectedTournament();
+        } else {
+          trnSelect.innerHTML = '<option value="">Нет турниров</option>';
+        }
+      } catch (_) {}
+
+      try {
+        const cached = await API.getSeriesSnapshot({ tournamentId: getFinalistsFilterId(), finalistsOnly: Boolean(finalistsChk?.checked) });
+        if (cached && Array.isArray(cached.players) && cached.players.length) {
+          currentData = cached;
+          selectedPlayerKey = cached.players[0].key;
+          renderAll();
+        }
+      } catch (_) {}
       if (location.hash === '#presets') setTimeout(() => window.MafLegendPresets && window.MafLegendPresets.open(), 120);
       if (location.hash === '#audio') setTimeout(() => showStudioSubtab('audio'), 60);
     }

@@ -1424,8 +1424,16 @@ body.is-night-split .info-block-right {
     transform: scale(0.82) !important;
     transform-origin: top right !important;
 }
+body.is-night-split[data-scene-tpl="network_bar"] .info-block-right {
+    display: none !important;
+}
 body.is-night-split .bottom-panel {
-    padding: 0 34px 16px !important;
+    padding: 0 34px 10px !important;
+}
+body.is-night-split .ml-donation-toast {
+    top: calc(var(--ns-top, 44px) + 68px) !important;
+    right: var(--ns-right, 578px) !important;
+    transform-origin: top right !important;
 }
         /* В сцене НОЧЬ экраны Итогов Игры и Турнирного Рейтинга строго вписаны в рамку игрового стола (не перекрывая Комментаторов и Чат)! */
         body.is-night-split .results-overlay {
@@ -1449,6 +1457,936 @@ body.is-night-split .bottom-panel {
             font-size: 124px;
             left: -10px;
             bottom: -18px;
+        }
+
+        /*
+        /* Верхний центр (30%..70%) 100% пуст; угловые блоки компактны; нижний ряд <= 216px */
+        .info-block-left { top: 8px; left: 16px; max-width: 540px; }
+        .top-info-row { gap: 18px; margin-bottom: 4px; min-height: 26px; }
+        .best-move-title, .nominees-title { font-size: 17px; }
+        .rounds-grid {
+            grid-template-columns: 32px repeat(var(--rounds-count, 6), 31px);
+            grid-auto-rows: 35px;
+            column-gap: 4px; row-gap: 4px;
+        }
+        .rounds-grid .rg-action { width: 32px; height: 35px; }
+        .rounds-grid .rg-cell { width: 31px; height: 35px; }
+        .info-block-right { top: 10px; right: 18px; gap: 12px; max-width: 520px; }
+        .series-name { font-size: calc(var(--series-size) * 0.82); }
+        .game-info { font-size: calc(var(--game-size) * 0.86); }
+        .tournament-logo { max-height: 54px; max-width: 146px; }
+
+        /* Компактная посадка нижнего ряда игроков без изменения пропорции портрета 3/3.25 */
+        .bottom-panel { padding: 0 22px 10px; gap: 10px; }
+        .player-card { width: calc((100% - 9 * 10px) / 10); }
+        .player-media { aspect-ratio: 3 / 3.25; }
+        .player-role-strip { height: 32px; }
+        .player-number { width: 27px; font-size: 17.5px; }
+        .role-badge { width: 31px; height: 39px; top: -8px; }
+
+        /* Скрываем структурные узлы новых шаблонов в Classic Pro */
+        .tpl-apex-pylon, .tpl-mono-top, .tpl-mono-foulbar, .tpl-console-hub { display: none; }
+
+        /* ===== CLEANED_LEGACY_TOP_BLOCKS_START ===== */
+        /*
+
+        /* --- ВЕРХНИЕ БЛОКИ: ШАБЛОН 2 (APEX TELEMETRY — F1 / LaLiga) --- */
+        body[data-tpl="apex"] .top-info-row {
+            background: linear-gradient(90deg, rgba(10,13,20,0.88) 0%, rgba(10,13,20,0.55) 75%, rgba(10,13,20,0) 100%);
+            border-left: 3.5px solid var(--red-main);
+            padding: 4px 18px 4px 10px;
+            clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+        }
+        body[data-tpl="apex"] .num-badge,
+        body[data-tpl="apex"] .voted-multi-container {
+            border-radius: 0 !important;
+            clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%) !important;
+            border-top: 2px solid rgba(255,255,255,0.55);
+        }
+        body[data-tpl="apex"] .rounds-grid .rg-head {
+            border-bottom: 2px solid rgba(var(--sheriff-rgb), 0.65);
+            font-weight: 800;
+            color: #F8FAFC;
+        }
+        body[data-tpl="apex"] .rounds-grid .rg-action {
+            background: rgba(10,13,20,0.78);
+            border-left: 2.5px solid var(--sheriff-main);
+            clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+        }
+
+        /* --- ВЕРХНИЕ БЛОКИ: ШАБЛОН 3 (CHAMBER MONOLITH — BLAST / Valorant) --- */
+        body[data-tpl="monolith"] .best-move,
+        body[data-tpl="monolith"] .nominees {
+            background: rgba(11, 14, 22, 0.82);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-top: 2px solid var(--red-main);
+            border-radius: 7px;
+            padding: 3px 10px 4px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.65);
+        }
+        body[data-tpl="monolith"] .nominees { border-top-color: var(--sheriff-main); }
+        body[data-tpl="monolith"] .num-badge {
+            border-radius: 5px !important;
+            clip-path: none !important;
+            background: rgba(12, 15, 24, 0.94) !important;
+            border: 1px solid rgba(255,255,255,0.18) !important;
+            border-top: 3.5px solid var(--red-main) !important;
+        }
+        body[data-tpl="monolith"] .num-badge.team-black {
+            border-top-color: #94A3B8 !important;
+        }
+        body[data-tpl="monolith"] .num-badge.team-sheriff {
+            border-top-color: var(--sheriff-main) !important;
+        }
+        body[data-tpl="monolith"] .num-badge.team-sheriff .num-badge-val {
+            color: var(--sheriff-main) !important;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.9) !important;
+        }
+        body[data-tpl="monolith"] .rounds-grid .rg-action {
+            background: rgba(12, 15, 24, 0.82);
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 6px;
+        }
+        body[data-tpl="monolith"] .info-block-right {
+            background: linear-gradient(180deg, rgba(15,19,30,0.90) 0%, rgba(9,12,19,0.95) 100%) !important;
+            border: 1px solid rgba(255,255,255,0.16) !important;
+            border-top: 3px solid var(--red-main) !important;
+            border-radius: 9px !important;
+            padding: 7px 16px !important;
+            box-shadow: 0 14px 32px rgba(0,0,0,0.78) !important;
+        }
+
+        /* --- ВЕРХНИЕ БЛОКИ: ШАБЛОН 4 (GRAND PRIX CONSOLE — UFC / PGL Championship) --- */
+        body[data-tpl="console"] .top-info-row {
+            border-bottom: 1.5px solid rgba(var(--sheriff-rgb), 0.55);
+            padding-bottom: 5px;
+            margin-bottom: 6px;
+        }
+        body[data-tpl="console"] .best-move-title,
+        body[data-tpl="console"] .nominees-title {
+            color: var(--sheriff-main);
+        }
+        body[data-tpl="console"] .num-badge {
+            border-radius: 0 !important;
+            clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px) !important;
+            box-shadow: inset 0 0 0 1.5px rgba(var(--sheriff-rgb), 0.55), 0 4px 10px rgba(0,0,0,0.85) !important;
+        }
+        body[data-tpl="console"] .rounds-grid .rg-head {
+            color: var(--sheriff-main);
+            font-weight: 800;
+        }
+        body[data-tpl="console"] .rounds-grid .rg-action {
+            background: radial-gradient(circle, rgba(30,36,52,0.88) 0%, rgba(11,14,22,0.92) 100%);
+            border: 1px solid rgba(var(--sheriff-rgb), 0.42);
+            clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+        }
+
+        /* =====================================================================
+           ШАБЛОН 2: APEX TELEMETRY (Formula 1 / LaLiga Broadcast System)
+           Крупный номер 01..10 на боковом пилоне + 4 LED фола + ПОЛНОЦВЕТНАЯ
+           скошенная плашка команды (мгновенное считывание роли!).
+           Левый верхний блок БЕЗ фона, чтобы не перекрывать стол и 4 слот.
+           ===================================================================== */
+        body[data-tpl="apex"] .bottom-panel { padding: 0 18px 10px; gap: 9px; }
+        body[data-tpl="apex"] .player-card { padding-left: 28px; }
+        body[data-tpl="apex"] .foul-dots, body[data-tpl="apex"] .player-number { display: none !important; }
+        body[data-tpl="apex"] .tpl-apex-pylon {
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            position: absolute; left: 0; bottom: 32px; width: 27px; height: 122px;
+            padding: 5px 2px 7px;
+            background: linear-gradient(180deg, rgba(14,18,28,0.94) 0%, rgba(7,9,15,0.98) 100%);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-top: 3px solid var(--red-main);
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 calc(100% - 8px));
+            box-shadow: 0 8px 20px rgba(0,0,0,0.82);
+            z-index: 5;
+        }
+        body[data-tpl="apex"] .tpl-apex-pylon.strip-black,
+        body[data-tpl="apex"] .tpl-apex-pylon.strip-don { border-top-color: #CBD5E1; }
+        body[data-tpl="apex"] .tpl-apex-pylon.strip-sheriff { border-top-color: var(--sheriff-main); }
+        body[data-tpl="apex"] .tpl-pylon-num {
+            font-family: var(--font-main); font-size: 19.5px; font-weight: 800;
+            letter-spacing: 0.01em; color: #FFFFFF; line-height: 1;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+        }
+        body[data-tpl="apex"] .tpl-pylon-fouls {
+            display: flex; flex-direction: column; gap: 4px; width: 13px;
+        }
+        body[data-tpl="apex"] .tpl-pylon-fouls .tpl-foul-seg {
+            display: block; width: 100%; height: 5px; border-radius: 1px;
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.10);
+        }
+        body[data-tpl="apex"] .tpl-pylon-fouls .tpl-foul-seg.is-lit {
+            background: #FF3B5C;
+            border-color: #FFA3B3;
+            box-shadow: 0 0 8px rgba(255,59,92,0.95);
+        }
+        /* Полноцветная скошенная плашка команды (Красные — красная, Мафия — обсидиан, Дон — Платина/Оникс!) */
+        body[data-tpl="apex"] .player-role-strip {
+            margin-left: -28px; width: calc(100% + 28px); height: 32px;
+            border-radius: 0 !important;
+            clip-path: polygon(7px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+            border-top: 1.5px solid rgba(255,255,255,0.28);
+            box-shadow: 0 10px 24px rgba(0,0,0,0.86);
+        }
+        body[data-tpl="apex"] .player-info-content { padding: 0 12px; justify-content: center; }
+        body[data-tpl="apex"] .player-nickname-text { text-align: center; letter-spacing: 0.04em; }
+        body[data-tpl="apex"] .elimination-icon { left: 30px; top: -10px; }
+        body[data-tpl="apex"] .role-badge {
+            top: 0px; right: 0px; width: 30px; height: 34px; border-radius: 0;
+            clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+        }
+        body[data-tpl="apex"] .info-block-left { background: transparent !important; border: none !important; padding: 0 !important; clip-path: none !important; }
+        body[data-tpl="apex"] .info-block-right {
+            background: linear-gradient(90deg, rgba(9,12,19,0.0) 0%, rgba(12,16,25,0.88) 32%, rgba(12,16,25,0.95) 100%);
+            border-right: 3.5px solid var(--sheriff-main);
+            padding: 6px 14px 6px 24px;
+            clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+        }
+
+        /* =====================================================================
+           ШАБЛОН 3: CHAMBER MONOLITH (BLAST Premier / Valorant Champions)
+           Стеклянные капсулы с цветной шиной роли, непересекающейся иконкой
+           выбытия по центру сверху и прозрачным левым верхним блоком.
+           ===================================================================== */
+        body[data-tpl="monolith"] .bottom-panel { padding: 0 20px 10px; gap: 10px; }
+        body[data-tpl="monolith"] .foul-dots, body[data-tpl="monolith"] .player-number { display: none !important; }
+        body[data-tpl="monolith"] .player-card {
+            background: linear-gradient(180deg, rgba(15,19,30,0.42) 0%, rgba(9,12,19,0.88) 100%);
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 14px 30px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.18);
+        }
+        body[data-tpl="monolith"] .player-media {
+            clip-path: inset(0px 0px 0px 0px);
+        }
+        body[data-tpl="monolith"] .tpl-mono-top {
+            display: flex; align-items: center; justify-content: space-between;
+            position: absolute; top: 0; left: 0; right: 0; height: 34px;
+            padding: 6px 9px 0;
+            z-index: 4; pointer-events: none;
+        }
+        body[data-tpl="monolith"] .tpl-mono-top::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: var(--red-main);
+        }
+        body[data-tpl="monolith"] .tpl-mono-top.strip-black::before,
+        body[data-tpl="monolith"] .tpl-mono-top.strip-don::before { background: #94A3B8; }
+        body[data-tpl="monolith"] .tpl-mono-top.strip-sheriff::before { background: var(--sheriff-main); }
+        body[data-tpl="monolith"] .tpl-mono-num {
+            font-family: var(--font-main); font-size: 21px; font-weight: 800;
+            line-height: 1; color: #FFFFFF;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+        }
+        /* Иконка выбытия строго по центру сверху между номером 01 и бейджем роли — ноль наездов и обрезок! */
+        body[data-tpl="monolith"] .elimination-icon {
+            top: 5px; left: 50%; transform: translateX(-50%);
+            width: 28px; height: 28px;
+            background: rgba(8, 10, 16, 0.82);
+            border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 6px;
+            padding: 3px;
+        }
+        body[data-tpl="monolith"] .elimination-icon svg,
+        body[data-tpl="monolith"] .elimination-icon .ov-ic { width: 20px; height: 20px; }
+        body[data-tpl="monolith"] .role-badge {
+            top: 5px; right: 6px; width: 28px; height: 30px; font-size: 18px;
+            border-radius: 6px;
+        }
+        /* Полноцветная шина команды (Красные/Чёрные/Платина считываются сразу!) */
+        body[data-tpl="monolith"] .player-role-strip {
+            height: 30px; border-radius: 0 !important;
+            border-top: 1px solid rgba(255,255,255,0.22);
+            box-shadow: none;
+        }
+        body[data-tpl="monolith"] .player-role-strip-inner { opacity: 1; }
+        body[data-tpl="monolith"] .player-info-content { padding: 0 6px; justify-content: center; }
+        body[data-tpl="monolith"] .tpl-mono-foulbar {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+            padding: 3px 6px 4px; background: #06080D;
+        }
+        body[data-tpl="monolith"] .tpl-mono-foulbar .tpl-foul-seg {
+            height: 4px; border-radius: 1px; background: rgba(255,255,255,0.13);
+        }
+        body[data-tpl="monolith"] .tpl-mono-foulbar .tpl-foul-seg.is-lit {
+            background: #FF3B5C;
+            box-shadow: 0 0 7px rgba(255,59,92,0.95);
+        }
+        body[data-tpl="monolith"] .info-block-left { background: transparent !important; border: none !important; padding: 0 !important; backdrop-filter: none !important; }
+        body[data-tpl="monolith"] .info-block-right {
+            background: rgba(11, 14, 22, 0.82);
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 9px;
+            padding: 6px 14px;
+        }
+
+        /* =====================================================================
+           ШАБЛОН 4: GRAND PRIX CONSOLE (UFC / PGL / Premier League)
+           Двухкрылый подиум без проваливания убитых карточек сквозь консоль,
+           чёткие секции ролей, медальоны слотов на одной линии и ЖК выше медальона.
+           ===================================================================== */
+        body[data-tpl="console"] .bottom-panel {
+            padding: 0 22px 10px;
+            gap: 7px;
+            align-items: flex-end;
+        }
+        body[data-tpl="console"] .bottom-panel::before {
+            content: '';
+            position: absolute;
+            left: 14px; right: 14px; bottom: 6px;
+            height: 40px;
+            background: linear-gradient(180deg, #141824 0%, #090B11 100%);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-top: 2px solid var(--sheriff-main);
+            border-radius: 8px;
+            box-shadow: 0 14px 36px rgba(0,0,0,0.94);
+            z-index: 1;
+            pointer-events: none;
+        }
+        body[data-tpl="console"] .player-card {
+            width: calc((100% - 58px - 8 * 7px) / 10);
+            z-index: 2;
+        }
+        /* КРИТИЧНО: у выбывших в Консоли садится и сереет ТОЛЬКО портрет, а сама ячейка консоли и медальон стоят ровно на одной линии! */
+        body[data-tpl="console"] .player-card.eliminated {
+            transform: none !important;
+            opacity: 1 !important;
+            filter: none !important;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-media {
+            transform: translateY(8px);
+            opacity: 0.40;
+            filter: grayscale(0.88) contrast(0.95);
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-nickname-text {
+            opacity: 0.52;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-role-strip {
+            filter: saturate(0.35) brightness(0.72);
+        }
+        /* Центральный герб между 5 и 6 слотами */
+        body[data-tpl="console"] .tpl-console-hub {
+            display: flex; align-items: center; justify-content: center;
+            width: 50px; height: 50px; flex-shrink: 0;
+            margin: 0 2px -1px;
+            z-index: 6;
+        }
+        body[data-tpl="console"] .tpl-console-shield {
+            width: 46px; height: 50px;
+            background: radial-gradient(circle at 50% 35%, #242A3D 0%, #0A0D14 100%);
+            border: 2px solid var(--sheriff-main);
+            clip-path: polygon(50% 0%, 100% 18%, 100% 74%, 50% 100%, 0% 74%, 0% 18%);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 22px rgba(0,0,0,0.95);
+            color: var(--sheriff-main); font-family: var(--font-main); font-weight: 800; font-size: 16px;
+        }
+        body[data-tpl="console"] .tpl-console-shield img {
+            width: 74%; height: 74%; object-fit: contain;
+        }
+        /* Каждая ячейка внутри консоли сохраняет читаемый цвет команды (Красная/Чёрная/Платина Дона) */
+        body[data-tpl="console"] .player-role-strip {
+            height: 32px;
+            border-radius: 5px !important;
+            overflow: visible !important;
+            border: 1px solid rgba(255,255,255,0.16);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.65) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner {
+            border-radius: 4px;
+        }
+        body[data-tpl="console"] .player-info-content {
+            padding: 3px 6px 0;
+            justify-content: center;
+        }
+        /* Медальон слота стоит поверх верхнего ребра консоли ровно по центру */
+        body[data-tpl="console"] .player-number {
+            position: absolute;
+            top: -13px; left: 50%; transform: translateX(-50%);
+            width: 26px; height: 19px;
+            background: linear-gradient(180deg, #23293B 0%, #0B0E16 100%);
+            border: 1.5px solid var(--sheriff-main);
+            border-radius: 4px;
+            font-size: 13.5px; font-weight: 800; line-height: 1; color: var(--sheriff-main);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.95);
+            z-index: 7;
+        }
+        body[data-tpl="console"] .player-nickname-text {
+            padding-top: 2px; font-size: calc(var(--nick-size) * 0.92);
+        }
+        /* Поднимаем ЖК/КК и точки фолов чуть выше, чтобы они не касались медальона номера */
+        body[data-tpl="console"] .player-card-badge { bottom: 14px; right: 5px; z-index: 8; }
+        body[data-tpl="console"] .foul-dots { bottom: 14px; left: 7px; transform: none; }
+        body[data-tpl="console"] .info-block-left { background: transparent !important; border: none !important; padding: 0 !important; }
+        body[data-tpl="console"] .info-block-right {
+            background: linear-gradient(180deg, rgba(16,20,30,0.90) 0%, rgba(9,11,18,0.95) 100%);
+            border: 1px solid rgba(255,255,255,0.14);
+            border-bottom: 2px solid var(--sheriff-main);
+            border-radius: 7px;
+            padding: 6px 14px;
+        }
+
+        */
+        /* ===== ARCHIVE_OLD_TPL_END ===== */
+
+        /* ==========================================================================
+           ЭЛИТАРНАЯ ЭФИРНАЯ ГЕОМЕТРИЯ v48 (MOBILE-FIRST · НОЛЬ ВИЗУАЛЬНОГО ШУМА)
+           - Верхний центр (30%..70%) 100% открыт (головы 5 и 6 слотов свободны)
+           - Нейтральная обсидианово-платиновая рама: цвет ТОЛЬКО у игровых ролей!
+           - 100% читаемость со смартфона: сплошные чипы ходов, крупные слоты и ники
+           ========================================================================== */
+        .tpl-apex-pylon, .tpl-mono-top, .tpl-mono-foulbar, .tpl-console-hub { display: none; }
+
+        /* Базовая компактная посадка для всех 4 шаблонов */
+        .info-block-left { top: 10px; left: 18px; background: transparent !important; border: none !important; padding: 0 !important; }
+        .top-info-row { gap: 18px; margin-bottom: 6px; min-height: 28px; }
+        .best-move-title, .nominees-title {
+            font-size: 17.5px; color: rgba(244, 244, 246, 0.92);
+            text-shadow: 0 2px 8px rgba(0,0,0,0.95);
+        }
+        .rounds-grid {
+            grid-template-columns: 32px repeat(var(--rounds-count, 6), 31px);
+            grid-auto-rows: 35px;
+            column-gap: 4px; row-gap: 4px;
+        }
+        .rounds-grid .rg-action { width: 32px; height: 35px; }
+        .rounds-grid .rg-cell { width: 31px; height: 35px; }
+        .info-block-right { top: 12px; right: 20px; gap: 12px; }
+        .series-name { font-size: calc(var(--series-size) * 0.84); }
+        .game-info { font-size: calc(var(--game-size) * 0.88); color: rgba(226, 232, 240, 0.88); }
+        .tournament-logo { max-height: 54px; max-width: 146px; }
+
+        .bottom-panel { padding: 0 20px 12px; gap: 9px; }
+        .player-card { width: calc((100% - 9 * 9px) / 10); }
+        .player-media { aspect-ratio: 3 / 3.25; }
+        .player-role-strip { height: 34px; }
+        .player-number { width: 29px; font-size: 19px; font-weight: 700; }
+        .player-nickname-text { text-shadow: 0 2px 6px rgba(0,0,0,0.92); }
+        .role-badge { width: 31px; height: 38px; top: -7px; }
+
+        /* ==========================================================================
+           ШАБЛОН 2: APEX SLANT (Premier League / F1 Dynamic Slant -12°)
+           Чистая стремительная геометрия без пёстрых линий и без мусорных заборов.
+           ========================================================================== */
+        body[data-tpl="apex"] .player-role-strip {
+            height: 34px;
+            border-radius: 0 !important;
+            clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%) !important;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.26);
+        }
+        body[data-tpl="apex"] .player-number {
+            width: 32px;
+            padding-left: 4px;
+            background: rgba(0, 0, 0, 0.38);
+            border-right: 1px solid rgba(255, 255, 255, 0.20);
+            font-size: 19.5px; font-weight: 800; color: #FFFFFF;
+        }
+        body[data-tpl="apex"] .role-badge {
+            top: -5px; right: 2px; border-radius: 0;
+            clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+        }
+        body[data-tpl="apex"] .num-badge,
+        body[data-tpl="apex"] .voted-multi-container {
+            border-radius: 0 !important;
+            clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%) !important;
+        }
+        body[data-tpl="apex"] .info-block-right {
+            background: linear-gradient(90deg, rgba(9,11,16,0.0) 0%, rgba(9,11,16,0.84) 30%, rgba(9,11,16,0.94) 100%);
+            border-right: 3px solid rgba(244, 244, 246, 0.78);
+            padding: 6px 16px 6px 26px;
+            clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+        }
+
+        /* ==========================================================================
+           ШАБЛОН 3: STUDIO CAPSULE (BLAST / Valorant Clean Glass)
+           Матовые графитовые капсулы с крупным номером в углу, чистой шиной команды
+           и полноцветными читаемыми чипами ходов сверху.
+           ========================================================================== */
+        body[data-tpl="monolith"] .player-number { display: none !important; }
+        body[data-tpl="monolith"] .player-card {
+            background: linear-gradient(180deg, rgba(14,17,25,0.40) 0%, rgba(9,11,17,0.88) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 14px 30px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,255,255,0.16);
+        }
+        body[data-tpl="monolith"] .player-media { clip-path: inset(0px 0px 0px 0px); }
+        body[data-tpl="monolith"] .tpl-mono-top {
+            display: flex; align-items: center;
+            position: absolute; top: 6px; left: 9px;
+            z-index: 4; pointer-events: none;
+        }
+        body[data-tpl="monolith"] .tpl-mono-num {
+            font-family: var(--font-main); font-size: 21px; font-weight: 800;
+            line-height: 1; color: #FFFFFF;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.98);
+        }
+        /* Иконка выбытия аккуратно по центру сверху — не задевает ни номер, ни роль */
+        body[data-tpl="monolith"] .elimination-icon {
+            top: 6px; left: 50%; transform: translateX(-50%);
+            width: 28px; height: 28px;
+            background: rgba(8, 10, 15, 0.78);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 7px; padding: 3px;
+        }
+        body[data-tpl="monolith"] .elimination-icon svg,
+        body[data-tpl="monolith"] .elimination-icon .ov-ic { width: 20px; height: 20px; }
+        body[data-tpl="monolith"] .role-badge {
+            top: 6px; right: 6px; width: 28px; height: 30px; font-size: 18px; border-radius: 6px;
+        }
+        body[data-tpl="monolith"] .player-role-strip {
+            height: 33px; border-radius: 0 !important;
+            border-top: 1px solid rgba(255,255,255,0.20);
+            box-shadow: none;
+        }
+        body[data-tpl="monolith"] .player-info-content { padding: 0 8px; justify-content: center; }
+        body[data-tpl="monolith"] .foul-dots { bottom: 6px; left: 8px; }
+        body[data-tpl="monolith"] .num-badge { border-radius: 6px !important; }
+        body[data-tpl="monolith"] .best-move,
+        body[data-tpl="monolith"] .nominees {
+            background: rgba(10, 12, 18, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 3px 10px;
+        }
+        body[data-tpl="monolith"] .info-block-right {
+            background: rgba(10, 12, 18, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 7px 15px;
+        }
+
+        /* Архивно заменяем блок Шаблона 4 и плашки доната ниже */
+        /*
+           Два монолитных тёмных крыла (1-5 и 6-10) с центральным щитом турнира.
+           100% контрастный белый текст на глубоком тёмном/рубиновом фоне, ноль
+           белого свечения ::after, крупный номер слева от ника!
+           ========================================================================== */
+        body[data-tpl="console"] .bottom-panel {
+            padding: 0 22px 12px;
+            gap: 0;
+            align-items: flex-end;
+        }
+        body[data-tpl="console"] .bottom-panel::before {
+            content: '';
+            position: absolute;
+            left: 20px; right: 20px; bottom: 10px;
+            height: 38px;
+            background: #080A0F;
+            border: 1px solid rgba(255, 255, 255, 0.20);
+            border-radius: 7px;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.95);
+            z-index: 1;
+            pointer-events: none;
+        }
+        /* ПОЛНОЕ отключение белого блика ::after, чтобы ники были кристально белыми на тёмном! */
+        body[data-tpl="console"] .player-role-strip::after {
+            content: none !important;
+            display: none !important;
+            opacity: 0 !important;
+        }
+        body[data-tpl="console"] .player-card {
+            width: calc((100% - 56px) / 10);
+            z-index: 2;
+        }
+        body[data-tpl="console"] .player-media {
+            width: calc(100% - 8px);
+            margin: 0 auto;
+        }
+        /* Выбывшие игроки не проваливаются сквозь консоль */
+        body[data-tpl="console"] .player-card.eliminated {
+            transform: none !important; opacity: 1 !important; filter: none !important;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-media {
+            transform: translateY(7px); opacity: 0.38; filter: grayscale(0.88) contrast(0.95);
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-info-content {
+            opacity: 0.45;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-role-strip-inner {
+            filter: saturate(0.25) brightness(0.55);
+        }
+        /* Центральный геральдический щит турнира между 5 и 6 слотами */
+        body[data-tpl="console"] .tpl-console-hub {
+            display: flex; align-items: center; justify-content: center;
+            width: 56px; height: 48px; flex-shrink: 0;
+            margin: 0 0 -3px;
+            z-index: 8;
+        }
+        body[data-tpl="console"] .tpl-console-shield {
+            width: 48px; height: 50px;
+            background: radial-gradient(circle at 50% 30%, #1F2433 0%, #090B10 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.38);
+            clip-path: polygon(50% 0%, 100% 18%, 100% 74%, 50% 100%, 0% 74%, 0% 18%);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 26px rgba(0,0,0,0.98);
+            color: #F4F4F6; font-family: var(--font-main); font-weight: 800; font-size: 16px;
+        }
+        body[data-tpl="console"] .tpl-console-shield img {
+            width: 74%; height: 74%; object-fit: contain;
+        }
+        /* Секции консоли: состыкованные, тёмно-контрастные, с чёткой перегородкой */
+        body[data-tpl="console"] .player-role-strip {
+            margin-top: 0 !important;
+            height: 36px;
+            border-radius: 0 !important;
+            clip-path: none !important;
+            overflow: hidden !important;
+            background: #0B0D13 !important;
+            border-top: 2px solid rgba(255, 255, 255, 0.24);
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: none !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="1"] .player-role-strip {
+            border-top-left-radius: 6px !important; border-bottom-left-radius: 6px !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="10"] .player-role-strip {
+            border-right: none;
+            border-top-right-radius: 6px !important; border-bottom-right-radius: 6px !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="5"] .player-role-strip { border-right: none; }
+        /* Насыщенный глубокий фон роли (высочайший контраст под белые буквы!) */
+        body[data-tpl="console"] .player-role-strip-inner.strip-red {
+            background: linear-gradient(180deg, var(--red-main) 0%, var(--red-dark) 100%) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-black {
+            background: linear-gradient(180deg, #181B24 0%, #090B10 100%) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-don {
+            background: linear-gradient(180deg, var(--don-main) 0%, var(--don-dark) 100%) !important;
+        }
+        body[data-tpl="console"] .player-info-content {
+            padding: 0 7px 0 0;
+            justify-content: flex-start;
+        }
+        body[data-tpl="console"] .player-number {
+            position: static;
+            transform: none;
+            width: 28px; height: 100%;
+            background: rgba(0, 0, 0, 0.34);
+            border: none;
+            border-right: 1px solid rgba(255, 255, 255, 0.15);
+            font-size: 18.5px; font-weight: 800; color: #FFFFFF;
+            box-shadow: none;
+        }
+        body[data-tpl="console"] .player-nickname-text {
+            font-size: var(--nick-size);
+            color: #FFFFFF;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96);
+        }
+        body[data-tpl="console"] .role-badge { right: 6px; top: -6px; }
+        body[data-tpl="console"] .elimination-icon { left: 6px; top: -8px; }
+        body[data-tpl="console"] .foul-dots { bottom: 6px; left: 8px; transform: none; }
+        body[data-tpl="console"] .player-card-badge { bottom: 6px; right: 6px; }
+        body[data-tpl="console"] .info-block-right {
+            background: linear-gradient(180deg, rgba(16,19,27,0.92) 0%, rgba(8,10,15,0.96) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            border-radius: 7px !important;
+            padding: 7px 16px !important;
+        }
+
+        */
+
+        /* Архив старого консольного блока */
+        /*
+           100% единый архитектурный язык СВЕРХУ и СНИЗУ:
+           - Срезанные под 45° титановые фаски (chamfered octagon) и у консоли,
+             и у верхних блоков ЛХ / Выставлены / Турнир
+           - Никаких оранжевых обводок (золото принадлежит ТОЛЬКО Шерифу!)
+           - Гранёные центральные платиновые шильды номеров 1..10 на ребре консоли
+           ========================================================================== */
+        body[data-tpl="console"] .bottom-panel {
+            padding: 0 22px 12px;
+            gap: 0;
+            align-items: flex-end;
+        }
+        /* Цельное литое шасси под крыльями с 45° срезанными фасками и платиновым рельсом */
+        body[data-tpl="console"] .bottom-panel::before {
+            content: '';
+            position: absolute;
+            left: 18px; right: 18px; bottom: 9px;
+            height: 41px;
+            background: #07090E;
+            border: 1px solid rgba(226, 232, 240, 0.28);
+            border-top: 2px solid rgba(244, 244, 246, 0.65);
+            clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 10px);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.96);
+            z-index: 1;
+            pointer-events: none;
+        }
+        /* Полный запрет белого блика ::after (кристальная читаемость ников!) */
+        body[data-tpl="console"] .player-role-strip::after {
+            content: none !important; display: none !important; opacity: 0 !important;
+        }
+        body[data-tpl="console"] .player-card {
+            width: calc((100% - 62px) / 10);
+            z-index: 2;
+        }
+        body[data-tpl="console"] .player-media {
+            width: calc(100% - 8px);
+            margin: 0 auto;
+        }
+        body[data-tpl="console"] .player-card.eliminated {
+            transform: none !important; opacity: 1 !important; filter: none !important;
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-media {
+            transform: translateY(7px); opacity: 0.38; filter: grayscale(0.88) contrast(0.95);
+        }
+        body[data-tpl="console"] .player-card.eliminated .player-nickname-text { opacity: 0.45; }
+        body[data-tpl="console"] .player-card.eliminated .player-number { opacity: 0.55; }
+        body[data-tpl="console"] .player-card.eliminated .player-role-strip-inner { filter: saturate(0.25) brightness(0.52); }
+
+        /* Центральный геральдический щит между Крылом 1-5 и Крылом 6-10 */
+        body[data-tpl="console"] .tpl-console-hub {
+            display: flex; align-items: center; justify-content: center;
+            width: 62px; height: 50px; flex-shrink: 0;
+            margin: 0 0 -3px;
+            z-index: 8;
+        }
+        body[data-tpl="console"] .tpl-console-shield {
+            width: 50px; height: 52px;
+            background: radial-gradient(circle at 50% 30%, #222838 0%, #080A10 100%);
+            border: 2px solid rgba(244, 244, 246, 0.72);
+            clip-path: polygon(50% 0%, 100% 18%, 100% 74%, 50% 100%, 0% 74%, 0% 18%);
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 10px 26px rgba(0,0,0,0.98);
+            color: #F8FAFC; font-family: var(--font-main); font-weight: 800; font-size: 16px;
+        }
+        body[data-tpl="console"] .tpl-console-shield img { width: 74%; height: 74%; object-fit: contain; }
+
+        /* Секции консоли: состыкованные ячейки с благородным цветом роли и верхним рельсом */
+        body[data-tpl="console"] .player-role-strip {
+            margin-top: 0 !important;
+            height: 35px;
+            border-radius: 0 !important;
+            clip-path: none !important;
+            overflow: visible !important;
+            background: #0A0C12 !important;
+            border-top: 2px solid rgba(244, 244, 246, 0.48);
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: none !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="1"] .player-role-strip {
+            clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px) !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="10"] .player-role-strip {
+            border-right: none;
+            clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%) !important;
+        }
+        body[data-tpl="console"] .player-card[data-position="5"] .player-role-strip { border-right: none; }
+        body[data-tpl="console"] .player-role-strip-inner.strip-red {
+            background: linear-gradient(180deg, var(--red-main) 0%, var(--red-dark) 100%) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-black {
+            background: linear-gradient(180deg, #171A24 0%, #080A0F 100%) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-don {
+            background: linear-gradient(180deg, var(--don-main) 0%, var(--don-dark) 100%) !important;
+        }
+
+        /* Главная фишка Консоли: гранёный платиновый шильд номера по центру верхнего ребра! */
+        body[data-tpl="console"] .player-info-content {
+            padding: 6px 6px 0;
+            justify-content: center;
+        }
+        body[data-tpl="console"] .player-number {
+            position: absolute;
+            top: -12px; left: 50%; transform: translateX(-50%);
+            width: 30px; height: 19px;
+            background: linear-gradient(180deg, #1E2331 0%, #090B11 100%);
+            border: 1.5px solid rgba(244, 244, 246, 0.72);
+            border-radius: 0 !important;
+            clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 5px 100%, 0 50%) !important;
+            font-size: 14px; font-weight: 800; line-height: 1; color: #FFFFFF;
+            padding: 0 !important;
+            z-index: 9;
+        }
+        body[data-tpl="console"] .player-nickname-text {
+            font-size: calc(var(--nick-size) * 0.94);
+            color: #FFFFFF;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98);
+            text-align: center;
+        }
+        body[data-tpl="console"] .foul-dots { bottom: 13px; left: 7px; transform: none; }
+        body[data-tpl="console"] .player-card-badge { bottom: 13px; right: 6px; z-index: 8; }
+
+        /* ВЕРХНИЕ БЛОКИ КОНСОЛИ — 100% МЭТЧ С НИЖНЕЙ ДЕКОЙ (45° фаска + платиновый рельс, ноль оранжевого!) */
+        body[data-tpl="console"] .best-move,
+        body[data-tpl="console"] .nominees {
+            background: linear-gradient(180deg, rgba(18, 22, 32, 0.92) 0%, rgba(8, 10, 16, 0.96) 100%);
+            border: 1px solid rgba(226, 232, 240, 0.24);
+            border-top: 2px solid rgba(244, 244, 246, 0.65);
+            padding: 4px 12px;
+            clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+        }
+        body[data-tpl="console"] .num-badge,
+        body[data-tpl="console"] .voted-multi-container {
+            border-radius: 0 !important;
+            clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px) !important;
+        }
+        body[data-tpl="console"] .rounds-grid .rg-action {
+            background: rgba(12, 15, 23, 0.85);
+            border: 1px solid rgba(226, 232, 240, 0.22);
+            clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+        }
+        body[data-tpl="console"] .info-block-right {
+            background: linear-gradient(180deg, rgba(18, 22, 32, 0.94) 0%, rgba(8, 10, 16, 0.98) 100%) !important;
+            border: 1px solid rgba(226, 232, 240, 0.28) !important;
+            border-top: 2px solid rgba(244, 244, 246, 0.68) !important;
+            border-radius: 0 !important;
+            clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+            padding: 8px 18px !important;
+        }
+        body[data-tpl="console"] .game-live-bar {
+            background: #F4F4F6 !important;
+            box-shadow: 0 0 8px rgba(255,255,255,0.5) !important;
+        }
+
+        */
+
+        /* ==========================================================================
+           ШАБЛОН 4: ROYAL EDITORIAL (Triton Super High Roller / Sky Sports Luxury)
+           Сдержанный телевизионный люкс без «колбасы» и без обрезанных цифр:
+           - Матово-угольная плашка имени (#0B0E15) с кристально белым ником
+           - Насыщенный цветовой блок номера слота слева (мгновенно читается роль!)
+           - Тонкая светящаяся нижняя линия команды (2.5 px)
+           - Чистые воздушные верхние блоки без лишних коробок и рамок
+           ========================================================================== */
+        body[data-tpl="console"] .tpl-console-hub { display: none !important; }
+        body[data-tpl="console"] .bottom-panel {
+            padding: 0 20px 12px;
+            gap: 10px;
+        }
+        body[data-tpl="console"] .bottom-panel::before,
+        body[data-tpl="console"] .bottom-panel::after {
+            display: none !important;
+            content: none !important;
+        }
+        body[data-tpl="console"] .player-card {
+            width: calc((100% - 9 * 10px) / 10);
+        }
+        /* Смягчаем подстветку за спиной, чтобы акцент был на портрете и чётком блоке слота */
+        body[data-tpl="console"] .player-role-gradient { height: 115px; opacity: 0.50; }
+        body[data-tpl="console"] .player-role-strip {
+            height: 35px;
+            border-radius: 5px !important;
+            clip-path: none !important;
+            overflow: hidden !important;
+            background: linear-gradient(180deg, #131722 0%, #090B10 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85) !important;
+        }
+        /* Тонкая нижняя струна цвета команды во всю ширину карточки */
+        body[data-tpl="console"] .player-role-strip-inner {
+            position: absolute;
+            left: 0; right: 0; bottom: 0; top: auto;
+            height: 3px !important;
+            z-index: 5;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-black {
+            background: linear-gradient(90deg, #64748B 0%, #334155 100%) !important;
+        }
+        body[data-tpl="console"] .player-role-strip-inner.strip-don {
+            background: linear-gradient(90deg, #E2E8F0 0%, #64748B 100%) !important;
+        }
+        body[data-tpl="console"] .player-info-gradient { display: none !important; }
+        body[data-tpl="console"] .player-info-content {
+            padding: 0 8px 2px 0;
+            justify-content: flex-start;
+        }
+        /* Контрастный цветовой квадрат номера слота слева — 100% читаемость роли и номера с телефона! */
+        body[data-tpl="console"] .player-number {
+            position: relative;
+            top: auto; left: auto; transform: none;
+            width: 32px; height: 100%;
+            border-radius: 0 !important;
+            clip-path: none !important;
+            border: none;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+            font-size: 19.5px; font-weight: 800; color: #FFFFFF;
+            background: linear-gradient(180deg, var(--red-main) 0%, var(--red-dark) 100%);
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+        }
+        body[data-tpl="console"] .player-card.role-cls-strip-black .player-number {
+            background: linear-gradient(180deg, #272D3D 0%, #11141D 100%);
+            color: #E2E8F0;
+        }
+        body[data-tpl="console"] .player-card.role-cls-strip-don .player-number {
+            background: linear-gradient(180deg, #3B4256 0%, #171B26 100%);
+            color: #FFFFFF;
+        }
+        body[data-tpl="console"] .player-card.role-cls-strip-sheriff .player-number {
+            background: linear-gradient(180deg, var(--sheriff-main) 0%, var(--sheriff-dark) 100%);
+            color: #111318;
+            text-shadow: none;
+        }
+        body[data-tpl="console"] .player-nickname-text {
+            font-size: var(--nick-size);
+            color: #F8FAFC;
+            letter-spacing: 0.025em;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+        }
+        body[data-tpl="console"] .role-badge {
+            border-radius: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        /* Верхние блоки в стиле Royal Editorial — никаких грубых коробок вокруг ЛХ, чистая типографика и тонкий вертикальный платиновый штрих справа */
+        body[data-tpl="console"] .num-badge {
+            border-radius: 4px !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.82), inset 0 0 0 1px rgba(255,255,255,0.20) !important;
+        }
+        body[data-tpl="console"] .info-block-right {
+            background: linear-gradient(90deg, rgba(9,11,16,0) 0%, rgba(11,14,21,0.88) 28%, rgba(11,14,21,0.96) 100%) !important;
+            border: none !important;
+            border-right: 3px solid #F4F4F6 !important;
+            border-radius: 4px !important;
+            padding: 7px 16px 7px 28px !important;
+        }
+
+        /* ===== ФИРМЕННЫЙ ВИДЖЕТ ДОНАТОВ (ПЛАТИНОВО-ОБСИДИАНОВЫЙ СТИЛЬ БЕЗ ЖЁЛТОГО ЦВЕТА ШЕРИФА, СТРОГО НИЖЕ ШАПКИ!) ===== */
+        .ml-donation-toast {
+            position: absolute;
+            top: 108px;
+            right: 20px;
+            width: 376px;
+            z-index: 9;
+            background: linear-gradient(135deg, rgba(14, 17, 25, 0.96) 0%, rgba(8, 10, 15, 0.98) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-left: 3.5px solid #F4F4F6;
+            border-radius: 8px;
+            padding: 11px 15px;
+            box-shadow: 0 20px 46px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            opacity: 0;
+            transform: translate3d(28px, 0, 0);
+            pointer-events: none;
+            transition: opacity 0.33s ease, transform 0.33s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .ml-donation-toast.is-visible {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+        .ml-don-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            margin-bottom: 5px;
+        }
+        .ml-don-user {
+            font-family: var(--font-main);
+            font-size: 20px; font-weight: 700; color: #FFFFFF;
+            letter-spacing: 0.03em; text-transform: uppercase;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .ml-don-sum {
+            font-family: var(--font-main);
+            font-size: 18.5px; font-weight: 700; color: #090B10;
+            background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
+            padding: 2px 9px; border-radius: 4px; flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        }
+        .ml-don-msg {
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 14px; line-height: 1.38; color: rgba(244, 244, 246, 0.92);
+            word-break: break-word;
         }
     </style>
 </head>
@@ -1482,6 +2420,12 @@ body.is-night-split .bottom-panel {
             </div>
         </div>
         <div class="logo-santa-wrap" id="tournamentLogoWrap"><img id="tournamentLogo" class="tournament-logo" alt=""><svg class="santa-hat-svg" viewBox="0 0 120 92" fill="none"><path d="M15 58C18 23 50 5 82 14C99 19 109 35 107 52C101 42 93 39 87 46L91 57C67 45 39 45 15 58Z" fill="#D91E36"/><path d="M26 48C34 24 56 13 80 18" stroke="#FCA5A5" stroke-width="3.2" stroke-linecap="round" opacity="0.45"/><path d="M12 60C38 45 68 45 94 59" stroke="#0F172A" stroke-width="16" stroke-linecap="round" opacity="0.32"/><path d="M12 58C38 43 68 43 94 57" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/><path d="M15 61C39 47 67 47 91 60" stroke="#E2E8F0" stroke-width="3" stroke-linecap="round"/><circle cx="107" cy="56" r="10.5" fill="#FFFFFF"/><circle cx="104" cy="53" r="3.5" fill="#F8FAFC"/></svg></div>
+    </div>
+
+    <!-- ОПОВЕЩЕНИЕ ДОНАТА (БЕЗ ПЕРЕКРЫТИЯ СТОЛА) -->
+    <div class="ml-donation-toast" id="mlDonationToast">
+        <div class="ml-don-head"><span class="ml-don-user" id="mlDonUser"></span><span class="ml-don-sum" id="mlDonSum"></span></div>
+        <div class="ml-don-msg" id="mlDonMsg"></div>
     </div>
 
     <!-- НИЖНЯЯ ПАНЕЛЬ 10 ИГРОКОВ -->
@@ -1535,14 +2479,23 @@ body.is-night-split .bottom-panel {
     function syncNightSplitBounds(sceneLayoutsObj) {
     if (overlayLayoutMode !== 'night_split') return;
     const nightSlots = sceneLayoutsObj?.scenes?.night?.slots || [];
-    const tSlot = nightSlots.find(s => s && s.role === 'table_cam' && s.enabled !== false) || { x: 0.018, y: 0.022, w: 0.706, h: 0.706 };
+    const rawT = nightSlots.find(s => s && s.role === 'table_cam' && s.enabled !== false) || { x: 0.018, y: 0.022, w: 0.696, h: 0.696 };
+    const tplNow = sceneLayoutsObj?.scene_template || 'classic_broadcast';
+    const minY = tplNow === 'network_bar' ? 0.066 : 0.020;
+    const maxBot = tplNow === 'arena_gold' ? 0.716 : 0.722;
+    const effY = Math.max(minY, Number(rawT.y) || 0.022);
+    const effH = (effY + (Number(rawT.h) || 0.696) > maxBot) ? Math.max(0.2, maxBot - effY) : (Number(rawT.h) || 0.696);
+    const effW = (effY + (Number(rawT.h) || 0.696) > maxBot) ? effH : (Number(rawT.w) || 0.696);
+    const tSlot = { x: Number(rawT.x) || 0.018, y: effY, w: effW, h: effH };
     const boxX = Math.round(tSlot.x * 1920);
     const boxY = Math.round(tSlot.y * 1080);
     const boxW = Math.round(tSlot.w * 1920);
     const boxH = Math.round(tSlot.h * 1080);
     const cut1080 = Math.max(0, Math.round((Number(sceneLayoutsObj?.cut_radius ?? 14)) * (1920 / 2560)));
     const resScale = Math.min(boxW / 1810, boxH / 988).toFixed(4);
-    const padX = 24, padY = 18;
+    const scTpl = sceneLayoutsObj?.scene_template || 'classic_broadcast';
+    document.body.setAttribute('data-scene-tpl', scTpl);
+    const padX = 24, padY = 20;
     const leftPx = boxX + padX;
     const topPx = boxY + padY;
     const rightPx = Math.round((1 - (tSlot.x + tSlot.w)) * 1920 + padX);
@@ -1679,6 +2632,7 @@ if (overlayLayoutMode === 'night_split') {
         const fontMap = { oswald: 'oswald', bebas: 'bebas', fira: 'fira', alumni: 'alumni', tektur: 'tektur', montserrat: 'fira', russo: 'alumni' };
         document.body.setAttribute('data-font', fontMap[st.font_family] || 'oswald');
         document.body.setAttribute('data-don', ['same', 'platinum', 'onyx'].includes(st.don_variant) ? st.don_variant : 'same');
+        document.body.setAttribute('data-tpl', ['classic', 'apex', 'monolith', 'console'].includes(st.overlay_template) ? st.overlay_template : 'classic');
         document.body.setAttribute('data-card', ['classic', 'angled', 'pill'].includes(st.card_style) ? st.card_style : 'classic');
         document.body.setAttribute('data-grid', ['clean', 'lines', 'cells'].includes(st.rounds_grid_style) ? st.rounds_grid_style : 'clean');
         document.body.setAttribute('data-header', ['clean', 'accent_bar', 'capsule'].includes(st.header_style) ? st.header_style : 'clean');
@@ -1689,7 +2643,8 @@ if (overlayLayoutMode === 'night_split') {
         const alpha = hasFrame ? Math.max(0.10, Math.min(0.85, (Number(st.portrait_bg_opacity) || 35) / 100)) : 0;
         root.style.setProperty('--portrait-bg-alpha', String(alpha));
 
-        document.body.classList.toggle('holiday-mode', Boolean(st.holiday_mode || window.__mlSceneHoliday));
+        const isHol = st.decor_pack === 'holiday' || Boolean(st.holiday_mode || window.__mlSceneHoliday);
+        document.body.classList.toggle('holiday-mode', isHol);
         document.body.classList.toggle('no-vignette', Boolean(st.hide_vignette));
         document.body.classList.toggle('no-watermark', st.results_watermark === false);
 
@@ -1889,6 +2844,15 @@ if (overlayLayoutMode === 'night_split') {
                 }
                 foulDotsHtml = '<div class="foul-dots">' + dots + '</div>';
             }
+            let meterSegs = '';
+            for (let m = 1; m <= 4; m++) {
+                const activeCls = m <= foulsCount ? (' is-lit' + (m > prevFouls ? ' foul-new' : '')) : '';
+                meterSegs += '<span class="tpl-foul-seg' + activeCls + '"></span>';
+            }
+            const padSlot = seat.position < 10 ? ('0' + seat.position) : String(seat.position);
+            const apexPylonHtml = '<div class="tpl-apex-pylon ' + stripClass + '"><span class="tpl-pylon-num">' + padSlot + '</span><div class="tpl-pylon-fouls">' + meterSegs + '</div></div>';
+            const monoHeadHtml = '<div class="tpl-mono-top ' + stripClass + '"><span class="tpl-mono-num">' + padSlot + '</span></div>';
+            const monoFootFoulsHtml = '<div class="tpl-mono-foulbar">' + meterSegs + '</div>';
 
             let cardClasses = 'player-card';
             if (isFirstPaint) cardClasses += ' wave-in';
@@ -1905,8 +2869,13 @@ if (overlayLayoutMode === 'night_split') {
             const safePhoto = seat.photo_url ? escapeHtml(seat.photo_url) : '';
             const waveStyle = isFirstPaint ? (' style="animation-delay:' + (idx * 26) + 'ms"') : '';
 
-            return '<div class="' + cardClasses + '" data-position="' + seat.position + '"' + waveStyle + '>' +
+            const centerCrestHtml = seat.position === 5
+                ? ('<div class="tpl-console-hub" aria-hidden="true"><div class="tpl-console-shield">' + (currentSettings && currentSettings.logo_url ? ('<img src="' + escapeHtml(currentSettings.logo_url) + '" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\';"><span style="display:none;">ML</span>') : '<span>ML</span>') + '</div></div>')
+                : '';
+            return '<div class="' + cardClasses + ' role-cls-' + stripClass + '" data-position="' + seat.position + '"' + waveStyle + '>' +
                 '<div class="player-pedestal"></div>' +
+                monoHeadHtml +
+                apexPylonHtml +
                 elimIconHtml +
                 (badgeInner ? '<div class="role-badge ' + badgeRoleCls + ' ' + (roleChanged ? 'badge-changed' : '') + '">' + badgeInner + '</div>' : '') +
                 '<div class="player-media">' +
@@ -1928,7 +2897,8 @@ if (overlayLayoutMode === 'night_split') {
                         '</div>' +
                     '</div>' +
                 '</div>' +
-            '</div>';
+                monoFootFoulsHtml +
+            '</div>' + centerCrestHtml;
         }).join('');
 
         prevSeatState = nextSeatState;
@@ -2535,6 +3505,7 @@ if (overlayLayoutMode === 'night_split') {
         socket.on('connect', () => {
             socketConnected = true;
             if (gameData?.id) socket.emit('join_game', gameData.id);
+            if (tournamentId) socket.emit('join_scene_overlay', { tournamentId });
         });
 
         socket.on('game_updated', () => {
@@ -2597,6 +3568,33 @@ if (overlayLayoutMode === 'night_split') {
         });
 
         socket.on('hide_results_overlay', () => hideResultsOverlay());
+
+        const donQueue = [];
+        let donBusy = false;
+        const playNextDon = () => {
+            if (donBusy || !donQueue.length) return;
+            const d = donQueue.shift();
+            if (currentSettings && currentSettings.da_enabled === false && !d.isTest) { playNextDon(); return; }
+            const box = document.getElementById('mlDonationToast');
+            if (!box) return;
+            donBusy = true;
+            document.getElementById('mlDonUser').textContent = d.username || 'Донат';
+            document.getElementById('mlDonSum').textContent = (d.amount || '') + (d.currency ? (' ' + d.currency) : '');
+            const msgEl = document.getElementById('mlDonMsg');
+            msgEl.textContent = d.message || '';
+            msgEl.style.display = d.message ? 'block' : 'none';
+            box.classList.add('is-visible');
+            const durMs = Math.max(4000, Math.min(20000, (Number(currentSettings?.da_duration_sec) || 8) * 1000));
+            setTimeout(() => {
+                box.classList.remove('is-visible');
+                setTimeout(() => { donBusy = false; playNextDon(); }, 420);
+            }, durMs);
+        };
+        socket.on('donation_alert', (pkt) => {
+            if (!pkt || (tournamentId && pkt.tournamentId && String(pkt.tournamentId) !== String(tournamentId))) return;
+            donQueue.push(pkt);
+            playNextDon();
+        });
     }
 
     window.addEventListener('load', () => {

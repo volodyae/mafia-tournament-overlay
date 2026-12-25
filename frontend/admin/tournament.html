@@ -4,7 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Турнир — MafLegend</title>
-    <link rel="stylesheet" href="css/admin.css?v=38">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@600;700&family=Fira+Sans+Extra+Condensed:wght@600;700&family=Oswald:wght@500;600;700&family=Sofia+Sans+Extra+Condensed:wght@700&family=Tektur:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/admin.css?v=46">
 </head>
 <body>
     <div class="container">
@@ -113,8 +116,8 @@
                         <div class="ml-hub-head">
                             <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
                             <div>
-                                <div class="ml-hub-title">Дизайн плашек</div>
-                                <div class="ml-hub-desc">Цвета команд, шрифт, логотип и язык титров (RU / EN).</div>
+                                <div class="ml-hub-title">Игровой экран</div>
+                                <div class="ml-hub-desc">Шаблон плашек игроков, цвета ролей, шрифт и логотип.</div>
                             </div>
                         </div>
                         <div style="display:flex; gap:8px;">
@@ -127,8 +130,8 @@
                         <div class="ml-hub-head">
                             <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="15" y1="11" x2="22" y2="11"/></svg></span>
                             <div>
-                                <div class="ml-hub-title">Сцены и мультичат OBS</div>
-                                <div class="ml-hub-desc">Автосборка сцен День / Ночь / Студия / Перерыв, звук и чат.</div>
+                                <div class="ml-hub-title">Режиссёрская и чат</div>
+                                <div class="ml-hub-desc">Макеты сцен Ночь / Студия / Перерыв, стингеры и чат эфира.</div>
                             </div>
                         </div>
                         <button type="button" class="btn btn-secondary" id="openSceneStudioCardBtn">Открыть конструктор</button>
@@ -138,8 +141,8 @@
                         <div class="ml-hub-head">
                             <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
                             <div>
-                                <div class="ml-hub-title">Шаблоны стрима</div>
-                                <div class="ml-hub-desc">Сохранить или применить готовое оформление и каналы чата в 1 клик.</div>
+                                <div class="ml-hub-title">Сохранённые стили</div>
+                                <div class="ml-hub-desc">Применить готовое оформление клуба или сохранить текущее.</div>
                             </div>
                         </div>
                         <button type="button" class="btn btn-secondary" id="openTournamentPresetsBtn">Открыть шаблоны</button>
@@ -149,8 +152,8 @@
                         <div class="ml-hub-head">
                             <span class="ml-hub-icon"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
                             <div>
-                                <div class="ml-hub-title">Досье финалистов</div>
-                                <div class="ml-hub-desc">Парсинг статистики сезона и вывод карточки игрока в сцену «Студия».</div>
+                                <div class="ml-hub-title">Карточки игроков</div>
+                                <div class="ml-hub-desc">Личная статистика участников для вывода на экран студии.</div>
                             </div>
                         </div>
                         <a class="btn btn-secondary" id="openSeriesAnalyticsBtn" href="analytics.html">Открыть статистику</a>
@@ -288,12 +291,34 @@
         </div>
         <div class="modal-body cust-modal-body">
           <div class="cust-group">
-            <div class="cust-group-header">Язык и палитра</div>
+            <div class="cust-group-header">Архитектура игрового экрана <span class="ml-help" tabindex="0" data-tip="Все шаблоны спроектированы с открытым центром сверху (не закрывают головы слотов 5 и 6) и компактной высотой ≤ 218 px снизу. Ваши цвета, шрифт и логотип работают внутри любого шаблона.">?</span></div>
+            <div class="cust-tpl-grid" data-setting="overlay_template">
+              <button type="button" class="cust-tpl-card active" data-val="classic">
+                <svg viewBox="0 0 110 60" fill="none"><rect width="110" height="60" rx="4" fill="#0A0C12" stroke="#242938"/><rect x="6" y="5" width="24" height="10" rx="1.5" fill="#171B26"/><rect x="78" y="5" width="26" height="8" rx="1.5" fill="#171B26"/><g transform="translate(6,38)"><rect x="0" y="12" width="18" height="5" rx="1" fill="#C41E3A"/><rect x="3" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="20" y="12" width="18" height="5" rx="1" fill="#181A22"/><rect x="23" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="40" y="12" width="18" height="5" rx="1" fill="#E5A93C"/><rect x="43" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="60" y="12" width="18" height="5" rx="1" fill="#C41E3A"/><rect x="63" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="80" y="12" width="18" height="5" rx="1" fill="#C41E3A"/><rect x="83" y="0" width="12" height="12" rx="2" fill="#262B3A"/></g></svg>
+                <strong>Classic Pro</strong><span>Чистый силуэт</span>
+              </button>
+              <button type="button" class="cust-tpl-card" data-val="apex">
+                <svg viewBox="0 0 110 60" fill="none"><rect width="110" height="60" rx="4" fill="#0A0C12" stroke="#242938"/><rect x="6" y="5" width="24" height="9" fill="#141822" stroke="#E5A93C" stroke-width="0.8"/><rect x="78" y="5" width="26" height="8" fill="#141822"/><g transform="translate(6,37)"><line x1="2" y1="2" x2="2" y2="16" stroke="#E5A93C" stroke-width="1.6"/><polygon points="2,13 18,13 16,18 0,18" fill="#C41E3A"/><rect x="4" y="1" width="12" height="12" rx="1.5" fill="#262B3A"/><line x1="22" y1="2" x2="22" y2="16" stroke="#64748B" stroke-width="1.6"/><polygon points="22,13 38,13 36,18 20,18" fill="#181B24"/><rect x="24" y="1" width="12" height="12" rx="1.5" fill="#262B3A"/><line x1="42" y1="2" x2="42" y2="16" stroke="#E5A93C" stroke-width="1.6"/><polygon points="42,13 58,13 56,18 40,18" fill="#E5A93C"/><rect x="44" y="1" width="12" height="12" rx="1.5" fill="#262B3A"/><polygon points="62,13 78,13 76,18 60,18" fill="#C41E3A"/><polygon points="82,13 98,13 96,18 80,18" fill="#C41E3A"/></g></svg>
+                <strong>Apex Telemetry</strong><span>Скос F1 + пилон</span>
+              </button>
+              <button type="button" class="cust-tpl-card" data-val="monolith">
+                <svg viewBox="0 0 110 60" fill="none"><rect width="110" height="60" rx="4" fill="#0A0C12" stroke="#242938"/><rect x="6" y="5" width="22" height="9" rx="2" fill="#151924"/><rect x="80" y="5" width="24" height="8" rx="2" fill="#151924"/><g transform="translate(6,35)"><rect x="0" y="0" width="18" height="20" rx="2.5" fill="#121621" stroke="#333A4D" stroke-width="0.9"/><rect x="0" y="15" width="18" height="5" rx="1" fill="#C41E3A"/><rect x="20" y="0" width="18" height="20" rx="2.5" fill="#121621" stroke="#333A4D" stroke-width="0.9"/><rect x="20" y="15" width="18" height="5" rx="1" fill="#1E222E"/><rect x="40" y="0" width="18" height="20" rx="2.5" fill="#121621" stroke="#E5A93C" stroke-width="0.9"/><rect x="40" y="15" width="18" height="5" rx="1" fill="#E5A93C"/><rect x="60" y="0" width="18" height="20" rx="2.5" fill="#121621" stroke="#333A4D" stroke-width="0.9"/><rect x="60" y="15" width="18" height="5" rx="1" fill="#C41E3A"/><rect x="80" y="0" width="18" height="20" rx="2.5" fill="#121621" stroke="#333A4D" stroke-width="0.9"/><rect x="80" y="15" width="18" height="5" rx="1" fill="#C41E3A"/></g></svg>
+                <strong>Chamber Monolith</strong><span>Капсулы BLAST</span>
+              </button>
+              <button type="button" class="cust-tpl-card" data-val="console">
+                <svg viewBox="0 0 110 60" fill="none"><rect width="110" height="60" rx="4" fill="#0A0C12" stroke="#242938"/><rect x="6" y="5" width="22" height="8" rx="1.5" fill="#151924"/><rect x="80" y="5" width="24" height="8" rx="1.5" fill="#151924"/><g transform="translate(6,37)"><rect x="0" y="12" width="18" height="6" rx="1.5" fill="#11141D"/><rect x="0" y="12" width="5" height="6" rx="1" fill="#C41E3A"/><line x1="0" y1="18" x2="18" y2="18" stroke="#C41E3A" stroke-width="1.2"/><rect x="3" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="20" y="12" width="18" height="6" rx="1.5" fill="#11141D"/><rect x="20" y="12" width="5" height="6" rx="1" fill="#475569"/><rect x="23" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="40" y="12" width="18" height="6" rx="1.5" fill="#11141D"/><rect x="40" y="12" width="5" height="6" rx="1" fill="#E5A93C"/><rect x="43" y="0" width="12" height="12" rx="2" fill="#262B3A"/><rect x="60" y="12" width="18" height="6" rx="1.5" fill="#11141D"/><rect x="60" y="12" width="5" height="6" rx="1" fill="#C41E3A"/><rect x="80" y="12" width="18" height="6" rx="1.5" fill="#11141D"/><rect x="80" y="12" width="5" height="6" rx="1" fill="#C41E3A"/></g></svg>
+                <strong>Royal Editorial</strong><span>Тёмный люкс · ТВ</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cust-group">
+            <div class="cust-group-header">Язык и палитра ролей</div>
             <div class="cust-row">
               <div class="cust-label">Язык титров в эфире</div>
               <div class="cust-seg" data-setting="broadcast_lang">
-                <button type="button" class="cust-seg-btn active" data-val="ru">Русский (RU)</button>
-                <button type="button" class="cust-seg-btn" data-val="en">English (EN)</button>
+                <button type="button" class="cust-seg-btn active" data-val="ru">RU</button>
+                <button type="button" class="cust-seg-btn" data-val="en">EN</button>
               </div>
             </div>
             <div class="cust-row">
@@ -320,50 +345,50 @@
             <div class="cust-row">
               <div class="cust-label">Карта Дона</div>
               <div class="cust-seg" data-setting="don_variant">
-                <button type="button" class="cust-seg-btn active" data-val="same">Классика</button>
-                <button type="button" class="cust-seg-btn" data-val="platinum">Платина</button>
-                <button type="button" class="cust-seg-btn" data-val="onyx">Оникс</button>
+                <button type="button" class="cust-seg-btn active" data-val="same"><span class="cust-mini-dot" style="background:#151519;border:1px solid #525866;"></span>Классика</button>
+                <button type="button" class="cust-seg-btn" data-val="platinum"><span class="cust-mini-dot" style="background:linear-gradient(135deg,#E2E8F0,#475569);"></span>Платина</button>
+                <button type="button" class="cust-seg-btn" data-val="onyx"><span class="cust-mini-dot" style="background:#090A0F;border:1px solid #E5A93C;"></span>Оникс</button>
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Шрифт и иконки</div>
+            <div class="cust-group-header">Живой шрифт и значки ролей</div>
             <div class="cust-row">
-              <div class="cust-label">Шрифт</div>
-              <div class="cust-seg" data-setting="font_family">
-                <button type="button" class="cust-seg-btn active" data-val="oswald">Oswald</button>
-                <button type="button" class="cust-seg-btn" data-val="bebas">Sofia</button>
-                <button type="button" class="cust-seg-btn" data-val="fira">Fira</button>
-                <button type="button" class="cust-seg-btn" data-val="alumni">Alumni</button>
-                <button type="button" class="cust-seg-btn" data-val="tektur">Tektur</button>
+              <div class="cust-label">Шрифт титров</div>
+              <div class="cust-seg cust-font-seg" data-setting="font_family">
+                <button type="button" class="cust-seg-btn active" data-val="oswald" style="font-family:'Oswald',sans-serif;font-size:13.5px;letter-spacing:0.03em;">OSWALD</button>
+                <button type="button" class="cust-seg-btn" data-val="bebas" style="font-family:'Sofia Sans Extra Condensed',sans-serif;font-size:15px;letter-spacing:0.04em;">SOFIA PRO</button>
+                <button type="button" class="cust-seg-btn" data-val="fira" style="font-family:'Fira Sans Extra Condensed',sans-serif;font-size:13.5px;letter-spacing:0.02em;">FIRA COND</button>
+                <button type="button" class="cust-seg-btn" data-val="alumni" style="font-family:'Alumni Sans',sans-serif;font-size:16px;letter-spacing:0.03em;">ALUMNI</button>
+                <button type="button" class="cust-seg-btn" data-val="tektur" style="font-family:'Tektur',sans-serif;font-size:11.5px;">TEKTUR</button>
               </div>
             </div>
             <div class="cust-row">
-              <div class="cust-label">Роли</div>
+              <div class="cust-label">Жетоны ролей</div>
               <div class="cust-seg" data-setting="role_display">
-                <button type="button" class="cust-seg-btn active" data-val="letters">Буквы</button>
-                <button type="button" class="cust-seg-btn" data-val="icons">Иконки</button>
+                <button type="button" class="cust-seg-btn active" data-val="letters"><b>Ш · Д · Ч</b>&nbsp;Буквы</button>
+                <button type="button" class="cust-seg-btn" data-val="icons"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:4px;"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/></svg>Иконки</button>
               </div>
             </div>
             <div class="cust-row">
               <div class="cust-label">Стиль иконок</div>
               <div class="cust-seg" data-setting="icon_pack">
-                <button type="button" class="cust-seg-btn active" data-val="classic">Classic</button>
-                <button type="button" class="cust-seg-btn" data-val="sharp">Broadcast</button>
-                <button type="button" class="cust-seg-btn" data-val="solid">Minimal</button>
+                <button type="button" class="cust-seg-btn active" data-val="classic"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Classic</button>
+                <button type="button" class="cust-seg-btn" data-val="sharp"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-1px;margin-right:4px;"><polygon points="12 2 22 12 12 22 2 12"/></svg>Broadcast</button>
+                <button type="button" class="cust-seg-btn" data-val="solid"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px;margin-right:4px;"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>Minimal</button>
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Форма плашек и логотип</div>
+            <div class="cust-group-header">Геометрия плашек и логотип</div>
             <div class="cust-row">
               <div class="cust-label">Форма плашек</div>
               <div class="cust-seg" data-setting="card_style">
-                <button type="button" class="cust-seg-btn active" data-val="classic">Прямая</button>
-                <button type="button" class="cust-seg-btn" data-val="angled">Скос F1</button>
-                <button type="button" class="cust-seg-btn" data-val="pill">Мягкая</button>
+                <button type="button" class="cust-seg-btn active" data-val="classic"><span class="cust-shape-prev" style="border-radius:2px;"></span>Прямая</button>
+                <button type="button" class="cust-seg-btn" data-val="angled"><span class="cust-shape-prev" style="transform:skewX(-14deg);"></span>Скос F1</button>
+                <button type="button" class="cust-seg-btn" data-val="pill"><span class="cust-shape-prev" style="border-radius:999px;"></span>Капсула</button>
               </div>
             </div>
             <div class="cust-row">
@@ -399,13 +424,41 @@
                 <input type="file" id="ovLogoFileInput" accept="image/*" style="display:none;">
                 <button type="button" class="btn btn-secondary btn-sm" id="ovUploadLogoBtn">Загрузить</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="ovClearLogoBtn">Убрать</button>
-                <input type="text" id="ovLogoUrl" class="form-input" placeholder="URL..." style="width:140px; height:28px; font-size:12px;">
+                <input type="text" id="ovLogoUrl" class="form-input" placeholder="URL..." style="width:130px; height:28px; font-size:12px;">
               </div>
             </div>
           </div>
 
           <div class="cust-group">
-            <div class="cust-group-header">Экран итогов</div>
+            <div class="cust-group-header">Донаты в эфире (DonationAlerts) <span class="ml-help" tabindex="0" data-tip="Вставьте ссылку виджета оповещений DonationAlerts или токен. Донаты выводятся в правом верхнем углу в фирменном стиле вашего турнира без перекрытия стола и игроков.">?</span></div>
+            <div class="cust-row" style="gap:8px;">
+              <input type="password" id="ovDaToken" class="form-input" placeholder="Ссылка виджета DonationAlerts или токен..." style="flex:1; min-width:190px; height:32px; font-size:12.5px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ovTestDonationBtn">Тест в эфир</button>
+            </div>
+            <div class="cust-row" style="justify-content:space-between;">
+              <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; color:var(--tx-1);">
+                <input type="checkbox" id="ovDaEnabled" checked style="width:15px; height:15px;">
+                <span>Показывать оповещения в эфире</span>
+              </label>
+              <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--tx-2);">
+                <span>Длительность:</span>
+                <input type="number" id="ovDaDuration" class="form-input" min="4" max="20" value="8" style="width:58px; height:28px; font-size:12px; text-align:center;">
+                <span>с</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="cust-group">
+            <div class="cust-group-header">Атмосферный декор и итоги</div>
+            <div class="cust-row">
+              <div class="cust-label">Декор эфира</div>
+              <div class="cust-seg" data-setting="decor_pack">
+                <button type="button" class="cust-seg-btn active" data-val="none">Без декора</button>
+                <button type="button" class="cust-seg-btn" data-val="holiday">Рождество</button>
+                <button type="button" class="cust-seg-btn" data-val="gold_finale">Золотой Финал</button>
+                <button type="button" class="cust-seg-btn" data-val="noir_amber">Нуар</button>
+              </div>
+            </div>
             <div class="cust-row">
               <div class="cust-label">Фон таблицы</div>
               <div class="cust-seg" data-setting="results_backdrop">
@@ -422,10 +475,7 @@
                 <input type="checkbox" id="ovHideVignette" style="width:15px; height:15px;">
                 <span>Без затемнения краёв</span>
               </label>
-              <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:12.5px; color:var(--tx-0); font-weight:500;">
-                <input type="checkbox" id="ovHolidayMode" style="width:15px; height:15px;">
-                <span>Рождественский декор (снег + шапка Санты)</span>
-              </label>
+              <input type="checkbox" id="ovHolidayMode" style="display:none;">
             </div>
           </div>
         </div>
@@ -480,12 +530,12 @@
     <script src="/config.js"></script>
     <script src="js/api.js?v=44?v=38"></script>
     <script src="js/shell.js?v=38"></script>
-    <script src="js/tournament.js?v=44?v=38"></script>
+    <script src="js/tournament.js?v=46"></script>
     <script src="js/importModal.js?v=38"></script>
     <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
     <script src="js/audioLibraryModal.js?v=38"></script>
     <script src="js/sceneStudioModal.js?v=38"></script>
-    <script src="js/presetsModal.js?v=38"></script>
+    <script src="js/presetsModal.js?v=46"></script>
     <script src="js/seriesModal.js?v=38"></script>
     <script src="js/playerPhotosModal.js?v=38"></script>
     <script>

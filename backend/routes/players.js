@@ -24,11 +24,12 @@ router.get('/leaderboard', async (req, res) => {
     const K_PRIOR = 15;
 
     const { rows } = await pool.query(
-      `WITH cs AS (
+      `WITH raw_cs AS (
          SELECT
            gps.player_id,
            gps.game_id,
            g.tournament_id,
+           t.scoring_system,
            gps.total_score,
            gps.win_score,
            gps.judge_bonus,
@@ -40,9 +41,8 @@ router.get('/leaderboard', async (req, res) => {
            gr1.mafia_kill_player_id,
            gr1.mafia_miss,
            (gps.total_score
-             / (CASE WHEN t.scoring_system = 'msl' THEN 2.5 ELSE 1.0 END)
              / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END)
-           ) AS norm_score
+           ) AS base_game_pts
          FROM game_player_scores gps
          INNER JOIN games g ON g.id = gps.game_id
          INNER JOIN tournaments t ON t.id = g.tournament_id
@@ -52,8 +52,21 @@ router.get('/leaderboard', async (req, res) => {
          WHERE ($1::text IS NULL OR t.scoring_system = $1)
            AND ($2::uuid IS NULL OR t.series_id = $2)
        ),
+       game_stats AS (
+         SELECT
+           rc.*,
+           AVG(rc.base_game_pts) OVER (PARTITION BY rc.game_id) AS game_mean,
+           GREATEST(COALESCE(STDDEV_POP(rc.base_game_pts) OVER (PARTITION BY rc.game_id), 0), CASE WHEN rc.scoring_system = 'msl' THEN 0.85 ELSE 0.35 END) AS game_sd
+         FROM raw_cs rc
+       ),
+       cs AS (
+         SELECT
+           gs_row.*,
+           (0.55 + 0.25 * ((gs_row.base_game_pts - gs_row.game_mean) / gs_row.game_sd)) AS norm_score
+         FROM game_stats gs_row
+       ),
        global_base AS (
-         SELECT COALESCE(AVG(norm_score), 0.52)::float AS mu FROM cs
+         SELECT 0.55::float AS mu
        )
        SELECT
          p.id,
@@ -164,27 +177,38 @@ router.get('/:id/profile', async (req, res) => {
       don:      { label: 'Дон',    games: 0, wins: 0, pts: 0 }
     };
     const trnSet = new Set();
-    const muRes = await pool.query(
-      `SELECT COALESCE(AVG(
-         gps.total_score
-         / (CASE WHEN t.scoring_system = 'msl' THEN 2.5 ELSE 1.0 END)
-         / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END)
-       ), 0.52)::float AS mu
-       FROM game_player_scores gps
-       INNER JOIN games g ON g.id = gps.game_id
-       INNER JOIN tournaments t ON t.id = g.tournament_id
-       INNER JOIN game_results gr ON gr.game_id = g.id AND gr.confirmed = TRUE`
-    );
-    const globalMu = Number(muRes.rows[0]?.mu) || 0.52;
+    const gameIdsForNorm = rows.map(r => r.game_id);
+    const gBenchMap = new Map();
+    if (gameIdsForNorm.length > 0) {
+      const gbRes = await pool.query(
+        `SELECT
+           gps.game_id,
+           t.scoring_system,
+           AVG(gps.total_score / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END))::float AS g_mean,
+           COALESCE(STDDEV_POP(gps.total_score / (CASE WHEN COALESCE(t.cutoff_after_game, 0) > 0 AND g.game_number > t.cutoff_after_game AND COALESCE(t.final_multiplier, 1) > 0 THEN t.final_multiplier ELSE 1.0 END)), 0)::float AS g_sd
+         FROM game_player_scores gps
+         INNER JOIN games g ON g.id = gps.game_id
+         INNER JOIN tournaments t ON t.id = g.tournament_id
+         WHERE gps.game_id = ANY($1::uuid[])
+         GROUP BY gps.game_id, t.scoring_system`,
+        [gameIdsForNorm]
+      );
+      for (const b of gbRes.rows) {
+        const minSd = b.scoring_system === 'msl' ? 0.85 : 0.35;
+        gBenchMap.set(b.game_id, { mean: Number(b.g_mean) || 0, sd: Math.max(Number(b.g_sd) || 0, minSd) });
+      }
+    }
+    const globalMu = 0.55;
     let wins = 0, totalScore = 0, normSum = 0, judgeSum = 0, lhCiSum = 0, penSum = 0, firstKills = 0;
 
     for (const r of rows) {
       trnSet.add(r.tournament_id);
       const tot = Number(r.total_score) || 0;
-      const sysDiv = r.scoring_system === 'msl' ? 2.5 : 1.0;
       const cut = parseInt(r.cutoff_after_game, 10) || 0;
       const fMult = (cut > 0 && r.game_number > cut && Number(r.final_multiplier) > 0) ? Number(r.final_multiplier) : 1.0;
-      normSum += tot / sysDiv / fMult;
+      const basePts = tot / fMult;
+      const bench = gBenchMap.get(r.game_id) || { mean: r.scoring_system === 'msl' ? 1.35 : 0.55, sd: r.scoring_system === 'msl' ? 0.85 : 0.35 };
+      normSum += 0.55 + 0.25 * ((basePts - bench.mean) / bench.sd);
       const won = (Number(r.win_score) || 0) > 0;
       if (won) wins++;
       totalScore += tot;
