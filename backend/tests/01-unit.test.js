@@ -118,3 +118,28 @@ test('Unit 8 — Billing webhook HMAC-SHA256 timing-safe verification', () => {
   assert.equal(verifyWebhookSignature(payload + ' ', sig, secret), false);
   assert.equal(verifyWebhookSignature(payload, '00'.repeat(32), secret), false);
 });
+
+test('Unit 9 — Fair Tournament Awards engine protects against 1-game fluke & honors manual override', () => {
+  const { computeTournamentAwards } = require('../utils/awardsEngine');
+  // 10-game distance: Player B wins 3/3 Sheriff games solidly (1.35 avg), Player A wins 1/1 Sheriff game (1.45).
+  // Bayesian shrinkage MUST reward 3/3 consistent Sheriff (Player B) over 1-game sample (Player A)!
+  const rows = [
+    { player_id: 'pA', nickname: 'FlukeOne', role: 'sheriff', team: 'red', win_score: 1, judge_bonus: 0.45, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 1.45 },
+    ...Array.from({ length: 9 }, () => ({ player_id: 'pA', nickname: 'FlukeOne', role: 'civilian', team: 'red', win_score: 0, judge_bonus: 0, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 0 })),
+    { player_id: 'pB', nickname: 'TrueSheriff', role: 'sheriff', team: 'red', win_score: 1, judge_bonus: 0.35, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 1.35 },
+    { player_id: 'pB', nickname: 'TrueSheriff', role: 'sheriff', team: 'red', win_score: 1, judge_bonus: 0.35, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 1.35 },
+    { player_id: 'pB', nickname: 'TrueSheriff', role: 'sheriff', team: 'red', win_score: 1, judge_bonus: 0.35, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 1.35 },
+    ...Array.from({ length: 7 }, () => ({ player_id: 'pB', nickname: 'TrueSheriff', role: 'mafia', team: 'black', win_score: 1, judge_bonus: 0.2, penalty_score: 0, card_penalty: 0, lh_score: 0, ci_score: 0, total_score: 1.2 }))
+  ];
+  const standings = [
+    { player_id: 'pB', nickname: 'TrueSheriff', games_played: 10, wins: 10, total_score: 12.45 },
+    { player_id: 'pA', nickname: 'FlukeOne', games_played: 10, wins: 1, total_score: 1.45 }
+  ];
+  const aw = computeTournamentAwards({ rows, standings });
+  assert.equal(aw.best_sheriff.winner.player_id, 'pB');
+  assert.equal(aw.mvp.winner.player_id, 'pB');
+
+  const overridden = computeTournamentAwards({ rows, standings, overrides: { best_sheriff: 'pA' } });
+  assert.equal(overridden.best_sheriff.winner.player_id, 'pA');
+  assert.equal(overridden.best_sheriff.is_manual_override, true);
+});

@@ -255,12 +255,19 @@
 
   document.addEventListener('click', (e) => {
     const t = e.target.closest('#openAccountPresetsBtn, #custOpenPresetsBtn, #openTournamentPresetsBtn, #openPresetsFromCustomizerBtn, [data-open-presets]');
-    if (t && t.id === 'openPresetsFromCustomizerBtn') {
-      document.getElementById('overlayThemeModal')?.classList.remove('active');
-    }
     if (t) {
       e.preventDefault();
-      open({ onApplied: () => location.reload() });
+      const explicitTid = t.getAttribute('data-tournament-id') || '';
+      if (window.MafLegendSceneStudio && typeof window.MafLegendSceneStudio.close === 'function') {
+        window.MafLegendSceneStudio.close();
+      }
+      open({
+        tournamentId: explicitTid || undefined,
+        onApplied: () => {
+          if (typeof window.__mlUpdateBroadcastStatusStrip === 'function') window.__mlUpdateBroadcastStatusStrip();
+          else location.reload();
+        }
+      });
     }
   });
 

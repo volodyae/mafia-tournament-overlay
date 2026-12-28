@@ -160,3 +160,41 @@ test('Security 3 — Malicious SVG & spoofed MIME uploads are rejected over HTTP
   const r2 = await fetch(`${baseUrl}/api/upload/player-photo`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, Connection: 'close' }, body: fd2 });
   assert.equal(r2.status, 400);
 });
+
+test('Security 4 — Migration 018 Organizations, public default visibility, multi-table RBAC & caster protocol isolation', async () => {
+  const hash = await bcrypt.hash('TestPass123!', 4);
+  const uOrg = await pool.query(
+    `INSERT INTO users (id, username, password_hash, role, is_active, subscription_until)
+     VALUES ($1, $2, $3, 'user', TRUE, NOW() + INTERVAL '30 days') RETURNING id, username`,
+    [crypto.randomUUID(), 'qa_org2_' + Date.now(), hash]
+  );
+  const uCaster = await pool.query(
+    `INSERT INTO users (id, username, password_hash, role, is_active, subscription_until)
+     VALUES ($1, $2, $3, 'user', TRUE, NOW() - INTERVAL '5 days') RETURNING id, username`,
+    [crypto.randomUUID(), 'qa_caster_' + Date.now(), hash]
+  );
+  createdUserIds.push(uOrg.rows[0].id, uCaster.rows[0].id);
+  const orgTok = jwt.sign({ id: uOrg.rows[0].id, username: uOrg.rows[0].username, role: 'user' }, JWT_SECRET, { expiresIn: '1h' });
+  const casterTok = jwt.sign({ id: uCaster.rows[0].id, username: uCaster.rows[0].username, role: 'user' }, JWT_SECRET, { expiresIn: '1h' });
+
+  // 1-table tournament on solo plan blocks free staff delegation (rule #6)
+  const t1 = await apiReq('POST', '/api/tournaments', orgTok, { name: 'Solo 1-Table Cup', total_games: 2, total_tables: 1 });
+  assert.equal(t1.status, 201);
+  assert.equal(t1.body.visibility, 'public');
+  createdTournamentIds.push(t1.body.id);
+  const blockedStaff = await apiReq('POST', `/api/tournaments/${t1.body.id}/access`, orgTok, { user_id: uCaster.rows[0].id, access_role: 'caster' });
+  assert.equal(blockedStaff.status, 403);
+
+  // 2-table tournament allows free caster/judge delegation even if caster's personal sub is expired
+  const t2 = await apiReq('POST', '/api/tournaments', orgTok, { name: 'Multi-Table Cup', total_games: 2, total_tables: 2 });
+  assert.equal(t2.status, 201);
+  createdTournamentIds.push(t2.body.id);
+  const okStaff = await apiReq('POST', `/api/tournaments/${t2.body.id}/access`, orgTok, { user_id: uCaster.rows[0].id, access_role: 'caster' });
+  assert.equal(okStaff.status, 201);
+
+  // Caster CAN save scene-layouts, CANNOT delete tournament or mutate game protocol
+  assert.equal((await apiReq('PUT', `/api/tournaments/${t2.body.id}/scene-layouts`, casterTok, { scene_layouts: { profile: 'stream_commentators' } })).status, 200);
+  assert.equal((await apiReq('DELETE', `/api/tournaments/${t2.body.id}`, casterTok)).status, 403);
+  const gList = await apiReq('GET', `/api/tournaments/${t2.body.id}/games`);
+  assert.equal((await apiReq('POST', `/api/games/${gList.body[0].id}/result-init`, casterTok, { winner_team: 'red' })).status, 403);
+});

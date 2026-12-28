@@ -238,7 +238,7 @@
     '.mls-slot-dim { font-size:10.5px; color:#A0A6B4; font-variant-numeric:tabular-nums; pointer-events:none; margin-top:2px; }',
     '.mls-handle { position:absolute; right:0; bottom:0; width:14px; height:14px; background:#F4F4F6; border-top-left-radius:4px; cursor:nwse-resize; }',
     '.mls-right { border-left:1px solid rgba(255,255,255,0.07); background:#101217; display:flex; flex-direction:column; min-height:0; }',
-    '.mls-rtabs { display:grid; grid-template-columns:repeat(3, 1fr); border-bottom:1px solid rgba(255,255,255,0.07); background:#0B0D11; padding:5px; gap:4px; flex-shrink:0; }',
+    '.mls-rtabs { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); border-bottom:1px solid rgba(255,255,255,0.07); background:#0B0D11; padding:5px; gap:4px; flex-shrink:0; }',
     '.mls-rtab { height:32px; border:none; border-radius:6px; background:transparent; color:#A0A6B4; font-size:12px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }',
     '.mls-rtab .ic { width:14px; height:14px; }',
     '.mls-rtab.active { background:#181C26; color:#F4F4F6; }',
@@ -618,6 +618,7 @@
               requestData: { sceneName, sceneItemId, sceneItemTransform: { positionX: 0, positionY: 0, rotation: 0, alignment: 5, boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 0, boundsWidth: baseW, boundsHeight: baseH } }
             });
             await callObsRpc('obs_call', { requestType: 'SetSceneItemEnabled', requestData: { sceneName, sceneItemId, sceneItemEnabled: true } });
+        await callObsRpc('obs_call', { requestType: 'PressInputPropertiesButton', requestData: { inputName, propertyName: 'refreshnocache' } }).catch(() => {});
           }
           return sceneItemId;
         };
@@ -875,6 +876,8 @@
   }
 
   function renderModal() {
+    const prevRBodyScroll = backEl ? (backEl.querySelector('.mls-rbody')?.scrollTop || 0) : 0;
+    const prevBackScroll = backEl ? (backEl.scrollTop || 0) : 0;
     if (!backEl) {
       backEl = document.createElement('div');
       backEl.className = 'mls-back';
@@ -900,17 +903,18 @@
     backEl.innerHTML =
       '<div class="mls-win">' +
         '<div class="mls-top">' +
-          '<div style="display:flex;align-items:center;gap:10px;">' +
-            '<strong style="font-size:14.5px;">Сцены и чат OBS · Стол ' + state.tableNum + '</strong>' +
+          '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<strong style="font-size:14.5px;">Настройка эфира и OBS · Стол ' + state.tableNum + '</strong>' +
             '<span class="mls-status-pill" id="mlsObsPill">○ Ожидание OBS</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">' +
             '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#CBD5E1;cursor:pointer;padding:4px 9px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);" title="При клике на вкладки День / Ночь / Студия / Перерыв сразу переключает активную сцену в OBS, чтобы вы видели изменения вживую!">' +
               '<input type="checkbox" id="mlsLiveObsSwitchChk" ' + (state.liveSyncObs !== false ? 'checked' : '') + ' style="accent-color:#34D399;margin:0;">' +
               '<span>Авто-смена сцены в OBS</span>' +
             '</label>' +
-            '<button type="button" class="mls-btn" id="mlsCopyDockBtn" title="Скопировать постоянную ссылку OBS Bridge">Ссылка Док-панели</button>' +
-            '<button type="button" class="mls-btn" id="mlsCopyOverlayBtn" title="Скопировать URL игровых плашек">Ссылка плашек</button>' +
+            (window.MafLegendPresets ? '<button type="button" class="mls-btn" data-open-presets="1" data-tournament-id="' + UI.escapeHtml(state.tournamentId || '') + '" title="Применить или сохранить фирменный стиль клуба">Стили клуба</button>' : '') +
+            '<button type="button" class="mls-btn" id="mlsCopyDockBtn" title="Вставьте эту ссылку в OBS → Док-панели → Пользовательские док-панели браузера (делается 1 раз)">Ссылка для OBS</button>' +
+            '<button type="button" class="mls-btn" id="mlsCopyOverlayBtn" title="Скопировать прямую ссылку игровых плашек стола">Ссылка плашек</button>' +
             '<button type="button" class="mls-btn" id="mlsCloseBtn" style="width:32px;padding:0;">✕</button>' +
           '</div>' +
         '</div>' +
@@ -970,10 +974,17 @@
                 const curDon = ov.don_variant || 'same';
                 const curFont = ov.font_family || 'oswald';
                 const curRoleDisp = ov.role_display || 'letters';
+                const curIconPack = ov.icon_pack || 'classic';
                 const curCard = ov.card_style || 'classic';
+                const curHeader = ov.header_style || 'clean';
                 const curGrid = ov.rounds_grid_style || 'clean';
-                const curRes = ov.results_backdrop || 'glass_arena';
+                const curRes = ov.results_backdrop === 'blackout' ? 'blackout' : 'glass_arena';
                 const curLang = ov.broadcast_lang || 'ru';
+                const curLogo = ov.logo_url || state.logoUrl || '';
+                const hasFrame = Boolean(ov.portrait_frame);
+                const pAlpha = Math.max(10, Math.min(85, Number(ov.portrait_bg_opacity) || 35));
+                const hasSavedDa = Boolean(ov.has_da_token || (ov.da_token && String(ov.da_token).trim()));
+                const daDur = Math.max(4, Math.min(20, parseInt(ov.da_duration_sec, 10) || 8));
                 const segBtn = (k, val, lbl, cur) => '<button type="button" class="mls-btn" data-ov-seg="' + k + '" data-val="' + val + '" style="flex:1;justify-content:center;' + (cur === val ? 'background:#F4F4F6;color:#090A0D;border-color:#F4F4F6;' : '') + '">' + lbl + '</button>';
                 return (
                   '<div class="mls-fg"><label>Концепция игровых плашек (10 слотов + ЛХ)</label>' +
@@ -983,29 +994,66 @@
                       ).join('') +
                     '</div>' +
                   '</div>' +
+                  '<div style="padding:8px 9px;border-radius:8px;background:#101217;border:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:7px;">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                      '<label style="font-size:11px;color:#CBD5E1;font-weight:600;margin:0;">Логотип турнира (шапка и переходы)</label>' +
+                      (curLogo ? '<button type="button" class="mls-btn" id="mlsOvLogoClearBtn" style="height:22px;padding:0 7px;font-size:10.5px;color:#FB7185;">Убрать</button>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;gap:7px;align-items:center;">' +
+                      '<div style="width:44px;height:44px;border-radius:7px;background:#090B10;border:1px solid rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;">' +
+                        (curLogo ? '<img src="' + UI.escapeHtml(curLogo) + '" alt="" style="max-width:38px;max-height:38px;object-fit:contain;">' : '<span style="font-size:10px;color:#64748B;">Нет</span>') +
+                      '</div>' +
+                      '<div style="display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;">' +
+                        '<div style="display:flex;gap:5px;">' +
+                          '<input type="file" id="mlsOvLogoFileInp" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" style="display:none;">' +
+                          '<button type="button" class="mls-btn" id="mlsOvLogoUploadBtn" style="flex:1;justify-content:center;">Загрузить файл</button>' +
+                          '<button type="button" class="mls-btn" id="mlsOvLogoLibBtn" style="justify-content:center;">Галерея</button>' +
+                        '</div>' +
+                        '<input type="text" class="mls-inp" id="mlsOvLogoUrlInp" placeholder="Или прямая ссылка https://..." value="' + UI.escapeHtml(curLogo) + '" style="height:28px;font-size:11px;">' +
+                      '</div>' +
+                    '</div>' +
+                    '<div id="mlsOvLogoGalleryBox" style="display:none;grid-template-columns:repeat(4,1fr);gap:5px;max-height:132px;overflow-y:auto;padding-top:4px;"></div>' +
+                  '</div>' +
                   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
                     '<div class="mls-fg"><label>Цвет Мирных</label><input type="color" id="mlsOvRedColor" value="' + UI.escapeHtml(curRed) + '" style="width:100%;height:32px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#090B10;cursor:pointer;"></div>' +
                     '<div class="mls-fg"><label>Цвет Шерифа</label><input type="color" id="mlsOvSheriffColor" value="' + UI.escapeHtml(curSh) + '" style="width:100%;height:32px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);background:#090B10;cursor:pointer;"></div>' +
                   '</div>' +
                   '<div class="mls-fg"><label>Карта Дона (строго без жёлтого)</label><div style="display:flex;gap:5px;">' + segBtn('don_variant','same','Графит',curDon) + segBtn('don_variant','platinum','Платина',curDon) + segBtn('don_variant','onyx','Оникс',curDon) + '</div></div>' +
-                  '<div class="mls-fg"><label>Обозначение ролей и язык</label><div style="display:flex;gap:5px;">' + segBtn('role_display','letters','Буквы Д/Ш',curRoleDisp) + segBtn('role_display','icons','Иконки SVG',curRoleDisp) + segBtn('broadcast_lang', curLang === 'en' ? 'ru' : 'en', curLang === 'en' ? 'EN → RU' : 'RU → EN', '__') + '</div></div>' +
+                  '<div class="mls-fg"><label>Обозначение ролей и язык</label><div style="display:flex;gap:5px;">' + segBtn('role_display','letters','Буквы Д/Ш',curRoleDisp) + segBtn('role_display','icons','Иконки SVG',curRoleDisp) + segBtn('broadcast_lang', curLang === 'en' ? 'ru' : 'en', curLang === 'en' ? 'Язык: EN' : 'Язык: RU', '__') + '</div></div>' +
                   '<div class="mls-fg"><label>Эфирный шрифт</label>' +
                     '<select class="mls-sel" id="mlsOvFontSel">' +
                       [['oswald','Oswald (Broadcast Standard)'],['bebas','Sofia Condensed (Узкий ударный)'],['fira','Fira Condensed (Спортивный)'],['alumni','Alumni Sans (Высокий)'],['tektur','Tektur (Киберспорт)']].map(([v,l]) => '<option value="' + v + '"' + (curFont === v ? ' selected' : '') + '>' + l + '</option>').join('') +
                     '</select>' +
                   '</div>' +
-                  '<div class="mls-fg"><label>Геометрия плашки (для Classic Pro)</label><div style="display:flex;gap:5px;">' + segBtn('card_style','classic','Прямая',curCard) + segBtn('card_style','pill','Капсула',curCard) + segBtn('card_style','angled','Скос',curCard) + '</div></div>' +
-                  '<div class="mls-fg"><label>Таблица ходов (ЛХ и проверки)</label><div style="display:flex;gap:5px;">' + segBtn('rounds_grid_style','clean','Воздух',curGrid) + segBtn('rounds_grid_style','lines','Линии',curGrid) + segBtn('rounds_grid_style','cells','Ячейки',curGrid) + '</div></div>' +
-                  '<div class="mls-fg"><label>Фон таблицы итогов игры</label><div style="display:flex;gap:5px;">' + segBtn('results_backdrop','glass_arena','Стекло',curRes) + segBtn('results_backdrop','solid_obsidian','Монолит',curRes) + '</div></div>' +
+                  '<div class="mls-fg"><label>Подложка портретов игроков (3 : 3.25)</label>' +
+                    '<label class="mls-chk-card" style="margin-bottom:4px;"><span>Тёмная рамка за спиной игрока</span><input type="checkbox" id="mlsOvPortraitFrameChk" ' + (hasFrame ? 'checked' : '') + ' style="width:15px;height:15px;"></label>' +
+                    (hasFrame ? ('<div style="display:flex;align-items:center;gap:8px;"><input type="range" id="mlsOvPortraitOpacity" min="10" max="85" step="5" value="' + pAlpha + '" style="flex:1;accent-color:#F4F4F6;"><span id="mlsOvPortraitOpacityLbl" style="font-size:11.5px;color:#CBD5E1;min-width:34px;text-align:right;">' + pAlpha + '%</span></div>') : '') +
+                  '</div>' +
+                  '<div class="mls-fg"><label>Стиль иконок действий</label><div style="display:flex;gap:5px;">' + segBtn('icon_pack','classic','Классика',curIconPack) + segBtn('icon_pack','sharp','Острые',curIconPack) + segBtn('icon_pack','solid','Литые',curIconPack) + '</div></div>' +
+                  '<div class="mls-fg"><label>Форма плашек (Classic Pro) и шапка игры</label><div style="display:flex;gap:5px;margin-bottom:5px;">' + segBtn('card_style','classic','Прямая',curCard) + segBtn('card_style','pill','Капсула',curCard) + segBtn('card_style','angled','Скос',curCard) + '</div><div style="display:flex;gap:5px;">' + segBtn('header_style','clean','Чистая шапка',curHeader) + segBtn('header_style','accent_bar','Акцент',curHeader) + segBtn('header_style','capsule','Плашка',curHeader) + '</div></div>' +
+                  '<div class="mls-fg"><label>Таблица ходов и фон итогов</label><div style="display:flex;gap:5px;margin-bottom:5px;">' + segBtn('rounds_grid_style','clean','Воздух',curGrid) + segBtn('rounds_grid_style','lines','Линии',curGrid) + segBtn('rounds_grid_style','cells','Ячейки',curGrid) + '</div><div style="display:flex;gap:5px;">' + segBtn('results_backdrop','glass_arena','Итоги: Стекло',curRes) + segBtn('results_backdrop','blackout','Итоги: Тёмный',curRes) + '</div></div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                    '<label class="mls-chk-card"><span>Водяной знак итогов</span><input type="checkbox" id="mlsOvWatermarkChk" ' + (ov.results_watermark !== false ? 'checked' : '') + ' style="width:15px;height:15px;"></label>' +
+                    '<label class="mls-chk-card"><span>Без нижней тени</span><input type="checkbox" id="mlsOvHideVigChk" ' + (ov.hide_vignette ? 'checked' : '') + ' style="width:15px;height:15px;"></label>' +
+                  '</div>' +
                   '<div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;display:flex;flex-direction:column;gap:6px;">' +
-                    '<label style="font-size:11px;color:#94A3B8;font-weight:600;">Донаты в эфире (DonationAlerts в нашем дизайне)</label>' +
-                    '<input type="password" class="mls-inp" id="mlsOvDaToken" placeholder="Токен или ссылка виджета DonationAlerts" value="' + UI.escapeHtml(ov.da_token || '') + '">' +
-                    '<div style="display:flex;gap:6px;align-items:center;">' +
-                      '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#CBD5E1;flex:1;"><input type="checkbox" id="mlsOvDaEnabled" ' + (ov.da_enabled !== false ? 'checked' : '') + '> Показывать донаты</label>' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+                      '<label style="font-size:11px;color:#94A3B8;font-weight:600;margin:0;">Донаты (DonationAlerts в нашем дизайне)</label>' +
+                      (hasSavedDa ? '<span style="font-size:10.5px;color:#34D399;font-weight:600;">● Токен сохранён</span>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;gap:5px;">' +
+                      '<input type="password" class="mls-inp" id="mlsOvDaToken" placeholder="' + (hasSavedDa ? 'Токен привязан (введите новый для замены)' : 'Токен или ссылка виджета DonationAlerts') + '" value="" style="flex:1;">' +
+                      (hasSavedDa ? '<button type="button" class="mls-btn" id="mlsOvClearDaBtn" title="Отвязать токен DonationAlerts" style="color:#FB7185;">Стереть</button>' : '') +
+                    '</div>' +
+                    '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+                      '<label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#CBD5E1;flex:1;"><input type="checkbox" id="mlsOvDaEnabled" ' + (ov.da_enabled !== false ? 'checked' : '') + '> Показывать</label>' +
+                      '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#94A3B8;">Сек: <input type="number" class="mls-inp" id="mlsOvDaDur" min="4" max="20" value="' + daDur + '" style="width:52px;height:26px;padding:0 5px;"></label>' +
                       '<button type="button" class="mls-btn" id="mlsOvTestDonBtn">Тест доната</button>' +
                     '</div>' +
                   '</div>' +
-                  (document.getElementById('overlayThemeModal') ? '<button type="button" class="mls-btn" id="mlsOpenFullOvModalBtn" style="width:100%;justify-content:center;margin-top:4px;">Расширенный стенд портретов и логотипа ↗</button>' : '')
+                  '<div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:8px;display:flex;gap:6px;">' +
+                    '<button type="button" class="mls-btn" id="mlsOvResetDefaultsBtn" style="flex:1;justify-content:center;">Сбросить плашки по умолчанию</button>' +
+                  '</div>'
                 );
               })() : '') +
               (state.rightTab === 'devices' ? (
@@ -1071,10 +1119,13 @@
                     '<button type="button" class="mls-btn" data-brk="0" style="flex:1;">Сброс</button>' +
                   '</div>' +
                 '</div>' +
-                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.07);padding-top:8px;">' +
-                  '<div class="mls-fg"><label>Стингер (мс)</label><input type="number" class="mls-inp" id="mlsMajorMs" min="800" max="3200" step="100" value="' + state.stinger.major_ms + '"></div>' +
-                  '<div class="mls-fg"><label>День↔Ночь (мс)</label><input type="number" class="mls-inp" id="mlsDnMs" min="350" max="2000" step="50" value="' + state.stinger.dn_ms + '"></div>' +
-                '</div>'
+                '<details style="border-top:1px solid rgba(255,255,255,0.07);padding-top:8px;">' +
+                  '<summary style="font-size:11.5px;color:#94A3B8;cursor:pointer;user-select:none;font-weight:600;">Расширенные тайминги переходов (30 FPS)</summary>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">' +
+                    '<div class="mls-fg"><label>Стингер (мс)</label><input type="number" class="mls-inp" id="mlsMajorMs" min="800" max="3200" step="100" value="' + state.stinger.major_ms + '"></div>' +
+                    '<div class="mls-fg"><label>День↔Ночь (мс)</label><input type="number" class="mls-inp" id="mlsDnMs" min="350" max="2000" step="50" value="' + state.stinger.dn_ms + '"></div>' +
+                  '</div>' +
+                '</details>'
               ) : '') +
             '</div>' +
           '</div>' +
@@ -1089,6 +1140,9 @@
         '</div>' +
       '</div>';
 
+    const newRBody = backEl.querySelector('.mls-rbody');
+    if (newRBody && prevRBodyScroll > 0) newRBody.scrollTop = prevRBodyScroll;
+    if (prevBackScroll > 0) backEl.scrollTop = prevBackScroll;
     updateObsStatusBadge();
     renderCanvas();
 
@@ -1146,14 +1200,22 @@
     });
 
     const pushOverlaySettingsLive = async (patchObj) => {
-      const prev = (state.overlaySettings && typeof state.overlaySettings === 'object') ? state.overlaySettings : {};
+      const prev = (state.overlaySettings && typeof state.overlaySettings === 'object') ? { ...state.overlaySettings } : {};
+      delete prev.has_da_token;
+      delete prev.clear_da_token;
+      if (!('da_token' in patchObj)) delete prev.da_token;
       const next = { ...prev, ...patchObj };
       if (next.da_token && String(next.da_token).includes('••••')) delete next.da_token;
+      if ('logo_url' in patchObj) state.logoUrl = next.logo_url || '';
       state.overlaySettings = next;
       if (!state.tournamentId) return;
       try {
         const updated = await API.updateTournament(state.tournamentId, { overlay_theme: 'obsidian', overlay_settings: next });
-        if (updated && updated.overlay_settings) state.overlaySettings = updated.overlay_settings;
+        if (updated && updated.overlay_settings) {
+          state.overlaySettings = updated.overlay_settings;
+          state.logoUrl = updated.overlay_settings.logo_url || '';
+        }
+        if (typeof window.__mlUpdateBroadcastStatusStrip === 'function') window.__mlUpdateBroadcastStatusStrip();
         const msgEl = backEl && backEl.querySelector('#mlsFootMsg');
         if (msgEl) { msgEl.style.color = '#34D399'; msgEl.textContent = '✓ Плашки мгновенно обновлены в эфире'; }
       } catch (err) {
@@ -1177,20 +1239,88 @@
     if (ovShInp) ovShInp.onchange = () => pushOverlaySettingsLive({ sheriff_color: ovShInp.value });
     const ovFontSel = backEl.querySelector('#mlsOvFontSel');
     if (ovFontSel) ovFontSel.onchange = () => pushOverlaySettingsLive({ font_family: ovFontSel.value });
+    const ovPFrame = backEl.querySelector('#mlsOvPortraitFrameChk');
+    if (ovPFrame) ovPFrame.onchange = async () => { syncDrafts(); await pushOverlaySettingsLive({ portrait_frame: ovPFrame.checked }); renderModal(); };
+    const ovPOp = backEl.querySelector('#mlsOvPortraitOpacity');
+    if (ovPOp) {
+      ovPOp.oninput = () => { const lbl = backEl.querySelector('#mlsOvPortraitOpacityLbl'); if (lbl) lbl.textContent = ovPOp.value + '%'; };
+      ovPOp.onchange = () => pushOverlaySettingsLive({ portrait_bg_opacity: Number(ovPOp.value) || 35 });
+    }
+    const ovWmChk = backEl.querySelector('#mlsOvWatermarkChk');
+    if (ovWmChk) ovWmChk.onchange = () => pushOverlaySettingsLive({ results_watermark: ovWmChk.checked });
+    const ovVigChk = backEl.querySelector('#mlsOvHideVigChk');
+    if (ovVigChk) ovVigChk.onchange = () => pushOverlaySettingsLive({ hide_vignette: ovVigChk.checked });
+    const ovLogoUpBtn = backEl.querySelector('#mlsOvLogoUploadBtn');
+    const ovLogoFileInp = backEl.querySelector('#mlsOvLogoFileInp');
+    if (ovLogoUpBtn && ovLogoFileInp) {
+      ovLogoUpBtn.onclick = () => ovLogoFileInp.click();
+      ovLogoFileInp.onchange = async () => {
+        const file = ovLogoFileInp.files && ovLogoFileInp.files[0];
+        if (!file) return;
+        try {
+          ovLogoUpBtn.disabled = true;
+          ovLogoUpBtn.textContent = 'Загрузка...';
+          const res = await API.uploadTournamentLogo(file);
+          await pushOverlaySettingsLive({ logo_url: res.logo_url || '' });
+          UI.showToast('Логотип турнира обновлён');
+          renderModal();
+        } catch (err) {
+          UI.showToast(err.message || 'Ошибка загрузки логотипа', 'error');
+        } finally {
+          ovLogoUpBtn.disabled = false;
+          ovLogoUpBtn.textContent = 'Загрузить файл';
+          ovLogoFileInp.value = '';
+        }
+      };
+    }
+    const ovLogoUrlInp = backEl.querySelector('#mlsOvLogoUrlInp');
+    if (ovLogoUrlInp) ovLogoUrlInp.onchange = async () => { syncDrafts(); await pushOverlaySettingsLive({ logo_url: ovLogoUrlInp.value.trim() }); renderModal(); };
+    const ovLogoClrBtn = backEl.querySelector('#mlsOvLogoClearBtn');
+    if (ovLogoClrBtn) ovLogoClrBtn.onclick = async () => { syncDrafts(); await pushOverlaySettingsLive({ logo_url: '' }); renderModal(); };
+    const ovLogoLibBtn = backEl.querySelector('#mlsOvLogoLibBtn');
+    const ovLogoGalBox = backEl.querySelector('#mlsOvLogoGalleryBox');
+    if (ovLogoLibBtn && ovLogoGalBox) {
+      ovLogoLibBtn.onclick = async () => {
+        if (ovLogoGalBox.style.display === 'grid') { ovLogoGalBox.style.display = 'none'; return; }
+        ovLogoGalBox.style.display = 'grid';
+        ovLogoGalBox.innerHTML = '<span style="grid-column:1/-1;font-size:11px;color:#94A3B8;">Загрузка галереи...</span>';
+        try {
+          const data = await API.request('/upload/logos');
+          const list = Array.isArray(data && data.logos) ? data.logos : [];
+          if (!list.length) { ovLogoGalBox.innerHTML = '<span style="grid-column:1/-1;font-size:11px;color:#94A3B8;">Нет ранее загруженных логотипов</span>'; return; }
+          ovLogoGalBox.innerHTML = list.map(it => '<button type="button" data-pick-logo="' + UI.escapeHtml(it.logo_url) + '" style="height:46px;padding:4px;border-radius:6px;background:#090B10;border:1px solid rgba(255,255,255,0.12);cursor:pointer;display:flex;align-items:center;justify-content:center;"><img src="' + UI.escapeHtml(it.logo_url) + '" alt="" style="max-width:100%;max-height:36px;object-fit:contain;"></button>').join('');
+          ovLogoGalBox.querySelectorAll('[data-pick-logo]').forEach(lb => {
+            lb.onclick = async () => { syncDrafts(); await pushOverlaySettingsLive({ logo_url: lb.getAttribute('data-pick-logo') }); renderModal(); };
+          });
+        } catch (e) {
+          ovLogoGalBox.innerHTML = '<span style="grid-column:1/-1;font-size:11px;color:#FB7185;">' + UI.escapeHtml(e.message) + '</span>';
+        }
+      };
+    }
     const ovDaTok = backEl.querySelector('#mlsOvDaToken');
-    if (ovDaTok) ovDaTok.onchange = () => pushOverlaySettingsLive({ da_token: ovDaTok.value.trim() });
+    if (ovDaTok) ovDaTok.onchange = async () => { const v = ovDaTok.value.trim(); if (v) { await pushOverlaySettingsLive({ da_token: v }); renderModal(); } };
+    const ovClrDa = backEl.querySelector('#mlsOvClearDaBtn');
+    if (ovClrDa) ovClrDa.onclick = async () => { syncDrafts(); await pushOverlaySettingsLive({ da_token: '', clear_da_token: true }); UI.showToast('Токен DonationAlerts удалён'); renderModal(); };
     const ovDaEn = backEl.querySelector('#mlsOvDaEnabled');
     if (ovDaEn) ovDaEn.onchange = () => pushOverlaySettingsLive({ da_enabled: ovDaEn.checked });
+    const ovDaDur = backEl.querySelector('#mlsOvDaDur');
+    if (ovDaDur) ovDaDur.onchange = () => pushOverlaySettingsLive({ da_duration_sec: Math.max(4, Math.min(20, parseInt(ovDaDur.value, 10) || 8)) });
     const ovTestDon = backEl.querySelector('#mlsOvTestDonBtn');
     if (ovTestDon) ovTestDon.onclick = () => {
       ensureSocket();
       if (sock) sock.emit('send_test_donation', { tournamentId: state.tournamentId });
       UI.showToast('Тестовый донат отправлен в эфир');
     };
-    const openFullOv = backEl.querySelector('#mlsOpenFullOvModalBtn');
-    if (openFullOv) openFullOv.onclick = () => {
-      closeStudio();
-      document.getElementById('overlayThemeModal')?.classList.add('active');
+    const ovResetDef = backEl.querySelector('#mlsOvResetDefaultsBtn');
+    if (ovResetDef) ovResetDef.onclick = async () => {
+      if (!confirm('Сбросить дизайн игровых плашек к стандартным значениям? Логотип и токен донатов сохранятся.')) return;
+      await pushOverlaySettingsLive({
+        overlay_template: 'classic', red_color: '#C41E3A', sheriff_color: '#E5A93C', don_variant: 'same',
+        font_family: 'oswald', role_display: 'letters', icon_pack: 'classic', card_style: 'classic',
+        header_style: 'clean', rounds_grid_style: 'clean', results_backdrop: 'glass_arena',
+        portrait_frame: false, portrait_bg_opacity: 35, results_watermark: true, hide_vignette: false
+      });
+      renderModal();
     };
     backEl.querySelectorAll('[data-rtab]').forEach(b => {
       b.onclick = () => { syncDrafts(); state.rightTab = b.dataset.rtab; renderModal(); };

@@ -58,11 +58,20 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
     }
 
     const id = uuidv4();
+    const orgLookup = await pool.query('SELECT id FROM organizations WHERE owner_user_id = $1 ORDER BY is_personal DESC, created_at ASC LIMIT 1', [req.user.id]);
+    const orgId = orgLookup.rows[0]?.id || null;
     const ins = await pool.query(
-      `INSERT INTO tournament_series (id, owner_id, name, scoring_system, preset_id, qualify_top_n, count_best_stages)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO tournament_series (id, owner_id, organization_id, name, scoring_system, preset_id, qualify_top_n, count_best_stages)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
-      [id, req.user.id, name, scoring, validPresetId, qualifyTopN, countBestStages]
+      [id, req.user.id, orgId, name, scoring, validPresetId, qualifyTopN, countBestStages]
+    );
+    const curYear = new Date().getFullYear();
+    const defSeasonName = String(req.body?.season_name || ('Сезон ' + curYear)).trim().slice(0, 140);
+    await pool.query(
+      `INSERT INTO series_seasons (id, series_id, name, status, qualify_top_n, sort_order)
+       VALUES ($1, $2, $3, 'active', $4, 1)`,
+      [uuidv4(), id, defSeasonName, qualifyTopN]
     );
 
     // Если передан массив tournament_ids для мгновенной привязки существующих этапов

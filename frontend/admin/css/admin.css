@@ -1,7 +1,7 @@
 /* ==========================================================================
    MafLegend Design System 2.1 — Executive Broadcast Minimalism
    ========================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Non-blocking font loading handled asynchronously by shell.js */
 
 :root {
   --bg-0: #090A0D;
@@ -485,6 +485,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .user-row-card { cursor: default; display: block; }
 .ur-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.ur-top > div:first-child { min-width: 0; flex: 1 1 auto; }
 .tournament-card:hover {
   border-color: var(--line-strong);
   background: var(--bg-elev);
@@ -700,6 +701,8 @@ input[type="number"] {
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
+  min-width: 0;
+  overflow: hidden;
   transition: border-color 0.14s ease;
 }
 .ml-hub-card:hover { border-color: var(--line-strong); }

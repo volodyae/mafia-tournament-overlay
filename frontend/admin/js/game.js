@@ -108,7 +108,8 @@ function connectWebSocket() {
   try {
     const socketUrl = window.OVERLAY_CONFIG?.SOCKET_URL || window.location.origin;
     socket = io(socketUrl, {
-    auth: { token: localStorage.getItem('auth_token') || '' }
+    auth: { token: localStorage.getItem('auth_token') || '' },
+    transports: ['websocket', 'polling']
   });
     window.gameSocket = socket; // делаем доступным для панели управления
     

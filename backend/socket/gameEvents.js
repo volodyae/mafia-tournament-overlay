@@ -19,7 +19,16 @@ function setupGameEvents(io) {
 
   async function canWriteGame(socket, gameId) {
     if (!socket.user || !gameId) return false;
-    return hasGameAccess(socket.user, gameId);
+    const gRes = await pool.query('SELECT tournament_id FROM games WHERE id = $1', [gameId]);
+    if (!gRes.rows.length) return false;
+    return Boolean(await hasTournamentAccess(socket.user, gRes.rows[0].tournament_id, ['owner', 'manager', 'judge']));
+  }
+
+  async function canControlOverlayScreen(socket, gameId) {
+    if (!socket.user || !gameId) return false;
+    const gRes = await pool.query('SELECT tournament_id FROM games WHERE id = $1', [gameId]);
+    if (!gRes.rows.length) return false;
+    return Boolean(await hasTournamentAccess(socket.user, gRes.rows[0].tournament_id, ['owner', 'manager', 'judge', 'caster']));
   }
 
   io.on('connection', (socket) => {
@@ -178,26 +187,30 @@ function setupGameEvents(io) {
     });
 
     socket.on('hide_results_overlay', async (data = {}) => {
-      if (!(await canWriteGame(socket, data.gameId))) return;
+      if (!(await canControlOverlayScreen(socket, data.gameId))) return;
       io.to('game_' + data.gameId).emit('hide_results_overlay', data);
     });
 
     socket.on('studio_player_dossier', async (data = {}) => {
       const tid = String(data.tournamentId || '').trim();
       if (!socket.user || !tid) return;
-      const { hasTournamentAccess } = require('../middleware/auth');
       if (!(await hasTournamentAccess(socket.user, tid))) return;
       io.to('scene_t_' + tid).emit('studio_player_dossier', data);
     });
 
     socket.on('show_team_standings', async (data = {}) => {
-    if (!(await canWriteGame(socket, data.gameId))) return;
-    io.to('game_' + data.gameId).emit('show_team_standings', data);
-  });
+      if (!(await canControlOverlayScreen(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('show_team_standings', data);
+    });
 
-  socket.on('show_tournament_standings', async (data = {}) => {
-      if (!(await canWriteGame(socket, data.gameId))) return;
+    socket.on('show_tournament_standings', async (data = {}) => {
+      if (!(await canControlOverlayScreen(socket, data.gameId))) return;
       io.to('game_' + data.gameId).emit('show_tournament_standings', data);
+    });
+
+    socket.on('show_tournament_awards', async (data = {}) => {
+      if (!(await canControlOverlayScreen(socket, data.gameId))) return;
+      io.to('game_' + data.gameId).emit('show_tournament_awards', data);
     });
 
     socket.on('round_added', async (data = {}) => {

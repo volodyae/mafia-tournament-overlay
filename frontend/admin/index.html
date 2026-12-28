@@ -35,6 +35,8 @@
                 </div>
             </div>
 
+            <div id="mlActiveNowStrip" style="display:none; margin-bottom:14px; padding:11px 13px; border-radius:11px; background:linear-gradient(180deg, rgba(16,185,129,0.08), rgba(16,18,24,0.92)); border:1px solid rgba(16,185,129,0.28);"></div>
+
             <div id="seriesFilterBar" style="display:none; margin-bottom: 14px;"></div>
 
             <div id="tournamentsList" class="tournaments-list"></div>
@@ -104,12 +106,12 @@
 
     <script src="js/ui.js?v=38"></script>
     <script src="/config.js"></script>
-    <script src="js/api.js?v=38"></script>
-    <script src="js/shell.js?v=38"></script>
-    <script src="js/tournaments.js?v=43?v=38"></script>
+    <script src="js/api.js?v=55"></script>
+    <script src="js/shell.js?v=55"></script>
+    <script src="js/tournaments.js?v=55"></script>
     <script src="js/importModal.js?v=38"></script>
     <script src="js/audioLibraryModal.js?v=38"></script>
-    <script src="js/presetsModal.js?v=38"></script>
+    <script src="js/presetsModal.js?v=55"></script>
     <script src="js/seriesModal.js?v=38"></script>
     <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -117,9 +119,30 @@
             if (window.MafLegendImport) window.MafLegendImport.open({ mode: 'create' });
         });
         window.addEventListener('ml:tournaments-loaded', (e) => {
-            const cnt = Array.isArray(e.detail) ? e.detail.length : 0;
+            const list = Array.isArray(e.detail) ? e.detail : [];
             const b = document.getElementById('trnTotalBadge');
-            if (b) b.textContent = cnt;
+            if (b) b.textContent = list.length;
+            const strip = document.getElementById('mlActiveNowStrip');
+            if (strip) {
+                const activeList = list.filter(t => t.status === 'active').slice(0, 3);
+                if (!activeList.length) {
+                    strip.style.display = 'none';
+                } else {
+                    strip.style.display = 'block';
+                    strip.innerHTML = '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#34D399;margin-bottom:8px;">● Сейчас в работе — быстрый запуск</div>' +
+                        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;">' +
+                        activeList.map(t => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:var(--bg-1);border:1px solid var(--line);">
+                            <div style="min-width:0;">
+                                <div style="font-size:13.5px;font-weight:700;color:var(--tx-0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${UI.escapeHtml(t.name)}</div>
+                                <div style="font-size:11px;color:var(--tx-2);">${t.scoring_system === 'msl' ? 'МСЛ' : 'BMF'} · ${t.total_games} игр${t.total_tables > 1 ? ' · ' + t.total_tables + ' ст.' : ''}</div>
+                            </div>
+                            <div style="display:flex;gap:5px;flex-shrink:0;">
+                                <a class="btn btn-primary btn-sm" href="tournament.html?id=${encodeURIComponent(t.id)}">Открыть</a>
+                                <a class="btn btn-secondary btn-sm" href="caster.html?tournament=${encodeURIComponent(t.id)}&table=1" title="Живой пульт кастера и эфира">Эфир</a>
+                            </div>
+                        </div>`).join('') + '</div>';
+                }
+            }
         });
         const qInput = document.getElementById('quickTournamentSearch');
         qInput?.addEventListener('input', () => {

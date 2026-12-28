@@ -124,8 +124,8 @@
 
   <script src="js/ui.js?v=38"></script>
   <script src="/config.js"></script>
-  <script src="js/api.js?v=38"></script>
-  <script src="js/shell.js?v=38"></script>
+  <script src="js/api.js?v=55"></script>
+  <script src="js/shell.js?v=55"></script>
   <script src="js/audioLibraryModal.js?v=38"></script>
   <script src="js/presetsModal.js?v=38"></script>
   <script>
@@ -265,14 +265,18 @@
     function renderAll() {
       if (!currentData || !Array.isArray(currentData.players)) return;
       emptyBox.style.display = 'none'; summaryStrip.style.display = 'grid'; workspace.style.display = 'grid';
-      const rw = currentData.red_wins || 0, bw = currentData.black_wins || 0;
-      const tot = Math.max(1, rw + bw);
+      const sum = currentData.summary || {};
+      const rw = Number(sum.red_wins ?? currentData.red_wins) || 0;
+      const bw = Number(sum.black_wins ?? currentData.black_wins) || 0;
+      const totGames = Number(sum.total_games ?? currentData.total_games) || (rw + bw);
+      const totStages = Number(sum.total_stages ?? currentData.tournaments_count) || 1;
+      const denom = Math.max(1, rw + bw);
       summaryStrip.innerHTML = `
-        <div class="an-stat-card"><div class="lbl">Серия</div><div class="val" style="font-size:14px;">${esc(currentData.title || 'Сезон')}</div></div>
-        <div class="an-stat-card"><div class="lbl">Партий</div><div class="val">${currentData.total_games}</div></div>
-        <div class="an-stat-card"><div class="lbl">Этапов</div><div class="val">${currentData.tournaments_count}</div></div>
+        <div class="an-stat-card"><div class="lbl">Серия</div><div class="val" style="font-size:14px;">${esc(currentData.title || currentData.series_title || 'Сезон')}</div></div>
+        <div class="an-stat-card"><div class="lbl">Партий</div><div class="val">${totGames}</div></div>
+        <div class="an-stat-card"><div class="lbl">Этапов</div><div class="val">${totStages}</div></div>
         <div class="an-stat-card"><div class="lbl">Участников</div><div class="val">${currentData.players.length}</div></div>
-        <div class="an-stat-card"><div class="lbl">Мир / Маф</div><div class="val">${((rw/tot)*100).toFixed(1)}% / ${((bw/tot)*100).toFixed(1)}%</div></div>
+        <div class="an-stat-card"><div class="lbl">Мир / Маф</div><div class="val">${((rw/denom)*100).toFixed(1)}% / ${((bw/denom)*100).toFixed(1)}%</div></div>
       `;
       renderList(); renderDetail();
     }

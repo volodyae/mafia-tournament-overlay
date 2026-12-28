@@ -4,11 +4,14 @@ const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 const gamesRouter = require('./games');
 const { generateMultiTableStageSeating, buildFairnessReport } = require('../utils/seatingGenerator');
+const { computeTournamentAwards } = require('../utils/awardsEngine');
 const {
   requireAuth,
   requireActiveSubscription,
+  requireTournamentRole,
   requireTournamentOwner,
   requireSuperadmin,
+  resolveTournamentRole,
   resolveOptionalUserFromRequest,
   hasTournamentAccess,
   stripOverlaySecrets,
@@ -33,8 +36,9 @@ router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
         `SELECT DISTINCT t.*, ts.name AS series_name
          FROM tournaments t
          LEFT JOIN tournament_access ta ON ta.tournament_id = t.id
+         LEFT JOIN organization_members om ON om.organization_id = t.organization_id AND om.user_id = $1
          LEFT JOIN tournament_series ts ON ts.id = t.series_id
-         WHERE t.owner_id = $1 OR ta.user_id = $1
+         WHERE t.owner_id = $1 OR ta.user_id = $1 OR om.user_id = $1
          ORDER BY t.created_at DESC`,
         [req.user.id]
       );
@@ -47,7 +51,7 @@ router.get('/', requireAuth, requireActiveSubscription, async (req, res) => {
 });
 
 // Сохранить конфигурацию конструктора 4 ТВ-сцен и мгновенно обновить эфирные подложки в OBS
-router.put('/:id/scene-layouts', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+router.put('/:id/scene-layouts', requireAuth, requireActiveSubscription, requireTournamentRole(['owner', 'manager', 'caster']), async (req, res) => {
   try {
     const layouts = req.body?.scene_layouts;
     if (!layouts || typeof layouts !== 'object' || Array.isArray(layouts)) {
@@ -153,11 +157,41 @@ router.post('/', requireAuth, requireActiveSubscription, async (req, res) => {
       }
     }
 
+    let orgId = req.body.organization_id || null;
+    if (!orgId) {
+      const oRes = await client.query('SELECT id FROM organizations WHERE owner_user_id = $1 ORDER BY is_personal DESC, created_at ASC LIMIT 1', [req.user.id]);
+      orgId = oRes.rows[0]?.id || null;
+    }
+    let validSeasonId = req.body.season_id || null;
+    if (!validSeasonId && validSeriesId) {
+      const ssRes = await client.query('SELECT id FROM series_seasons WHERE series_id = $1 ORDER BY (status = $2) DESC, sort_order DESC LIMIT 1', [validSeriesId, 'active']);
+      validSeasonId = ssRes.rows[0]?.id || null;
+    }
+    const vis = ['private', 'unlisted', 'public'].includes(req.body.visibility) ? req.body.visibility : 'public';
+    const sDate = req.body.start_date || new Date().toISOString().slice(0, 10);
+    const eDate = req.body.end_date || null;
+    const cCode = req.body.country_code ? String(req.body.country_code).trim().toUpperCase().slice(0, 8) : null;
+    const cityStr = req.body.city ? String(req.body.city).trim().slice(0, 120) : null;
+    const clubId = req.body.club_id || null;
+    const fedId = req.body.federation_id || null;
+
     const tournamentResult = await client.query(
-      `INSERT INTO tournaments (id, name, total_games, total_tables, owner_id, scoring_system, overlay_theme, overlay_settings, scene_layouts, series_id, stage_weight, is_team_tournament)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11, $12)
+      `INSERT INTO tournaments (
+         id, name, total_games, total_tables, owner_id, organization_id,
+         scoring_system, overlay_theme, overlay_settings, scene_layouts,
+         series_id, season_id, club_id, federation_id,
+         start_date, end_date, country_code, city, visibility,
+         stage_weight, is_team_tournament
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
        RETURNING *`,
-      [tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts), validSeriesId, weightNum, isTeamFlag]
+      [
+        tournamentId, name.trim(), totalGamesNum, tablesCount, req.user.id, orgId,
+        system, initOverlayTheme, JSON.stringify(initOverlaySettings), JSON.stringify(initSceneLayouts),
+        validSeriesId, validSeasonId, clubId, fedId,
+        sDate, eDate, cCode, cityStr, vis,
+        weightNum, isTeamFlag
+      ]
     );
 
     const newGameIds = [];
@@ -913,77 +947,64 @@ router.get('/:id/standings', async (req, res) => {
     const applyResetForFinalists = resetOnCutoff && finalsActive;
 
     const result = await pool.query(
-      `WITH participant_ids AS (
+      `WITH confirmed_games AS MATERIALIZED (
+         SELECT g.id AS game_id, g.game_number, gres.winner_team,
+                gr1.mafia_kill_player_id, COALESCE(gr1.mafia_miss, FALSE) AS mafia_miss
+         FROM games g
+         INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
+         LEFT JOIN game_rounds gr1 ON gr1.game_id = g.id AND gr1.round_number = 1
+         WHERE g.tournament_id = $1
+       ),
+       confirmed_scores AS MATERIALIZED (
+         SELECT gps.player_id, cg.game_id, cg.game_number,
+                gps.total_score, gps.win_score, cg.winner_team,
+                gs.role, gs.team, cg.mafia_kill_player_id, cg.mafia_miss
+         FROM confirmed_games cg
+         INNER JOIN game_player_scores gps ON gps.game_id = cg.game_id
+         LEFT JOIN game_seating gs ON gs.game_id = cg.game_id AND gs.player_id = gps.player_id
+       ),
+       participant_ids AS (
          SELECT tp.player_id, COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut, tp.custom_photo_url
          FROM tournament_players tp
          WHERE tp.tournament_id = $1
          UNION
-         SELECT DISTINCT gps2.player_id, FALSE AS is_cut, NULL::text AS custom_photo_url
-         FROM game_player_scores gps2
-         INNER JOIN games g2 ON g2.id = gps2.game_id
-         INNER JOIN game_results gres2 ON gres2.game_id = g2.id AND gres2.confirmed = TRUE
-         WHERE g2.tournament_id = $1
-           AND NOT EXISTS (
-             SELECT 1 FROM tournament_players tp2
-             WHERE tp2.tournament_id = $1 AND tp2.player_id = gps2.player_id
-           )
+         SELECT DISTINCT cs2.player_id, FALSE AS is_cut, NULL::text AS custom_photo_url
+         FROM confirmed_scores cs2
+         WHERE NOT EXISTS (
+           SELECT 1 FROM tournament_players tp2
+           WHERE tp2.tournament_id = $1 AND tp2.player_id = cs2.player_id
+         )
        ),
-       confirmed_scores AS (
+       agg AS (
          SELECT
-           gps.player_id,
-           gps.game_id,
-           g.game_number,
-           gps.total_score,
-           gps.win_score,
-           gres.winner_team,
-           gs.role,
-           gs.team,
-           gr1.mafia_kill_player_id,
-           gr1.mafia_miss
-         FROM game_player_scores gps
-         INNER JOIN games g ON g.id = gps.game_id
-         INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
-         LEFT JOIN game_seating gs ON gs.game_id = gps.game_id AND gs.player_id = gps.player_id
-         LEFT JOIN game_rounds gr1 ON gr1.game_id = gps.game_id AND gr1.round_number = 1
-         WHERE g.tournament_id = $1
+           p.id AS player_id,
+           p.nickname,
+           COALESCE(NULLIF(pids.custom_photo_url, ''), p.photo_url) AS photo_url,
+           pids.is_cut AS is_eliminated_after_cutoff,
+           COUNT(cs.game_id)::int AS games_played,
+           COALESCE(SUM(cs.total_score), 0) AS total_score,
+           COALESCE(SUM(cs.total_score - cs.win_score), 0) AS total_extra,
+           COUNT(cs.game_id) FILTER (WHERE cs.win_score > 0)::int AS wins,
+           COUNT(cs.game_id) FILTER (WHERE cs.win_score > 0 AND cs.role IN ('don', 'sheriff'))::int AS wins_as_don_sheriff,
+           COUNT(cs.game_id) FILTER (WHERE cs.mafia_kill_player_id = p.id AND cs.mafia_miss = FALSE AND cs.team = 'red')::int AS first_night_deaths,
+           COUNT(cs.game_id) FILTER (WHERE cs.win_score = 0 AND cs.winner_team != 'draw' AND cs.role IN ('don', 'sheriff'))::int AS losses_as_don_sheriff
+         FROM participant_ids pids
+         INNER JOIN players p ON p.id = pids.player_id
+         LEFT JOIN confirmed_scores cs
+           ON cs.player_id = p.id
+          AND ((NOT pids.is_cut OR $2 <= 0 OR cs.game_number <= $2) AND ($3 = FALSE OR pids.is_cut OR $2 <= 0 OR cs.game_number > $2))
+         GROUP BY p.id, p.nickname, p.photo_url, pids.custom_photo_url, pids.is_cut
        )
-       SELECT
-         p.id AS player_id,
-         p.nickname,
-         COALESCE(NULLIF(pids.custom_photo_url, ''), p.photo_url) AS photo_url,
-         pids.is_cut AS is_eliminated_after_cutoff,
-         COUNT(DISTINCT cs.game_id)::int AS games_played,
-         COALESCE(SUM(cs.total_score), 0) AS total_score,
-         COALESCE(SUM(cs.total_score - cs.win_score), 0) AS total_extra,
-         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0)::int AS wins,
-         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score > 0 AND cs.role IN ('don', 'sheriff'))::int AS wins_as_don_sheriff,
-         COUNT(DISTINCT cs.game_id) FILTER (
-           WHERE cs.mafia_kill_player_id = p.id
-             AND cs.mafia_miss = FALSE
-             AND cs.team = 'red'
-         )::int AS first_night_deaths,
-         COUNT(DISTINCT cs.game_id) FILTER (WHERE cs.win_score = 0 AND cs.winner_team != 'draw' AND cs.role IN ('don', 'sheriff'))::int AS losses_as_don_sheriff
-       FROM participant_ids pids
-       INNER JOIN players p ON p.id = pids.player_id
-       LEFT JOIN confirmed_scores cs
-         ON cs.player_id = p.id
-        AND (
-          CASE
-            WHEN pids.is_cut AND $2 > 0 THEN cs.game_number <= $2
-            WHEN $3 = TRUE AND NOT pids.is_cut AND $2 > 0 THEN cs.game_number > $2
-            ELSE TRUE
-          END
-        )
-       GROUP BY p.id, p.nickname, p.photo_url, pids.custom_photo_url, pids.is_cut
-       ORDER BY pids.is_cut ASC,
-                (COUNT(DISTINCT cs.game_id) = 0) ASC,
+       SELECT * FROM agg
+       ORDER BY is_eliminated_after_cutoff ASC,
+                (games_played = 0) ASC,
                 total_score DESC,
                 total_extra DESC,
                 wins DESC,
                 wins_as_don_sheriff DESC,
                 first_night_deaths DESC,
                 losses_as_don_sheriff ASC,
-                p.nickname ASC`,
+                nickname ASC`,
       [tournamentId, cutoff, applyResetForFinalists]
     );
 
@@ -1503,43 +1524,187 @@ router.post('/sync-full-snapshot', requireAuth, requireSuperadmin, async (req, r
 
 // ===== УПРАВЛЕНИЕ ДОСТУПОМ К ТУРНИРУ (только superadmin) =====
 
-router.get('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+// Публичный каталог открытых соревнований (visibility = 'public')
+router.get('/public/catalog', async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT u.id, u.username, u.subscription_until, u.is_active, ta.granted_at
-       FROM tournament_access ta
-       INNER JOIN users u ON u.id = ta.user_id
-       WHERE ta.tournament_id = $1
-       ORDER BY ta.granted_at DESC`,
+    const params = [];
+    const conds = ["t.visibility = 'public'"];
+    if (req.query.country_code) { params.push(String(req.query.country_code).trim().toUpperCase()); conds.push(`t.country_code = ${params.length}`); }
+    if (req.query.city) { params.push(String(req.query.city).trim().toLowerCase()); conds.push(`LOWER(t.city) = ${params.length}`); }
+    if (req.query.scoring_system) { params.push(String(req.query.scoring_system).trim()); conds.push(`t.scoring_system = ${params.length}`); }
+    if (req.query.status) { params.push(String(req.query.status).trim()); conds.push(`t.status = ${params.length}`); }
+    const r = await pool.query(
+      `SELECT t.id, t.name, t.status, t.scoring_system, t.total_games, t.total_tables,
+              t.start_date, t.end_date, t.country_code, t.city, t.venue_name,
+              t.is_team_tournament, t.created_at,
+              ts.name AS series_name, ss.name AS season_name,
+              c.name AS club_name, f.short_name AS federation_name,
+              (SELECT COUNT(*)::int FROM tournament_players tp WHERE tp.tournament_id = t.id) AS players_count
+       FROM tournaments t
+       LEFT JOIN tournament_series ts ON ts.id = t.series_id
+       LEFT JOIN series_seasons ss ON ss.id = t.season_id
+       LEFT JOIN clubs c ON c.id = t.club_id
+       LEFT JOIN federations f ON f.id = t.federation_id
+       WHERE ${conds.join(' AND ')}
+       ORDER BY (t.status = 'active') DESC, COALESCE(t.start_date, (t.created_at AT TIME ZONE 'UTC')::date) DESC
+       LIMIT 100`,
+      params
+    );
+    res.json({ tournaments: r.rows });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Турнирные номинации (MVP, Лучший Мирный, Шериф, Мафия, Дон) + ручное утверждение судьёй
+router.get('/:id/awards', async (req, res) => {
+  try {
+    const tournamentId = req.params.id;
+    const tRes = await pool.query(
+      `SELECT id, name, scoring_system, total_games, COALESCE(total_tables, 1)::int AS total_tables,
+              cutoff_after_game, final_multiplier, reset_scores_on_cutoff, awards_overrides,
+              (SELECT COUNT(*)::int FROM games gc INNER JOIN game_results grc ON grc.game_id = gc.id AND grc.confirmed = TRUE WHERE gc.tournament_id = $1) AS confirmed_games_count
+       FROM tournaments WHERE id = $1`,
+      [tournamentId]
+    );
+    if (!tRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const tMeta = tRes.rows[0];
+    const scRes = await pool.query(
+      `SELECT gps.player_id, p.nickname,
+              COALESCE(NULLIF(tp.custom_photo_url, ''), p.photo_url) AS photo_url,
+              g.id AS game_id, g.game_number,
+              gs.role, gs.team,
+              gps.win_score, gps.judge_bonus,
+              COALESCE(gps.penalty_score, 0) AS penalty_score,
+              COALESCE(gps.card_penalty, 0) AS card_penalty,
+              COALESCE(gps.lh_score, 0) AS lh_score,
+              COALESCE(gps.ci_score, 0) AS ci_score,
+              gps.total_score,
+              COALESCE(tp.is_eliminated_after_cutoff, FALSE) AS is_cut
+       FROM games g
+       INNER JOIN game_results gres ON gres.game_id = g.id AND gres.confirmed = TRUE
+       INNER JOIN game_player_scores gps ON gps.game_id = g.id
+       INNER JOIN players p ON p.id = gps.player_id
+       LEFT JOIN game_seating gs ON gs.game_id = g.id AND gs.player_id = gps.player_id
+       LEFT JOIN tournament_players tp ON tp.tournament_id = g.tournament_id AND tp.player_id = gps.player_id
+       WHERE g.tournament_id = $1`,
+      [tournamentId]
+    );
+
+    // Агрегируем standings для рангов
+    const stMap = new Map();
+    for (const r of scRes.rows) {
+      if (!stMap.has(r.player_id)) {
+        stMap.set(r.player_id, { player_id: r.player_id, nickname: r.nickname, photo_url: r.photo_url, games_played: 0, wins: 0, total_score: 0, extra: 0 });
+      }
+      const s = stMap.get(r.player_id);
+      s.games_played += 1;
+      if ((Number(r.win_score) || 0) > 0) s.wins += 1;
+      s.total_score += Number(r.total_score) || 0;
+      s.extra += (Number(r.total_score) || 0) - (Number(r.win_score) || 0);
+    }
+    const standingsArr = Array.from(stMap.values()).sort((a, b) => (b.total_score - a.total_score) || (b.extra - a.extra) || (b.wins - a.wins));
+    const awards = computeTournamentAwards({
+      rows: scRes.rows,
+      standings: standingsArr,
+      overrides: tMeta.awards_overrides || {}
+    });
+    res.json({
+      tournament_id: tMeta.id,
+      tournament_name: tMeta.name,
+      confirmed_games_count: tMeta.confirmed_games_count || 0,
+      awards_overrides: tMeta.awards_overrides || {},
+      awards
+    });
+  } catch (error) {
+    console.error('Error computing tournament awards:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.put('/:id/awards', requireAuth, requireActiveSubscription, requireTournamentOwner, async (req, res) => {
+  try {
+    const raw = (req.body && typeof req.body.awards_overrides === 'object' && !Array.isArray(req.body.awards_overrides)) ? req.body.awards_overrides : {};
+    const allowedKeys = ['mvp', 'best_civilian', 'best_sheriff', 'best_mafia', 'best_don'];
+    const clean = {};
+    for (const k of allowedKeys) {
+      if (raw[k] && typeof raw[k] === 'string' && raw[k].trim()) clean[k] = raw[k].trim();
+    }
+    await pool.query('UPDATE tournaments SET awards_overrides = $1::jsonb WHERE id = $2', [JSON.stringify(clean), req.params.id]);
+    res.json({ success: true, awards_overrides: clean });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/:id/access', requireAuth, requireTournamentOwner, async (req, res) => {
+  try {
+    const tRes = await pool.query(
+      `SELECT t.owner_id, COALESCE(t.total_tables, 1)::int AS total_tables, o.plan_tier
+       FROM tournaments t LEFT JOIN organizations o ON o.id = t.organization_id WHERE t.id = $1`,
       [req.params.id]
     );
-    res.json(result.rows);
+    if (!tRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const tInfo = tRes.rows[0];
+    const allUsers = await pool.query(
+      `SELECT u.id, u.username, u.subscription_until, u.is_active,
+              ta.access_role, ta.assigned_tables, ta.granted_at,
+              (ta.user_id IS NOT NULL) AS has_access
+       FROM users u
+       LEFT JOIN tournament_access ta ON ta.tournament_id = $1 AND ta.user_id = u.id
+       WHERE u.id != $2 AND u.is_active = TRUE
+       ORDER BY (ta.user_id IS NOT NULL) DESC, u.username ASC`,
+      [req.params.id, tInfo.owner_id || req.user.id]
+    );
+    res.json({
+      team_staff_enabled: req.user.role === 'superadmin' || tInfo.total_tables >= 2 || ['club', 'federation'].includes(tInfo.plan_tier),
+      total_tables: tInfo.total_tables,
+      plan_tier: tInfo.plan_tier || 'solo',
+      users: allUsers.rows
+    });
   } catch (error) {
     console.error('Error getting tournament access:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-router.post('/:id/access', requireAuth, requireSuperadmin, async (req, res) => {
+router.post('/:id/access', requireAuth, requireTournamentOwner, async (req, res) => {
   try {
-    const { user_id } = req.body;
-    if (!user_id) {
-      return res.status(400).json({ error: 'Укажите user_id' });
-    }
-    await pool.query(
-      `INSERT INTO tournament_access (id, tournament_id, user_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (tournament_id, user_id) DO NOTHING`,
-      [uuidv4(), req.params.id, user_id]
+    const tRes = await pool.query(
+      `SELECT COALESCE(t.total_tables, 1)::int AS total_tables, o.plan_tier
+       FROM tournaments t LEFT JOIN organizations o ON o.id = t.organization_id WHERE t.id = $1`,
+      [req.params.id]
     );
-    res.status(201).json({ success: true, message: 'Доступ выдан' });
+    if (!tRes.rows.length) return res.status(404).json({ error: 'Турнир не найден' });
+    const tInfo = tRes.rows[0];
+    const canDelegateFree = req.user.role === 'superadmin' || tInfo.total_tables >= 2 || ['club', 'federation'].includes(tInfo.plan_tier);
+    if (!canDelegateFree) {
+      return res.status(403).json({
+        error: 'Командный доступ судей и кастеров доступен для многостоловых турниров (2+ стола) или на Клубной подписке'
+      });
+    }
+    const role = ['manager', 'judge', 'caster'].includes(req.body?.access_role) ? req.body.access_role : 'judge';
+    let targetUid = req.body?.user_id || '';
+    if (!targetUid && req.body?.username) {
+      const uLookup = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', [String(req.body.username).trim()]);
+      targetUid = uLookup.rows[0]?.id || '';
+    }
+    if (!targetUid) return res.status(400).json({ error: 'Укажите пользователя' });
+    const tables = Array.isArray(req.body?.assigned_tables) ? req.body.assigned_tables.map(n => parseInt(n, 10)).filter(n => n > 0) : null;
+    await pool.query(
+      `INSERT INTO tournament_access (id, tournament_id, user_id, access_role, assigned_tables)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (tournament_id, user_id) DO UPDATE SET access_role = EXCLUDED.access_role, assigned_tables = EXCLUDED.assigned_tables`,
+      [uuidv4(), req.params.id, targetUid, role, tables]
+    );
+    res.status(201).json({ success: true, access_role: role });
   } catch (error) {
     console.error('Error granting tournament access:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
-router.delete('/:id/access/:userId', requireAuth, requireSuperadmin, async (req, res) => {
+router.delete('/:id/access/:userId', requireAuth, requireTournamentOwner, async (req, res) => {
   try {
     await pool.query(
       'DELETE FROM tournament_access WHERE tournament_id = $1 AND user_id = $2',
