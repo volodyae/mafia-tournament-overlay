@@ -32,6 +32,9 @@ const API = {
   isLoggedIn() {
     return !!this.getToken();
   },
+  isAuthenticated() {
+    return this.isLoggedIn();
+  },
 
   isSuperadmin() {
     const user = this.getUser();
@@ -355,122 +358,165 @@ const API = {
     return this.request(`/games/${gameId}/scores`);
   },
 async getTournamentAccess(tournamentId) {
-  return this.request(`/tournaments/${tournamentId}/access`);
-},
-async grantTournamentAccess(tournamentId, userId) {
-  return this.request(`/tournaments/${tournamentId}/access`, {
-    method: 'POST',
-    body: JSON.stringify({ user_id: userId })
-  });
-},
-async revokeTournamentAccess(tournamentId, userId) {
-  return this.request(`/tournaments/${tournamentId}/access/${userId}`, {
-    method: 'DELETE'
-  });
-},
+    return this.request(`/tournaments/${tournamentId}/access`);
+  },
+
+  async grantTournamentAccess(tournamentId, userId, accessRole = 'judge') {
+    return this.request(`/tournaments/${tournamentId}/access`, {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userId, access_role: accessRole })
+    });
+  },
+
+  async revokeTournamentAccess(tournamentId, userId) {
+    return this.request(`/tournaments/${tournamentId}/access/${userId}`, {
+      method: 'DELETE'
+    });
+  },
+
+  async getTournamentAwards(tournamentId) {
+    return this.request(`/tournaments/${encodeURIComponent(tournamentId)}/awards`);
+  },
+
+  async saveTournamentAwards(tournamentId, awardsOverrides) {
+    return this.request(`/tournaments/${encodeURIComponent(tournamentId)}/awards`, {
+      method: 'PUT',
+      body: JSON.stringify({ awards_overrides: awardsOverrides })
+    });
+  },
+
   async getPresets() {
     return this.request('/presets');
   },
+
   async createPreset(payload) {
     return this.request('/presets', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
   },
+
   async updatePreset(presetId, payload) {
     return this.request(`/presets/${presetId}`, {
       method: 'PUT',
       body: JSON.stringify(payload)
     });
   },
+
   async deletePreset(presetId) {
     return this.request(`/presets/${presetId}`, {
       method: 'DELETE'
     });
   },
+
   async applyPresetToTournament(presetId, tournamentId, scope = 'all') {
     return this.request(`/presets/${presetId}/apply/${tournamentId}`, {
       method: 'POST',
       body: JSON.stringify({ scope })
     });
   },
+
   async getSeriesList() {
     return this.request('/series');
   },
+
+  async getSeries() {
+    return this.getSeriesList();
+  },
+
+  async saveSceneLayouts(tournamentId, sceneLayouts) {
+    return this.updateTournament(tournamentId, { scene_layouts: sceneLayouts });
+  },
+
   async createSeries(payload) {
     return this.request('/series', {
       method: 'POST',
       body: JSON.stringify(payload)
     });
   },
+
   async updateSeries(seriesId, payload) {
     return this.request(`/series/${seriesId}`, {
       method: 'PUT',
       body: JSON.stringify(payload)
     });
   },
+
   async deleteSeries(seriesId) {
     return this.request(`/series/${seriesId}`, {
       method: 'DELETE'
     });
   },
+
   async getSeriesStandings(seriesId) {
     return this.request(`/series/${seriesId}/standings`);
   },
+
   async createSeriesGrandFinal(seriesId, payload = {}) {
     return this.request(`/series/${seriesId}/create-grand-final`, {
       method: 'POST',
       body: JSON.stringify(payload)
     });
   },
+
   async syncInternalSeriesAnalytics(seriesId) {
     return this.request(`/series/${seriesId}/sync-analytics`, {
       method: 'POST'
     });
   },
+
   async getPlayerPhotos(playerId) {
     return this.request(`/players/${playerId}/photos`);
   },
+
   async addPlayerPhoto(playerId, payload) {
     return this.request(`/players/${playerId}/photos`, {
       method: 'POST',
       body: JSON.stringify(payload)
     });
   },
+
   async setPrimaryPlayerPhoto(playerId, photoId) {
     return this.request(`/players/${playerId}/photos/${photoId}/primary`, {
       method: 'PUT'
     });
   },
+
   async updatePlayerPhotoLabel(playerId, photoId, label) {
     return this.request(`/players/${playerId}/photos/${photoId}`, {
       method: 'PUT',
       body: JSON.stringify({ label })
     });
   },
+
   async deletePlayerPhoto(playerId, photoId) {
     return this.request(`/players/${playerId}/photos/${photoId}`, {
       method: 'DELETE'
     });
   },
+
   async setTournamentPlayerPhoto(tournamentId, playerId, customPhotoUrl) {
     return this.request(`/tournaments/${tournamentId}/players/${playerId}/photo`, {
       method: 'PUT',
       body: JSON.stringify({ custom_photo_url: customPhotoUrl || null })
     });
   },
+
   async getCardPenalties(gameId) {
     return this.request(`/games/${gameId}/card-penalties`);
   },
+
   async syncSeriesStats(url, tournamentId = '', finalistsOnly = true) {
     return this.request('/series-stats/sync', {
       method: 'POST',
       body: JSON.stringify({ url, tournamentId, finalistsOnly })
     });
   },
+
   async getSeriesSnapshots() {
     return this.request('/series-stats/snapshots');
   },
+
   async getSeriesSnapshot(params = {}) {
     const qs = new URLSearchParams();
     if (params.key) qs.set('key', params.key);
@@ -478,19 +524,43 @@ async revokeTournamentAccess(tournamentId, userId) {
     qs.set('finalistsOnly', params.finalistsOnly === false ? '0' : '1');
     return this.request('/series-stats/snapshot?' + qs.toString());
   },
+
   async broadcastStudioDossier(payload) {
     return this.request('/series-stats/broadcast-dossier', {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload || {})
     });
   },
+
+  async broadcastPlayerDossier(payload) {
+    return this.broadcastStudioDossier(payload);
+  },
+
+  async parseSeriesStats(urls) {
+    return this.request('/series-stats/parse', {
+      method: 'POST',
+      body: JSON.stringify({ urls })
+    });
+  },
+
+  async getCachedSeriesStats() {
+    return this.request('/series-stats/cached');
+  },
+
   async getGlobalLeaderboard(params = {}) {
     const qs = new URLSearchParams();
+    if (params.search) qs.set('search', params.search);
     if (params.scoring) qs.set('scoring', params.scoring);
     if (params.series_id) qs.set('series_id', params.series_id);
     if (params.min_games) qs.set('min_games', String(params.min_games));
+    if (params.sort) qs.set('sort', params.sort);
     return this.request('/players/leaderboard' + (qs.toString() ? '?' + qs.toString() : ''));
   },
+
+  async getPlayersLeaderboard(params = {}) {
+    return this.getGlobalLeaderboard(params);
+  },
+
   async getPlayerProfile(playerId) {
     return this.request(`/players/${encodeURIComponent(playerId)}/profile`);
   }

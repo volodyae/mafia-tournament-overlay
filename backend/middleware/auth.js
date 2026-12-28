@@ -47,13 +47,39 @@ function isSubscriptionExpired(user) {
   return new Date(user.subscription_until) < new Date();
 }
 
+async function hasDelegatedActiveAssignment(userId) {
+  const pool = require('../config/database');
+  const r = await pool.query(
+    `SELECT 1
+     FROM tournament_access ta
+     INNER JOIN tournaments t ON t.id = ta.tournament_id
+     LEFT JOIN organizations o ON o.id = t.organization_id
+     LEFT JOIN users uo ON uo.id = t.owner_id
+     WHERE ta.user_id = $1
+       AND (COALESCE(t.total_tables, 1) >= 2 OR o.plan_tier IN ('club', 'federation'))
+       AND (uo.role = 'superadmin' OR uo.subscription_until IS NULL OR uo.subscription_until >= NOW() OR (o.subscription_until IS NOT NULL AND o.subscription_until >= NOW()))
+     LIMIT 1`,
+    [userId]
+  );
+  if (r.rows.length > 0) return true;
+  const om = await pool.query(
+    `SELECT 1 FROM organization_members om
+     INNER JOIN organizations o ON o.id = om.organization_id
+     WHERE om.user_id = $1 AND o.plan_tier IN ('club', 'federation')
+       AND (o.subscription_until IS NULL OR o.subscription_until >= NOW())
+     LIMIT 1`,
+    [userId]
+  );
+  return om.rows.length > 0;
+}
+
 async function verifyActiveUserToken(token) {
   if (!token) return null;
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const user = await fetchFreshUserById(decoded.id);
     if (!user || !user.is_active) return null;
-    if (isSubscriptionExpired(user)) return null;
+    if (isSubscriptionExpired(user) && !(await hasDelegatedActiveAssignment(user.id))) return null;
     return {
       id: user.id,
       username: user.username,
@@ -82,23 +108,77 @@ async function resolveOptionalUserFromRequest(req) {
   }
 }
 
-async function hasTournamentAccess(user, tournamentId) {
-  if (!user || !tournamentId) return false;
-  if (user.role === 'superadmin') return true;
-
+// Вычисляет эффективную роль пользователя на турнире ('owner' | 'manager' | 'judge' | 'caster' | null)
+// и проверяет тарифное правило командного доступа (Клубная подписка ИЛИ турнир на 2+ стола).
+async function resolveTournamentRole(user, tournamentId) {
+  if (!user || !tournamentId) return { exists: false, role: null, subscriptionValid: false };
   const pool = require('../config/database');
-  const result = await pool.query(
-    'SELECT owner_id FROM tournaments WHERE id = $1',
+  const tRes = await pool.query(
+    `SELECT t.id, t.owner_id, COALESCE(t.total_tables, 1)::int AS total_tables,
+            t.organization_id, o.plan_tier, o.subscription_until AS org_sub_until,
+            uo.subscription_until AS owner_sub_until, uo.role AS owner_sys_role
+     FROM tournaments t
+     LEFT JOIN organizations o ON o.id = t.organization_id
+     LEFT JOIN users uo ON uo.id = t.owner_id
+     WHERE t.id = $1`,
     [tournamentId]
   );
-  if (result.rows.length === 0) return null;
-  if (result.rows[0].owner_id === user.id) return true;
+  if (tRes.rows.length === 0) return { exists: false, role: null, subscriptionValid: false };
+  const row = tRes.rows[0];
+  if (user.role === 'superadmin') return { exists: true, role: 'owner', subscriptionValid: true, tournament: row };
 
-  const access = await pool.query(
-    'SELECT 1 FROM tournament_access WHERE tournament_id = $1 AND user_id = $2',
-    [tournamentId, user.id]
+  const now = new Date();
+  const ownerActive = row.owner_sys_role === 'superadmin'
+    || (!row.owner_sub_until || new Date(row.owner_sub_until) >= now)
+    || (row.org_sub_until && new Date(row.org_sub_until) >= now);
+
+  if (row.owner_id === user.id) {
+    const selfOk = !isSubscriptionExpired(user) || (row.org_sub_until && new Date(row.org_sub_until) >= now);
+    return { exists: true, role: 'owner', subscriptionValid: Boolean(selfOk), tournament: row };
+  }
+
+  let staffRole = null;
+  let assignedTables = null;
+  if (row.organization_id) {
+    const om = await pool.query(
+      'SELECT role FROM organization_members WHERE organization_id = $1 AND user_id = $2',
+      [row.organization_id, user.id]
+    );
+    if (om.rows.length > 0) {
+      const r = om.rows[0].role;
+      staffRole = r === 'owner' ? 'owner' : (r === 'admin' ? 'manager' : r);
+    }
+  }
+  const ta = await pool.query(
+    'SELECT COALESCE(access_role, $3) AS access_role, assigned_tables FROM tournament_access WHERE tournament_id = $1 AND user_id = $2',
+    [tournamentId, user.id, 'manager']
   );
-  return access.rows.length > 0;
+  if (ta.rows.length > 0) {
+    const rank = { owner: 4, manager: 3, judge: 2, caster: 1 };
+    const tr = ta.rows[0].access_role || 'manager';
+    if (!staffRole || (rank[tr] || 0) > (rank[staffRole] || 0)) staffRole = tr;
+    assignedTables = ta.rows[0].assigned_tables || null;
+  }
+
+  if (!staffRole) return { exists: true, role: null, subscriptionValid: false, tournament: row };
+  if (staffRole === 'owner') return { exists: true, role: 'owner', subscriptionValid: ownerActive, tournament: row };
+
+  // Коммерческое правило п.6: бесплатные приглашённые судьи/кастеры работают, если у организации Клубный/Федеративный тариф
+  // ИЛИ турнир многостоловый (2+ стола) при активной подписке организатора (либо у самого судьи есть своя активная подписка).
+  const teamPlanAllowed = (row.plan_tier === 'club' || row.plan_tier === 'federation' || row.total_tables >= 2);
+  const staffSubOk = ownerActive && (teamPlanAllowed || !isSubscriptionExpired(user));
+  return { exists: true, role: staffRole, assignedTables, subscriptionValid: Boolean(staffSubOk), tournament: row };
+}
+
+async function hasTournamentAccess(user, tournamentId, allowedRoles = null) {
+  if (!user || !tournamentId) return false;
+  const info = await resolveTournamentRole(user, tournamentId);
+  if (!info.exists) return null;
+  if (!info.role || !info.subscriptionValid) return false;
+  if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
+    return allowedRoles.includes(info.role);
+  }
+  return true;
 }
 
 async function hasGameAccess(user, gameId) {
@@ -184,7 +264,26 @@ async function requireActiveSubscription(req, res, next) {
       return res.status(403).json({ error: 'Аккаунт деактивирован' });
     }
     if (isSubscriptionExpired(user)) {
-      return res.status(403).json({ error: 'Подписка истекла' });
+      // Если запрос идёт в конкретный турнир или игру, проверяем командный доступ по тарифу организации / 2+ столам
+      const tid = req.params?.tournamentId || (req.baseUrl?.includes('/tournaments') ? req.params?.id : null) || req.body?.tournament_id || req.body?.tournamentId;
+      const gid = req.baseUrl?.includes('/games') ? req.params?.id : null;
+      let delegatedOk = false;
+      if (tid) {
+        const info = await resolveTournamentRole(user, tid);
+        delegatedOk = Boolean(info.role && info.subscriptionValid);
+      } else if (gid) {
+        const pool = require('../config/database');
+        const gr = await pool.query('SELECT tournament_id FROM games WHERE id = $1', [gid]);
+        if (gr.rows[0]?.tournament_id) {
+          const info = await resolveTournamentRole(user, gr.rows[0].tournament_id);
+          delegatedOk = Boolean(info.role && info.subscriptionValid);
+        }
+      } else if (req.method === 'GET' && req.baseUrl?.includes('/tournaments')) {
+        delegatedOk = await hasDelegatedActiveAssignment(user.id);
+      }
+      if (!delegatedOk) {
+        return res.status(403).json({ error: 'Подписка истекла' });
+      }
     }
     next();
   } catch (error) {
@@ -193,30 +292,30 @@ async function requireActiveSubscription(req, res, next) {
   }
 }
 
-async function requireTournamentOwner(req, res, next) {
-  if (req.user.role === 'superadmin') {
-    return next();
-  }
-
-  const tournamentId = req.params.id || req.params.tournamentId || req.body?.tournament_id;
-  if (!tournamentId) {
-    return next();
-  }
-
-  try {
-    const allowed = await hasTournamentAccess(req.user, tournamentId);
-    if (allowed === null) {
-      return res.status(404).json({ error: 'Турнир не найден' });
+function requireTournamentRole(allowedRoles) {
+  return async function tournamentRoleMiddleware(req, res, next) {
+    if (req.user.role === 'superadmin') {
+      req.tournamentRole = 'owner';
+      return next();
     }
-    if (!allowed) {
-      return res.status(403).json({ error: 'Нет доступа к этому турниру' });
+    const tournamentId = req.params.id || req.params.tournamentId || req.body?.tournament_id;
+    if (!tournamentId) return next();
+    try {
+      const info = await resolveTournamentRole(req.user, tournamentId);
+      if (!info.exists) return res.status(404).json({ error: 'Турнир не найден' });
+      if (!info.role || !info.subscriptionValid || (Array.isArray(allowedRoles) && !allowedRoles.includes(info.role))) {
+        return res.status(403).json({ error: 'Недостаточно прав для этого действия на турнире' });
+      }
+      req.tournamentRole = info.role;
+      next();
+    } catch (error) {
+      console.error('Tournament role check error:', error);
+      res.status(500).json({ error: 'Ошибка проверки доступа' });
     }
-    next();
-  } catch (error) {
-    console.error('Tournament access check error:', error);
-    res.status(500).json({ error: 'Ошибка проверки доступа' });
-  }
+  };
 }
+
+const requireTournamentOwner = requireTournamentRole(['owner', 'manager']);
 
 async function requireGameTournamentAccess(req, res, next) {
   if (req.user.role === 'superadmin') {
@@ -321,11 +420,14 @@ module.exports = {
   generateObsDockToken,
   verifyActiveUserToken,
   resolveOptionalUserFromRequest,
+  resolveTournamentRole,
+  hasDelegatedActiveAssignment,
   hasTournamentAccess,
   hasGameAccess,
   requireAuth,
   requireSuperadmin,
   requireActiveSubscription,
+  requireTournamentRole,
   requireTournamentOwner,
   requireGameTournamentAccess,
   stripOverlaySecrets,

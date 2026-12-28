@@ -203,6 +203,166 @@ const MIGRATIONS = [
         UNIQUE (provider, external_event_id)
       );
     `
+  },
+  {
+    version: '018_organizations_seasons_awards_and_rbac',
+    name: 'Organizations, clubs, federations, series seasons, public visibility, awards overrides & scoped RBAC',
+    sql: `
+      CREATE TABLE IF NOT EXISTS organizations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name VARCHAR(160) NOT NULL,
+        slug VARCHAR(120) UNIQUE,
+        is_personal BOOLEAN NOT NULL DEFAULT FALSE,
+        owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        country_code VARCHAR(8),
+        city VARCHAR(120),
+        logo_url TEXT,
+        plan_tier VARCHAR(24) NOT NULL DEFAULT 'solo' CHECK (plan_tier IN ('free', 'solo', 'club', 'federation')),
+        subscription_until TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_organizations_owner ON organizations(owner_user_id);
+
+      CREATE TABLE IF NOT EXISTS organization_members (
+        organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role VARCHAR(24) NOT NULL DEFAULT 'judge' CHECK (role IN ('owner', 'admin', 'judge', 'caster')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (organization_id, user_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id);
+
+      CREATE TABLE IF NOT EXISTS federations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        code VARCHAR(32) NOT NULL UNIQUE,
+        name VARCHAR(160) NOT NULL,
+        short_name VARCHAR(40) NOT NULL,
+        default_scoring_system VARCHAR(16) NOT NULL DEFAULT 'bmf',
+        country_code VARCHAR(8),
+        logo_url TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      INSERT INTO federations (code, name, short_name, default_scoring_system) VALUES
+        ('bmf',  'Белорусская Федерация Мафии', 'БМФ', 'bmf'),
+        ('msl',  'Мафия Синдикат Лига', 'МСЛ', 'msl'),
+        ('fiim', 'Федерация Интеллектуальной Игры Мафия', 'ФИИМ', 'bmf'),
+        ('fsm',  'Федерация Спортивной Мафии', 'ФСМ', 'bmf')
+      ON CONFLICT (code) DO NOTHING;
+
+      CREATE TABLE IF NOT EXISTS clubs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
+        name VARCHAR(160) NOT NULL,
+        slug VARCHAR(120) UNIQUE,
+        country_code VARCHAR(8),
+        city VARCHAR(120),
+        logo_url TEXT,
+        description TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_clubs_org ON clubs(organization_id);
+      CREATE INDEX IF NOT EXISTS idx_clubs_geo ON clubs(country_code, city);
+
+      CREATE TABLE IF NOT EXISTS club_federations (
+        club_id UUID NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+        federation_id UUID NOT NULL REFERENCES federations(id) ON DELETE CASCADE,
+        status VARCHAR(24) NOT NULL DEFAULT 'member',
+        PRIMARY KEY (club_id, federation_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS series_seasons (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        series_id UUID NOT NULL REFERENCES tournament_series(id) ON DELETE CASCADE,
+        name VARCHAR(140) NOT NULL,
+        start_date DATE,
+        end_date DATE,
+        status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('upcoming', 'active', 'completed')),
+        qualify_top_n INTEGER NOT NULL DEFAULT 10,
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_series_seasons_series ON series_seasons(series_id);
+
+      ALTER TABLE tournament_series
+        ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS club_id UUID REFERENCES clubs(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS federation_id UUID REFERENCES federations(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS visibility VARCHAR(16) NOT NULL DEFAULT 'public' CHECK (visibility IN ('private', 'unlisted', 'public'));
+
+      ALTER TABLE tournaments
+        ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS season_id UUID REFERENCES series_seasons(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS club_id UUID REFERENCES clubs(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS federation_id UUID REFERENCES federations(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS start_date DATE,
+        ADD COLUMN IF NOT EXISTS end_date DATE,
+        ADD COLUMN IF NOT EXISTS country_code VARCHAR(8),
+        ADD COLUMN IF NOT EXISTS city VARCHAR(120),
+        ADD COLUMN IF NOT EXISTS venue_name VARCHAR(200),
+        ADD COLUMN IF NOT EXISTS visibility VARCHAR(16) NOT NULL DEFAULT 'public' CHECK (visibility IN ('private', 'unlisted', 'public')),
+        ADD COLUMN IF NOT EXISTS awards_overrides JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+      CREATE INDEX IF NOT EXISTS idx_tournaments_org ON tournaments(organization_id);
+      CREATE INDEX IF NOT EXISTS idx_tournaments_season ON tournaments(season_id);
+      CREATE INDEX IF NOT EXISTS idx_tournaments_visibility_date ON tournaments(visibility, start_date DESC, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_game_seating_game_player ON game_seating(game_id, player_id);
+
+      ALTER TABLE tournament_access
+        ADD COLUMN IF NOT EXISTS access_role VARCHAR(20) NOT NULL DEFAULT 'manager' CHECK (access_role IN ('manager', 'judge', 'caster')),
+        ADD COLUMN IF NOT EXISTS assigned_tables INTEGER[];
+
+      ALTER TABLE account_presets
+        ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL;
+
+      ALTER TABLE players
+        ADD COLUMN IF NOT EXISTS home_club_id UUID REFERENCES clubs(id) ON DELETE SET NULL,
+        ADD COLUMN IF NOT EXISTS country_code VARCHAR(8),
+        ADD COLUMN IF NOT EXISTS city VARCHAR(120),
+        ADD COLUMN IF NOT EXISTS claimed_user_id UUID UNIQUE REFERENCES users(id) ON DELETE SET NULL;
+
+      -- Zero-Data-Loss Backfill 1: Personal Workspace for every existing user
+      INSERT INTO organizations (id, name, is_personal, owner_user_id, plan_tier, subscription_until)
+      SELECT gen_random_uuid(), 'Организация · ' || u.username, TRUE, u.id,
+             CASE WHEN u.role = 'superadmin' THEN 'federation' ELSE 'solo' END,
+             u.subscription_until
+      FROM users u
+      WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.owner_user_id = u.id AND o.is_personal = TRUE);
+
+      INSERT INTO organization_members (organization_id, user_id, role)
+      SELECT o.id, o.owner_user_id, 'owner'
+      FROM organizations o
+      ON CONFLICT (organization_id, user_id) DO NOTHING;
+
+      -- Zero-Data-Loss Backfill 2: Link existing tournaments, series, presets to owner's Personal Organization
+      UPDATE tournaments t
+      SET organization_id = o.id,
+          start_date = COALESCE(t.start_date, (t.created_at AT TIME ZONE 'UTC')::date)
+      FROM organizations o
+      WHERE t.organization_id IS NULL AND o.owner_user_id = t.owner_id AND o.is_personal = TRUE;
+
+      UPDATE tournament_series ts
+      SET organization_id = o.id
+      FROM organizations o
+      WHERE ts.organization_id IS NULL AND o.owner_user_id = ts.owner_id AND o.is_personal = TRUE;
+
+      UPDATE account_presets ap
+      SET organization_id = o.id
+      FROM organizations o
+      WHERE ap.organization_id IS NULL AND o.owner_user_id = ap.owner_id AND o.is_personal = TRUE;
+
+      -- Zero-Data-Loss Backfill 3: Create default active Season for every existing Series and link its tournaments
+      INSERT INTO series_seasons (id, series_id, name, status, qualify_top_n, sort_order)
+      SELECT gen_random_uuid(), s.id, 'Основной сезон', CASE WHEN s.status = 'completed' THEN 'completed' ELSE 'active' END, COALESCE(s.qualify_top_n, 10), 1
+      FROM tournament_series s
+      WHERE NOT EXISTS (SELECT 1 FROM series_seasons ss WHERE ss.series_id = s.id);
+
+      UPDATE tournaments t
+      SET season_id = ss.id
+      FROM series_seasons ss
+      WHERE t.series_id IS NOT NULL AND t.season_id IS NULL AND ss.series_id = t.series_id AND ss.sort_order = 1;
+    `
   }
 ];
 

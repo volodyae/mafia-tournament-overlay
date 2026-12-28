@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Пульт кастера и эфира — MafLegend</title>
+  <link rel="stylesheet" href="css/admin.css?v=46">
+  <link rel="stylesheet" href="css/theme.css?v=46">
+  <style>
+    .mlc-wrap { max-width: 1440px; margin: 0 auto; padding: 14px 16px 36px; display: flex; flex-direction: column; gap: 14px; }
+    .mlc-topbar { background: var(--bg-1, #101216); border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .mlc-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+    .mlc-trn-name { font-size: 16px; font-weight: 700; color: var(--tx-0, #F4F4F6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
+    .mlc-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); color: var(--tx-1, #CBD5E1); }
+    .mlc-pill.ok { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.38); color: #34D399; }
+    .mlc-pill.warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.38); color: #FBBF24; }
+    .mlc-controls-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mlc-paper-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: #151821; color: #E2E8F0; font-size: 12.5px; font-weight: 600; cursor: pointer; user-select: none; transition: all .15s ease; }
+    .mlc-paper-toggle.active { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.55); color: #FCD34D; }
+    .mlc-scenes-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; background: var(--bg-1, #101216); border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px; }
+    @media (max-width: 820px) { .mlc-scenes-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mlc-scene-btn { height: 50px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.10); background: #161922; color: #E2E8F0; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all .14s ease; }
+    .mlc-scene-btn:hover { border-color: rgba(255,255,255,0.24); background: #1D212D; }
+    .mlc-scene-btn.active { background: #F4F4F6; border-color: #F4F4F6; color: #090A0D; box-shadow: 0 6px 20px rgba(244,244,246,0.16); }
+    .mlc-scenes-extra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-left: 4px; }
+    .mlc-grid { display: grid; grid-template-columns: 1.65fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 1024px) { .mlc-grid { grid-template-columns: 1fr; } }
+    .mlc-panel { background: var(--bg-1, #101216); border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .mlc-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .mlc-panel-title { font-size: 13.5px; font-weight: 700; color: var(--tx-0, #F4F4F6); letter-spacing: 0.01em; }
+    .mlc-seats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 640px) { .mlc-seats-grid { grid-template-columns: 1fr; } }
+    .mlc-seat-card { border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); background: #13161F; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; transition: border-color .14s ease; }
+    .mlc-seat-card.is-dossier-on { border-color: #34D399; box-shadow: inset 0 0 0 1px rgba(52,211,153,0.35); }
+    .mlc-seat-card.is-elim { opacity: 0.62; }
+    .mlc-seat-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .mlc-seat-num { width: 26px; height: 26px; border-radius: 6px; background: rgba(255,255,255,0.08); color: #F4F4F6; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .mlc-seat-ava { width: 34px; height: 37px; border-radius: 6px; object-fit: cover; background: #090A0D; border: 1px solid rgba(255,255,255,0.10); flex-shrink: 0; }
+    .mlc-seat-info { flex: 1; min-width: 0; }
+    .mlc-seat-nick { font-size: 13.5px; font-weight: 700; color: #F4F4F6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mlc-seat-sub { font-size: 11px; color: #94A3B8; display: flex; align-items: center; gap: 6px; margin-top: 1px; }
+    .mlc-role-tag { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+    .mlc-role-tag.r-civilian { background: rgba(196,30,58,0.18); color: #FDA4AF; }
+    .mlc-role-tag.r-sheriff { background: rgba(229,169,60,0.20); color: #FCD34D; }
+    .mlc-role-tag.r-mafia { background: rgba(255,255,255,0.08); color: #CBD5E1; }
+    .mlc-role-tag.r-don { background: rgba(226,232,240,0.16); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.22); }
+    .mlc-paper-tools { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); }
+    .mlc-mini-btn { height: 26px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12); background: #0C0E14; color: #CBD5E1; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .mlc-mini-btn.active { background: #F4F4F6; color: #090A0D; border-color: #F4F4F6; }
+    .mlc-mini-btn.nom { border-color: rgba(245,158,11,0.45); color: #FBBF24; }
+    .mlc-mini-btn.nom.active { background: #F59E0B; color: #090A0D; border-color: #F59E0B; }
+    .mlc-mini-btn.danger.active { background: #FB7185; color: #090A0D; border-color: #FB7185; }
+    .mlc-feed { display: flex; flex-direction: column; gap: 7px; max-height: 290px; overflow-y: auto; padding-right: 2px; }
+    .mlc-feed-item { padding: 8px 10px; border-radius: 8px; background: #141720; border: 1px solid rgba(255,255,255,0.07); font-size: 12.5px; color: #E2E8F0; display: flex; flex-direction: column; gap: 3px; }
+    .mlc-feed-item.don { border-color: rgba(229,169,60,0.40); background: rgba(229,169,60,0.07); }
+  </style>
+</head>
+<body>
+  <div class="mlc-wrap">
+    <div class="mlc-topbar">
+      <div class="mlc-title-row">
+        <a href="index.html" class="btn btn-secondary btn-sm" id="mlcBackTournamentBtn">← К турниру</a>
+        <span class="mlc-trn-name" id="mlcTrnTitle">Загрузка турнира...</span>
+        <span class="mlc-pill" id="mlcObsBadge">○ Ожидание OBS</span>
+      </div>
+      <div class="mlc-controls-row">
+        <select id="mlcTableSel" class="form-select" style="height:34px; width:auto; min-width:110px; display:none;"></select>
+        <div style="display:inline-flex; align-items:center; gap:4px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="mlcPrevGameBtn" title="Предыдущая игра в оверлее">◀</button>
+          <select id="mlcGameSel" class="form-select" style="height:34px; width:auto; min-width:118px;"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="mlcNextGameBtn" title="Следующая игра в оверлее">▶</button>
+        </div>
+        <label class="mlc-paper-toggle" id="mlcPaperToggleWrap" title="Включите, если ведущий за столом судит на бумаге, и вы сами отмечаете роли/фолы/уходы для плашек стрима">
+          <input type="checkbox" id="mlcPaperModeChk" style="width:15px;height:15px;accent-color:#F59E0B;margin:0;">
+          <span>Ввод со стола (судья на бумаге)</span>
+        </label>
+        <button type="button" class="btn btn-secondary btn-sm" id="mlcOpenStudioBtn">Настроить эфир и OBS</button>
+        <a href="#" class="btn btn-secondary btn-sm" id="mlcOpenJudgeProtocolBtn" title="Открыть полный судейский протокол и баллы этой игры">Протокол игры ↗</a>
+      </div>
+    </div>
+
+    <div class="mlc-scenes-bar">
+      <button type="button" class="mlc-scene-btn" data-scene="day">День · Стол</button>
+      <button type="button" class="mlc-scene-btn" data-scene="night">Ночь</button>
+      <button type="button" class="mlc-scene-btn" data-scene="comm">Студия</button>
+      <button type="button" class="mlc-scene-btn" data-scene="break">Перерыв</button>
+    </div>
+
+    <div class="mlc-grid">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="mlc-panel">
+          <div class="mlc-panel-head">
+            <div>
+              <div class="mlc-panel-title" id="mlcTableHeadTitle">Игровой стол · 10 слотов</div>
+              <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;" id="mlcTableSubHint">Безопасный режим: нажмите «Досье» у любого игрока, чтобы вывести его карточку на экран Студии.</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="mlcHideDossierBtn">Скрыть досье</button>
+            </div>
+          </div>
+
+          <div id="mlcPaperQuickBar" style="display:none; padding:9px 10px; border-radius:8px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.28); align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:#FDE68A;">
+              <strong>ЛХ первого убиенного:</strong>
+              <select id="mlcLhKilledSel" class="form-select" style="height:28px;font-size:12px;padding:0 6px;width:auto;"></select>
+              <span>→ 3 чёрных:</span>
+              <input type="text" id="mlcLhSuspectsInp" class="form-input" placeholder="Напр: 2 7 10" style="height:28px;width:96px;font-size:12px;padding:0 8px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="mlcSaveLhBtn" style="height:28px;padding:0 10px;">Записать ЛХ</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="mlcClearNomineesBtn" style="height:28px;padding:0 10px;">Сбросить выставленных</button>
+          </div>
+
+          <div class="mlc-seats-grid" id="mlcSeatsGrid"></div>
+        </div>
+
+        <div class="mlc-panel">
+          <div class="mlc-panel-head">
+            <div class="mlc-panel-title">Таблицы результатов в эфире (поверх игрового экрана)</div>
+            <div style="display:flex; gap:7px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="mlcShowStandingsBtn">Показать таблицу турнира</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="mlcShowAwardsBtn" style="border-color:rgba(229,169,60,0.45);color:#FCD34D;">Награждение (Номинации)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="mlcShowTeamStandingsBtn" style="display:none;">Командный зачёт</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="mlcHideResultsBtn">Скрыть таблицу с экрана</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="mlc-panel">
+          <div class="mlc-panel-head">
+            <div class="mlc-panel-title">Донаты в эфире</div>
+            <button type="button" class="btn btn-secondary btn-sm" id="mlcTestDonationBtn">Тест доната</button>
+          </div>
+          <div class="mlc-feed" id="mlcDonationsFeed">
+            <div style="font-size:12px;color:#64748B;text-align:center;padding:12px;">Ожидание новых донатов...</div>
+          </div>
+        </div>
+
+        <div class="mlc-panel">
+          <div class="mlc-panel-head">
+            <div class="mlc-panel-title">Мультичат трансляции (YouTube · Twitch · VK)</div>
+            <button type="button" class="btn btn-secondary btn-sm" id="mlcSendTestChatBtn">Тест чата</button>
+          </div>
+          <div class="mlc-feed" id="mlcChatFeed">
+            <div style="font-size:12px;color:#64748B;text-align:center;padding:16px;">Сообщения зрителей появятся здесь автоматически...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/ui.js?v=38"></script>
+  <script src="/config.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="js/ui.js?v=58"></script>
+  <script src="js/api.js?v=58"></script>
+  <script src="js/shell.js?v=58"></script>
+  <script src="js/playerProfileModal.js?v=58"></script>
+  <script src="js/sceneStudioModal.js?v=58"></script>
+  <script src="js/caster.js?v=58"></script>
+</body>
+</html>

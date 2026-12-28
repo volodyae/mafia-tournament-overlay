@@ -2,57 +2,57 @@
   const LANG_KEY = 'ml_ui_lang';
   const I18N = {
     ru: {
-      nav_tournaments: 'Турниры',
-      nav_players: 'Игроки',
-      nav_studio: 'Эфир и студия',
-      nav_system: 'Доступы',
+      nav_tournaments: 'Соревнования',
+      nav_players: 'Игроки и MLR',
+      nav_studio: 'Организация',
+      nav_system: 'Платформа',
       search: 'Быстрый переход',
       cmd_placeholder: 'Перейти к турниру или разделу...',
       pass_title: 'Сменить пароль',
       logout_title: 'Выйти',
-      tournaments_h2: 'Турниры',
+      tournaments_h2: 'Соревнования',
       tab_tournaments: 'Все турниры',
       tab_series: 'Серии и сезоны',
       import_btn: 'Импорт',
       new_tournament: '+ Новый турнир',
       quick_filter: 'Поиск турнира...',
-      players_h2: 'Игроки',
-      add_player: '+ Добавить игрока',
-      studio_h2: 'Эфир и студия',
-      st_tab_dossier: 'Досье игроков',
-      st_tab_presets: 'Шаблоны стрима',
+      players_h2: 'Игроки и рейтинг MLR',
+      add_player: 'Добавить игрока',
+      studio_h2: 'Организация · Стили и Медиа',
+      st_tab_dossier: 'Досье серии',
+      st_tab_presets: 'Фирменные стили клуба',
       st_tab_audio: 'Музыка для ночи',
-      users_h2: 'Доступы пользователей',
+      users_h2: 'Платформа и пользователи',
       add_user: '+ Добавить',
-      trn_tab_games: 'Игры',
-      trn_tab_roster: 'Участники и рассадка',
+      trn_tab_games: 'Игры и столы',
+      trn_tab_roster: 'Состав и рассадка',
       trn_tab_standings: 'Таблица результатов',
-      trn_tab_broadcast: 'Трансляция (OBS)',
-      trn_back: 'Все турниры',
+      trn_tab_broadcast: 'Эфир и OBS',
+      trn_back: 'Соревнования',
       trn_settings: 'Настройки'
     },
     en: {
-      nav_tournaments: 'Tournaments',
-      nav_players: 'Players',
-      nav_studio: 'Broadcast Studio',
-      nav_system: 'Users',
+      nav_tournaments: 'Competitions',
+      nav_players: 'Players & MLR',
+      nav_studio: 'Organization',
+      nav_system: 'Platform',
       search: 'Quick jump',
       cmd_placeholder: 'Jump to tournament or section...',
       pass_title: 'Change password',
       logout_title: 'Sign out',
-      tournaments_h2: 'Tournaments',
+      tournaments_h2: 'Competitions',
       tab_tournaments: 'All Tournaments',
       tab_series: 'Series & Seasons',
       import_btn: 'Import',
       new_tournament: '+ New Tournament',
       quick_filter: 'Search tournament...',
-      players_h2: 'Players',
-      add_player: '+ Add Player',
-      studio_h2: 'Broadcast Studio',
-      st_tab_dossier: 'Player Dossiers',
-      st_tab_presets: 'Stream Templates',
+      players_h2: 'Players & MLR',
+      add_player: 'Add Player',
+      studio_h2: 'Organization · Styles & Media',
+      st_tab_dossier: 'Series Dossiers',
+      st_tab_presets: 'Club Styles',
       st_tab_audio: 'Night Music',
-      users_h2: 'User Access',
+      users_h2: 'Platform & Users',
       add_user: '+ Add User',
       trn_tab_games: 'Games',
       trn_tab_roster: 'Roster & Seating',
@@ -71,6 +71,17 @@
   function t(key) {
     const lang = getLang();
     return (I18N[lang] && I18N[lang][key]) || I18N.ru[key] || key;
+  }
+
+  function ensureAsyncInterFont() {
+    if (document.getElementById('mlAsyncInterFont')) return;
+    const l = document.createElement('link');
+    l.id = 'mlAsyncInterFont';
+    l.rel = 'stylesheet';
+    l.media = 'print';
+    l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+    l.onload = function() { this.media = 'all'; };
+    document.head.appendChild(l);
   }
 
   function applyPlatinumFavicon() {
@@ -325,6 +336,7 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => {
+    ensureAsyncInterFont();
     applyPlatinumFavicon();
     renderHeader();
     applyPageI18n();

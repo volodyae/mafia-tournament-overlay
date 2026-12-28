@@ -122,9 +122,18 @@ async function syncDiskAndFetchTracks() {
   return finalRows.map(serializeTrack);
 }
 
+let cachedAudioList = null;
+let cachedAudioAt = 0;
+function invalidateAudioCache() { cachedAudioList = null; cachedAudioAt = 0; }
+
 router.get('/', async (_req, res) => {
   try {
+    if (cachedAudioList && (Date.now() - cachedAudioAt) < 60000) {
+      return res.json(cachedAudioList);
+    }
     const tracks = await syncDiskAndFetchTracks();
+    cachedAudioList = tracks;
+    cachedAudioAt = Date.now();
     res.json(tracks);
   } catch (error) {
     console.error('GET /api/audio error:', error);
@@ -206,6 +215,7 @@ router.put('/:id', requireAuth, requireActiveSubscription, async (req, res) => {
       [displayName.slice(0, 250), req.params.id]
     );
     if (!upd.rows[0]) return res.status(404).json({ error: 'Трек не найден' });
+    invalidateAudioCache();
     res.json(serializeTrack(upd.rows[0]));
   } catch (error) {
     console.error('PUT /api/audio/:id error:', error);
@@ -225,6 +235,7 @@ router.delete('/:id', requireAuth, requireActiveSubscription, async (req, res) =
       fs.unlinkSync(fullPath);
     }
     await pool.query('DELETE FROM audio_tracks WHERE id = $1', [row.id]);
+    invalidateAudioCache();
     res.json({ success: true });
   } catch (error) {
     console.error('DELETE /api/audio/:id error:', error);

@@ -178,6 +178,7 @@ async function processSignedWebhook(dbPool, {
             const base = (curSub && curSub > now) ? new Date(curSub) : now;
             base.setDate(base.getDate() + Number(order.subscription_days));
             await client.query('UPDATE users SET subscription_until = $1 WHERE id = $2', [base, order.user_id]);
+            await client.query('UPDATE organizations SET subscription_until = $1, updated_at = NOW() WHERE owner_user_id = $2 AND is_personal = TRUE', [base, order.user_id]);
             sideEffect = { type: 'subscription_extended', until: base.toISOString() };
           }
         } else if (order.operation_type === 'donation' && order.tournament_id) {

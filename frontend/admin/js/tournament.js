@@ -78,12 +78,15 @@ document.addEventListener('DOMContentLoaded', () => {
 // Загрузка данных турнира
 async function loadTournamentData() {
     try {
-        tournament = await API.getTournament(tournamentId);
-        players = await API.getTournamentPlayers(tournamentId);
-        allPlayers = await API.getPlayers();
+        [tournament, players, allPlayers, games] = await Promise.all([
+            API.getTournament(tournamentId),
+            API.getTournamentPlayers(tournamentId),
+            API.getPlayers(),
+            loadGames()
+        ]);
         
-        games = await loadGames();
-        
+        window.tournament = tournament;
+        window.selectedAdminTable = selectedAdminTable;
         renderTournamentHeader();
         renderPlayers();
         renderGames();
@@ -127,11 +130,37 @@ function renderTournamentHeader() {
         <span class="tc-dot">·</span>
         <span style="color: var(--tx-2);">${UI.formatDate(tournament.created_at)}</span>
     `;
+    syncRoleQuickDeck();
+}
+
+function syncRoleQuickDeck() {
+    if (!tournament) return;
+    const totalTbl = Math.max(1, parseInt(tournament.total_tables, 10) || 1);
+    const tbl = (selectedAdminTable > 0 ? selectedAdminTable : 1);
+    const tblGames = (games || []).filter(g => (parseInt(g.table_number, 10) || 1) === tbl).sort((a, b) => a.game_number - b.game_number);
+    const nextG = tblGames.find(g => !(g.status === 'finished' || Boolean(g.confirmed))) || tblGames[0] || { game_number: 1 };
+    const gNum = nextG.game_number || 1;
+    const judgeCard = document.getElementById('trnRoleJudgeCard');
+    const judgeSub = document.getElementById('trnRoleJudgeSub');
+    if (judgeCard) judgeCard.href = `game.html?tournament=${encodeURIComponent(tournamentId)}${totalTbl > 1 ? '&table=' + tbl : ''}&game=${gNum}`;
+    if (judgeSub) judgeSub.textContent = `${totalTbl > 1 ? 'Стол ' + tbl + ' · ' : ''}Игра №${gNum}` + (nextG.status === 'in_progress' ? ' (идёт сейчас)' : '');
+    const casterCard = document.getElementById('trnRoleCasterCard');
+    if (casterCard) casterCard.href = `caster.html?tournament=${encodeURIComponent(tournamentId)}&table=${tbl}&game=${gNum}`;
+    const rosterSub = document.getElementById('trnRoleRosterSub');
+    const needed = totalTbl * 10;
+    if (rosterSub) rosterSub.textContent = `Участников: ${(players || []).length} (мин. ${needed}) · Игр: ${tournament.total_games}`;
 }
 
 // Отрисовка игроков (основной список)
 function renderPlayers() {
     playersCount.textContent = players.length;
+    const progEl = document.getElementById('rosterProgressBadge');
+    if (progEl) {
+        const minNeed = Math.max(10, (parseInt(tournament?.total_tables, 10) || 1) * 10);
+        progEl.textContent = `${players.length} / ${minNeed}`;
+        progEl.style.color = players.length >= minNeed ? '#34D399' : '#FBBF24';
+    }
+    syncRoleQuickDeck();
 
     const cutoffBar = document.getElementById('cutoffActionBar');
     const cutoffText = document.getElementById('cutoffStatusText');
@@ -176,21 +205,24 @@ function renderPlayers() {
                 ${isCut ? 'Вернуть' : 'Отсеять'}
               </button>
             ` : ''}
+            <button type="button" class="btn btn-ghost-danger" onclick="removePlayerFromTournament('${player.id}')" title="Убрать игрока из состава турнира" style="padding:4px 7px; flex-shrink:0;">
+              <svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
         </div>`;
     }).join('');
 
     (function enhancePlayerCardsWithTeams() {
         const hasAnyTeam = Boolean(tournament?.is_team_tournament) || (players || []).some(p => p.team_name && String(p.team_name).trim());
-        const managePlBtn = document.getElementById('managePlayers');
+        const rightBar = document.getElementById('rosterTopRightBtns');
         let openTeamsMgrBtn = document.getElementById('openTeamsBuilderBtn');
-        if (managePlBtn && managePlBtn.parentElement && !openTeamsMgrBtn) {
+        if (rightBar && !openTeamsMgrBtn) {
             openTeamsMgrBtn = document.createElement('button');
             openTeamsMgrBtn.type = 'button';
             openTeamsMgrBtn.id = 'openTeamsBuilderBtn';
-            openTeamsMgrBtn.className = 'btn btn-secondary';
+            openTeamsMgrBtn.className = 'btn btn-secondary btn-sm';
             openTeamsMgrBtn.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Составы команд</span>';
             openTeamsMgrBtn.addEventListener('click', () => window.openTeamsBuilderModal());
-            managePlBtn.parentElement.insertBefore(openTeamsMgrBtn, managePlBtn.nextSibling);
+            rightBar.insertBefore(openTeamsMgrBtn, rightBar.firstChild);
         }
         if (openTeamsMgrBtn) openTeamsMgrBtn.style.display = hasAnyTeam ? 'inline-flex' : 'none';
         if (!hasAnyTeam) return;
@@ -401,29 +433,47 @@ async function openManagePlayersModal() {
 }
 
 // Список доступных игроков по строке поиска
+window.createAndAddNewPlayerInline = async (rawNick) => {
+    const nick = String(rawNick || '').trim();
+    if (!nick) return;
+    try {
+        const created = await API.createPlayer({ nickname: nick });
+        allPlayers.push(created);
+        await window.addPlayerToTournament(created.id);
+    } catch (err) {
+        UI.showToast(err.message || 'Не удалось создать игрока', 'error');
+    }
+};
+
 async function populateAvailablePlayersBySearch(query) {
     if (!playerSearchResults) return;
-
-    const q = (query || '').trim().toLowerCase();
-
-    // ID игроков, уже в турнире
-    const playerIds = players.map(p => p.id);
-    const inTournament = new Set(playerIds);
-
-    let availablePlayers = allPlayers.filter(p => !inTournament.has(p.id));
-
-    if (q) {
-        availablePlayers = availablePlayers
-            .map(p => ({ p, sc: Math.max(mlSmartPlayerMatch(p.nickname, query), (p.id && p.id.toLowerCase().includes(q)) ? 50 : 0) }))
-            .filter(x => x.sc > 0)
-            .sort((a, b) => b.sc - a.sc)
-            .map(x => x.p);
+    const rawTrim = (query || '').trim();
+    const q = rawTrim.toLowerCase();
+    if (!q) {
+        playerSearchResults.innerHTML = '';
+        return;
     }
 
-    availablePlayers = availablePlayers.slice(0, 20);
+    const playerIds = players.map(p => p.id);
+    const inTournament = new Set(playerIds);
+    let availablePlayers = allPlayers
+        .filter(p => !inTournament.has(p.id))
+        .map(p => ({ p, sc: Math.max(mlSmartPlayerMatch(p.nickname, rawTrim), (p.id && p.id.toLowerCase().includes(q)) ? 50 : 0) }))
+        .filter(x => x.sc > 0)
+        .sort((a, b) => b.sc - a.sc)
+        .map(x => x.p)
+        .slice(0, 16);
+
+    const exactExists = allPlayers.some(p => String(p.nickname || '').trim().toLowerCase() === q);
+    const createBtnHtml = (!exactExists && rawTrim.length >= 2)
+        ? `<div class="player-search-item" data-create-nick="${UI.escapeHtml(rawTrim)}" onclick="window.createAndAddNewPlayerInline(this.getAttribute('data-create-nick'))" style="border-top:1px solid var(--line);">
+            <div class="player-search-left"><span class="player-search-name" style="color:#34D399;font-weight:700;">+ Создать нового игрока «${UI.escapeHtml(rawTrim)}» и добавить в состав</span></div>
+            <span class="player-search-add-pill">Создать</span>
+           </div>`
+        : '';
 
     if (availablePlayers.length === 0) {
-        playerSearchResults.innerHTML = '<div class="player-search-empty">Ничего не найдено</div>';
+        playerSearchResults.innerHTML = createBtnHtml || '<div class="player-search-empty">Игрок уже в составе или не найден</div>';
         return;
     }
 
@@ -439,12 +489,13 @@ playerSearchResults.innerHTML = availablePlayers.map(p => {
         </div>
         <span class="player-search-add-pill">+ Добавить</span>
     </div>`;
-}).join('');
+}).join('') + createBtnHtml;
 
 }
 
-// Отрисовать список игроков в модальном окне
+// Совместимая заглушка (модалка упразднена в пользу инлайн-состава)
 function renderModalPlayersList() {
+    if (!modalPlayersCount || !modalPlayersList) return;
     modalPlayersCount.textContent = players.length;
     
     if (players.length === 0) {
@@ -527,7 +578,7 @@ function setupEventListeners() {
         });
     }
 }
-// === УПРАВЛЕНИЕ ДОСТУПОМ (только суперадмин) ===
+// === УПРАВЛЕНИЕ КОМАНДНЫМ ДОСТУПОМ К ТУРНИРУ (Судьи · Кастеры · Со-организаторы) ===
 const accessModal = document.getElementById('accessModal');
 const manageAccessBtn = document.getElementById('manageAccessBtn');
 const closeAccessModalBtn = document.getElementById('closeAccessModal');
@@ -536,66 +587,63 @@ const accessUsersList = document.getElementById('accessUsersList');
 async function openAccessModal() {
     try {
         const data = await API.getTournamentAccess(tournamentId);
-        renderAccessUsers(data.users || []);
+        const list = Array.isArray(data) ? data : (data.users || []);
+        renderAccessUsers(list, data.team_staff_enabled !== false);
         accessModal.classList.add('active');
     } catch (error) {
-        UI.showToast('Ошибка загрузки списка пользователей', 'error');
-        console.error(error);
+        UI.showToast(error.message || 'Ошибка загрузки доступов', 'error');
     }
 }
 
-function renderAccessUsers(users) {
+function renderAccessUsers(users, teamEnabled) {
+    const banner = !teamEnabled
+        ? '<div style="padding:9px 11px;margin-bottom:10px;border-radius:8px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#FDE68A;">Командный доступ судей и кастеров активен на турнирах от <b>2 столов</b> или на <b>Клубной подписке</b>.</div>'
+        : '<div style="font-size:12px;color:var(--tx-2);margin-bottom:8px;">Назначьте рабочую роль участника команды на этот турнир:</div>';
     if (users.length === 0) {
-        accessUsersList.innerHTML = '<div class="player-search-empty">Нет пользователей для выдачи доступа</div>';
+        accessUsersList.innerHTML = banner + '<div class="player-search-empty">Нет других учётных записей</div>';
         return;
     }
+    accessUsersList.innerHTML = banner + users.map(u => {
+        const curRole = u.has_access ? (u.access_role || 'manager') : 'none';
+        return `<div class="player-search-item" style="gap:8px;">
+            <span class="player-search-name" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;">${UI.escapeHtml(u.username)}</span>
+            <select class="form-select access-role-sel" data-user-id="${UI.escapeHtml(u.id)}" ${!teamEnabled ? 'disabled' : ''} style="height:30px;width:auto;min-width:148px;font-size:12px;padding:0 8px;">
+                <option value="none" ${curRole === 'none' ? 'selected' : ''}>Нет доступа</option>
+                <option value="judge" ${curRole === 'judge' ? 'selected' : ''}>Судья стола</option>
+                <option value="caster" ${curRole === 'caster' ? 'selected' : ''}>Кастер эфира</option>
+                <option value="manager" ${curRole === 'manager' ? 'selected' : ''}>Со-организатор</option>
+            </select>
+        </div>`;
+    }).join('');
 
-    accessUsersList.innerHTML = users.map(u => `
-        <label class="player-search-item" style="cursor: pointer;">
-            <span class="player-search-name">${UI.escapeHtml(u.username)}</span>
-            <input type="checkbox" class="access-checkbox" data-user-id="${u.id}" ${u.has_access ? 'checked' : ''}>
-        </label>
-    `).join('');
-
-    accessUsersList.querySelectorAll('.access-checkbox').forEach(cb => {
-        cb.addEventListener('change', async () => {
-            const userId = cb.dataset.userId;
+    accessUsersList.querySelectorAll('.access-role-sel').forEach(sel => {
+        sel.addEventListener('change', async () => {
+            const userId = sel.dataset.userId;
+            const val = sel.value;
             try {
-                if (cb.checked) {
-                    await API.grantTournamentAccess(tournamentId, userId);
-                    UI.showToast('Доступ выдан');
-                } else {
+                if (val === 'none') {
                     await API.revokeTournamentAccess(tournamentId, userId);
                     UI.showToast('Доступ отозван');
+                } else {
+                    await API.grantTournamentAccess(tournamentId, userId, val);
+                    UI.showToast('Роль сохранена');
                 }
             } catch (error) {
-                UI.showToast('Ошибка изменения доступа', 'error');
-                console.error(error);
-                cb.checked = !cb.checked; // откатываем визуально при ошибке
+                UI.showToast(error.message || 'Ошибка изменения доступа', 'error');
+                openAccessModal();
             }
         });
     });
 }
 
-// Показываем кнопку только суперадмину и вешаем обработчики
 document.addEventListener('DOMContentLoaded', () => {
-    if (manageAccessBtn && API.isSuperadmin()) {
-        manageAccessBtn.style.display = 'inline-block';
+    if (manageAccessBtn) {
+        manageAccessBtn.style.display = 'inline-flex';
         manageAccessBtn.addEventListener('click', openAccessModal);
     }
-    if (closeAccessModalBtn) {
-        closeAccessModalBtn.addEventListener('click', () => {
-            accessModal.classList.remove('active');
-        });
-    }
-    if (accessModal) {
-        accessModal.addEventListener('click', (e) => {
-            if (e.target === accessModal) accessModal.classList.remove('active');
-        });
-    }
+    closeAccessModalBtn?.addEventListener('click', () => accessModal.classList.remove('active'));
+    accessModal?.addEventListener('click', (e) => { if (e.target === accessModal) accessModal.classList.remove('active'); });
 });
-
-
 
 // ===== TOURNAMENT SETTINGS & OVERLAY CUSTOMIZER =====
 (function initTournamentSettingsAndCustomizer() {
@@ -1014,7 +1062,7 @@ document.addEventListener('DOMContentLoaded', () => {
           } catch (_) {}
         }
         window.__mlRefreshTeamStandingsBar = refreshTeamData;
-        refreshTeamData();
+        if (tournament?.is_team_tournament) refreshTeamData();
       }
       setTimeout(ensureBar, 400);
       document.addEventListener('click', (ev) => {
@@ -1060,240 +1108,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const openBtn = document.getElementById('openOverlayThemeBtn');
-  const modal = document.getElementById('overlayThemeModal');
-  if (!openBtn || !modal) return;
-
-  const closeBtn = document.getElementById('closeOverlayThemeModal');
-  const cancelBtn = document.getElementById('cancelOverlayThemeBtn');
-  const resetBtn = document.getElementById('resetOverlayThemeBtn');
-  const saveBtn = document.getElementById('saveOverlayThemeBtn');
-
-  const redRow = document.getElementById('redPaletteRow');
-  const redInput = document.getElementById('ovRedColor');
-  const sheriffRow = document.getElementById('sheriffPaletteRow');
-  const sheriffInput = document.getElementById('ovSheriffColor');
-
-  const frameCheck = document.getElementById('ovPortraitFrame');
-  const opacityRow = document.getElementById('ovPortraitOpacityRow');
-  const opacityInput = document.getElementById('ovPortraitOpacity');
-  const opacityVal = document.getElementById('ovPortraitOpacityVal');
-
-  const logoPreview = document.getElementById('ovLogoPreview');
-  const logoFileInput = document.getElementById('ovLogoFileInput');
-  const uploadLogoBtn = document.getElementById('ovUploadLogoBtn');
-  const clearLogoBtn = document.getElementById('ovClearLogoBtn');
-  const logoUrlInput = document.getElementById('ovLogoUrl');
-
-  const watermarkCheck = document.getElementById('ovResultsWatermark');
-  const hideVigCheck = document.getElementById('ovHideVignette');
-  const holidayCheck = document.getElementById('ovHolidayMode');
-  const daTokenInput = document.getElementById('ovDaToken');
-  const daClearBtn = document.getElementById('ovClearDaTokenBtn');
-  const daEnabledCheck = document.getElementById('ovDaEnabled');
-  let clearSavedDaToken = false;
-  const daDurationInput = document.getElementById('ovDaDuration');
-  const testDonationBtn = document.getElementById('ovTestDonationBtn');
-
-  const DEFAULTS = {
-    overlay_template: 'classic',
-    decor_pack: 'none',
-    broadcast_lang: 'ru',
-    red_color: '#C41E3A',
-    sheriff_color: '#E5A93C',
-    don_variant: 'same',
-    role_display: 'letters',
-    font_family: 'oswald',
-    icon_pack: 'classic',
-    card_style: 'classic',
-    portrait_frame: false,
-    portrait_bg_opacity: 35,
-    rounds_grid_style: 'clean',
-    header_style: 'clean',
-    results_backdrop: 'glass_arena',
-    results_watermark: true,
-    hide_vignette: false,
-    holiday_mode: false,
-    da_token: '',
-    da_enabled: true,
-    da_duration_sec: 8,
-    logo_url: ''
-  };
-
-  let state = { ...DEFAULTS };
-
-  function syncSwatches(row, hex) {
-    const up = (hex || '').toUpperCase();
-    row.querySelectorAll('.cust-swatch').forEach(btn => {
-      btn.classList.toggle('active', (btn.dataset.color || '').toUpperCase() === up);
-    });
-  }
-
-  function renderLogoPreview(url) {
-    if (!logoPreview) return;
-    const clean = (url || '').trim();
-    if (!clean) {
-      logoPreview.innerHTML = '<span style="font-size:11px; color:var(--tx-3);">Нет лого</span>';
-      return;
-    }
-    const img = document.createElement('img');
-    img.src = clean;
-    img.alt = 'Logo';
-    img.onerror = () => {
-      logoPreview.innerHTML = '<span style="font-size:11px; color:#E5484D;">Ошибка URL</span>';
-    };
-    logoPreview.innerHTML = '';
-    logoPreview.appendChild(img);
-  }
-
-  function applyStateToUI() {
-    redInput.value = state.red_color;
-    syncSwatches(redRow, state.red_color);
-
-    sheriffInput.value = state.sheriff_color;
-    syncSwatches(sheriffRow, state.sheriff_color);
-
-    if (!state.decor_pack && state.holiday_mode) state.decor_pack = 'holiday';
-    modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
-      const key = seg.dataset.setting;
-      seg.querySelectorAll('.cust-seg-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.val === state[key]);
-      });
-    });
-    modal.querySelectorAll('.cust-tpl-grid[data-setting]').forEach(grid => {
-      const key = grid.dataset.setting;
-      grid.querySelectorAll('.cust-tpl-card').forEach(card => {
-        card.classList.toggle('active', card.dataset.val === (state[key] || 'classic'));
-      });
-    });
-    clearSavedDaToken = false;
-    const hasSavedDa = Boolean(state.has_da_token || (state.da_token && String(state.da_token).trim()));
-    if (daTokenInput) {
-      daTokenInput.value = '';
-      daTokenInput.placeholder = hasSavedDa
-        ? 'Токен подключён (вставьте новый для замены)'
-        : 'Ссылка виджета DonationAlerts или токен...';
-    }
-    if (daClearBtn) daClearBtn.style.display = hasSavedDa ? 'inline-flex' : 'none';
-    if (daEnabledCheck) daEnabledCheck.checked = state.da_enabled !== false;
-    if (daDurationInput) daDurationInput.value = Number(state.da_duration_sec) || 8;
-
-    frameCheck.checked = Boolean(state.portrait_frame);
-    opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
-    opacityInput.value = state.portrait_bg_opacity;
-    opacityVal.textContent = state.portrait_bg_opacity + '%';
-
-    logoUrlInput.value = state.logo_url || '';
-    renderLogoPreview(state.logo_url);
-
-    watermarkCheck.checked = state.results_watermark !== false;
-    hideVigCheck.checked = Boolean(state.hide_vignette);
-    if (holidayCheck) holidayCheck.checked = Boolean(state.holiday_mode);
-    renderLiveCustomizerSample();
-  }
-
-  function renderLiveCustomizerSample() {
-    const box = document.getElementById('ovLivePreviewStage');
-    if (!box) return;
-    const fontCss = ({
-      oswald: "'Oswald', sans-serif",
-      bebas: "'Sofia Sans Extra Condensed', sans-serif",
-      fira: "'Fira Sans Extra Condensed', sans-serif",
-      alumni: "'Alumni Sans', sans-serif",
-      tektur: "'Tektur', sans-serif"
-    })[state.font_family] || "'Oswald', sans-serif";
-    const tpl = state.overlay_template || 'classic';
-    const redC = state.red_color || '#C41E3A';
-    const shC = state.sheriff_color || '#E5A93C';
-    const donV = state.don_variant || 'same';
-    const en = state.broadcast_lang === 'en';
-    const isIcons = state.role_display === 'icons';
-    const cStyle = state.card_style || 'classic';
-    const gStyle = state.rounds_grid_style || 'clean';
-    const hStyle = state.header_style || 'clean';
-
-    const donStripBg = donV === 'platinum'
-      ? 'linear-gradient(90deg,#64748B,#27303F)'
-      : (donV === 'onyx' ? 'linear-gradient(90deg,#0D0F16,#030407)' : 'linear-gradient(90deg,#181A22,#08090D)');
-    const donNumBg = donV === 'platinum'
-      ? 'linear-gradient(180deg,#E2E8F0,#94A3B8)'
-      : (donV === 'onyx' ? '#090B10' : '#1E222E');
-    const donNumFg = donV === 'platinum' ? '#090B10' : (donV === 'onyx' ? '#FDE68A' : '#FFFFFF');
-    const donBorder = donV === 'onyx' ? '1px solid rgba(229,169,60,0.75)' : (donV === 'platinum' ? '1px solid #FFFFFF' : '1px solid rgba(255,255,255,0.2)');
-
-    const badgeContent = (kind) => {
-      if (!isIcons) {
-        if (kind === 'don') return en ? 'D' : 'Д';
-        if (kind === 'sheriff') return en ? 'S' : 'Ш';
-        return '';
-      }
-      if (kind === 'don') return '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-2-9-5 4-2-6-2 6-5-4-2 9z"/></svg>';
-      if (kind === 'sheriff') return '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9"/></svg>';
-      return '';
-    };
-
-    const stripRadius = tpl === 'console' ? '5px' : (cStyle === 'pill' ? '999px' : '3px');
-    const stripSkew = (tpl === 'apex' || (tpl === 'classic' && cStyle === 'angled')) ? 'skewX(-12deg)' : 'none';
-    const unSkew = stripSkew !== 'none' ? 'skewX(12deg)' : 'none';
-    const frameAlpha = state.portrait_frame ? (Math.max(10, Math.min(85, Number(state.portrait_bg_opacity) || 35)) / 100).toFixed(2) : '0';
-
-    const sampleCards = [
-      { num: '1', nick: en ? 'CITIZEN' : 'МИРНЫЙ', kind: 'red', stripBg: redC, numBg: 'rgba(0,0,0,0.32)', numFg: '#FFF', accent: redC },
-      { num: '4', nick: en ? 'THE DON' : 'ДОН МАФИИ', kind: 'don', stripBg: donStripBg, numBg: donNumBg, numFg: donNumFg, accent: donV === 'onyx' ? '#E5A93C' : '#CBD5E1' },
-      { num: '7', nick: en ? 'SHERIFF' : 'ШЕРИФ', kind: 'sheriff', stripBg: shC, numBg: shC, numFg: '#111318', accent: shC }
-    ];
-
-    const cellCss = gStyle === 'cells'
-      ? 'background:rgba(255,255,255,0.06);border-radius:3px;'
-      : (gStyle === 'lines' ? 'border-bottom:1px solid rgba(255,255,255,0.16);' : '');
-    const hdrCss = hStyle === 'capsule'
-      ? 'background:rgba(15,18,26,0.92);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:3px 11px;'
-      : (hStyle === 'accent_bar' ? `border-right:3px solid ${redC};padding-right:8px;` : '');
-    const logoImg = state.logo_url ? `<img src="${UI.escapeHtml(state.logo_url)}" alt="" style="height:20px;max-width:34px;object-fit:contain;" onerror="this.style.display='none'">` : '';
-
-    box.innerHTML = `
-      <div class="cust-ls-top">
-        <div style="display:inline-flex;align-items:center;gap:4px;">
-          <span style="font-size:10px;color:#94A3B8;margin-right:3px;font-weight:700;letter-spacing:0.06em;">${en ? 'ROUNDS' : 'ХОДЫ'}:</span>
-          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:${redC};color:#FFF;border-radius:3px;${cellCss}">3</span>
-          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:#1E222E;color:#FFF;border-radius:3px;${cellCss}">8</span>
-          <span style="width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:700;background:${shC};color:#111;border-radius:3px;${cellCss}">4</span>
-        </div>
-        <div style="display:inline-flex;align-items:center;gap:6px;font-family:${fontCss};font-size:13px;font-weight:700;letter-spacing:0.04em;color:#F8FAFC;text-transform:uppercase;${hdrCss}">
-          ${logoImg}<span>${UI.escapeHtml((tournament && tournament.name) || 'MAFLEGEND CUP')} · ${en ? 'GAME 1/10' : 'ИГРА 1/10'}</span>
-        </div>
-      </div>
-      <div class="cust-ls-cards">
-        ${sampleCards.map(c => {
-          const bHtml = c.kind !== 'red'
-            ? `<span style="position:absolute;top:5px;right:6px;min-width:19px;height:19px;padding:0 4px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:11px;font-weight:800;background:${c.kind === 'don' ? donNumBg : shC};color:${c.kind === 'don' ? donNumFg : '#111318'};border:${c.kind === 'don' ? donBorder : '1px solid rgba(255,255,255,0.28)'};z-index:3;">${badgeContent(c.kind)}</span>`
-            : '';
-          const monoWrap = tpl === 'monolith'
-            ? `background:rgba(15,19,29,0.92);border:1px solid rgba(255,255,255,0.12);border-top:2.5px solid ${c.accent};border-radius:6px;padding:4px 4px 3px;`
-            : '';
-          const pylonHtml = tpl === 'apex'
-            ? `<div style="position:absolute;left:3px;top:6px;width:16px;height:32px;background:#0D1018;border:1px solid rgba(255,255,255,0.14);border-top:2px solid ${c.accent};border-radius:2px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px 0;font-family:${fontCss};font-size:10px;font-weight:800;color:#FFF;z-index:3;"><span>0${c.num}</span><span style="width:8px;height:2px;background:${c.accent};"></span></div>`
-            : '';
-          const photoBg = state.portrait_frame ? `rgba(18,22,33,${frameAlpha})` : 'transparent';
-          const stripBgFinal = tpl === 'console' ? '#10131B' : c.stripBg;
-          const stripExtra = tpl === 'console' ? `border:1px solid rgba(255,255,255,0.14);border-bottom:2px solid ${c.accent};` : (c.kind === 'don' && donV === 'onyx' ? 'box-shadow:inset 0 1.5px 0 #E5A93C;' : '');
-          const numBlockBg = tpl === 'console' ? (c.kind === 'red' ? redC : c.numBg) : 'rgba(0,0,0,0.32)';
-          const numBlockFg = tpl === 'console' ? (c.kind === 'red' ? '#FFF' : c.numFg) : (c.kind === 'sheriff' && tpl !== 'console' ? '#111318' : '#FFF');
-          const nickFg = (tpl !== 'console' && c.kind === 'sheriff') ? '#111318' : '#FFFFFF';
-          return `<div style="position:relative;${monoWrap}">
-            ${pylonHtml}${bHtml}
-            <div style="height:40px;margin:0 auto;border-radius:5px 5px 0 0;background:${photoBg};display:flex;align-items:flex-end;justify-content:center;overflow:hidden;">
-              <svg viewBox="0 0 48 38" style="height:37px;width:auto;opacity:0.86;"><circle cx="24" cy="12" r="7.5" fill="#4B5568"/><path d="M9 38C9 27 15.5 22 24 22C32.5 22 39 27 39 38Z" fill="#363E50"/></svg>
-            </div>
-            <div style="height:24px;border-radius:${stripRadius};background:${stripBgFinal};transform:${stripSkew};display:flex;align-items:center;overflow:hidden;${stripExtra}">
-              ${tpl === 'apex' ? '' : `<span style="width:21px;height:100%;display:inline-flex;align-items:center;justify-content:center;font-family:${fontCss};font-size:12px;font-weight:800;background:${numBlockBg};color:${numBlockFg};transform:${unSkew};flex-shrink:0;">${c.num}</span>`}
-              <span style="flex:1;text-align:center;font-family:${fontCss};font-size:12px;font-weight:700;letter-spacing:0.03em;color:${nickFg};transform:${unSkew};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;">${c.nick}</span>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>`;
-  }
-
   function updateBroadcastSummaryStrip() {
     const pillsEl = document.getElementById('mlBroadcastActivePills');
     if (!pillsEl || !tournament) return;
@@ -1317,9 +1131,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbl = window.selectedAdminTable || 1;
     const dLink = document.getElementById('previewLiveDayOverlayBtn');
     const nLink = document.getElementById('previewLiveNightSceneBtn');
+    const cTop = document.getElementById('openCasterRoomTopBtn');
+    const cCard = document.getElementById('openCasterLiveRoomBtn');
     if (dLink) dLink.href = `/overlay/index.html?tournament=${encodeURIComponent(tournamentId)}&table=${tbl}&game=1`;
     if (nLink) nLink.href = `/overlay/scene.html?tournament=${encodeURIComponent(tournamentId)}&scene=night&table=${tbl}&layer=preview`;
+    const casterHref = `caster.html?tournament=${encodeURIComponent(tournamentId)}&table=${tbl}`;
+    if (cTop) cTop.href = casterHref;
+    if (cCard) cCard.href = casterHref;
   }
+
   window.__mlUpdateBroadcastStatusStrip = async () => {
     try {
       if (tournamentId) tournament = await API.getTournament(tournamentId);
@@ -1328,244 +1148,9 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   setTimeout(updateBroadcastSummaryStrip, 350);
 
-  function loadStateFromTournament() {
-    const raw = (tournament && tournament.overlay_settings && typeof tournament.overlay_settings === 'object')
-      ? tournament.overlay_settings
-      : {};
-    state = { ...DEFAULTS, ...raw };
-    if (!/^#[0-9A-Fa-f]{6}$/.test(state.red_color || '')) state.red_color = DEFAULTS.red_color;
-    if (!/^#[0-9A-Fa-f]{6}$/.test(state.sheriff_color || '')) state.sheriff_color = DEFAULTS.sheriff_color;
-    applyStateToUI();
-  }
-
-  openBtn.addEventListener('click', () => {
-    loadStateFromTournament();
+  document.getElementById('openOverlayThemeBtn')?.addEventListener('click', () => {
     if (window.MafLegendSceneStudio) {
       window.MafLegendSceneStudio.open({ tournamentId, table: window.selectedAdminTable || 1, rightTab: 'plates' });
-    } else {
-      modal.classList.add('active');
-    }
-  });
-
-  const closeModal = () => modal.classList.remove('active');
-  closeBtn?.addEventListener('click', closeModal);
-  cancelBtn?.addEventListener('click', closeModal);
-  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-
-  redRow.addEventListener('click', (e) => {
-    const sw = e.target.closest('.cust-swatch');
-    if (!sw) return;
-    state.red_color = sw.dataset.color;
-    redInput.value = state.red_color;
-    syncSwatches(redRow, state.red_color);
-    renderLiveCustomizerSample();
-  });
-  redInput.addEventListener('input', () => {
-    state.red_color = redInput.value;
-    syncSwatches(redRow, state.red_color);
-    renderLiveCustomizerSample();
-  });
-
-  sheriffRow.addEventListener('click', (e) => {
-    const sw = e.target.closest('.cust-swatch');
-    if (!sw) return;
-    state.sheriff_color = sw.dataset.color;
-    sheriffInput.value = state.sheriff_color;
-    syncSwatches(sheriffRow, state.sheriff_color);
-    renderLiveCustomizerSample();
-  });
-  sheriffInput.addEventListener('input', () => {
-    state.sheriff_color = sheriffInput.value;
-    syncSwatches(sheriffRow, state.sheriff_color);
-    renderLiveCustomizerSample();
-  });
-
-  modal.querySelectorAll('.cust-seg[data-setting]').forEach(seg => {
-    seg.addEventListener('click', (e) => {
-      const btn = e.target.closest('.cust-seg-btn');
-      if (!btn) return;
-      const key = seg.dataset.setting;
-      state[key] = btn.dataset.val;
-      if (key === 'decor_pack') state.holiday_mode = (btn.dataset.val === 'holiday');
-      seg.querySelectorAll('.cust-seg-btn').forEach(b => b.classList.toggle('active', b === btn));
-      renderLiveCustomizerSample();
-    });
-  });
-
-  modal.querySelectorAll('.cust-tpl-grid[data-setting]').forEach(grid => {
-    grid.addEventListener('click', (e) => {
-      const card = e.target.closest('.cust-tpl-card');
-      if (!card) return;
-      const key = grid.dataset.setting;
-      state[key] = card.dataset.val;
-      grid.querySelectorAll('.cust-tpl-card').forEach(c => c.classList.toggle('active', c === card));
-      renderLiveCustomizerSample();
-    });
-  });
-
-  daClearBtn?.addEventListener('click', () => {
-    clearSavedDaToken = true;
-    state.has_da_token = false;
-    if (daTokenInput) {
-      daTokenInput.value = '';
-      daTokenInput.placeholder = 'Токен будет удалён после нажатия «Применить в эфир»';
-    }
-    daClearBtn.style.display = 'none';
-  });
-
-  testDonationBtn?.addEventListener('click', () => {
-    try {
-      const sock = window.io ? window.io((window.OVERLAY_CONFIG && window.OVERLAY_CONFIG.SOCKET_URL) || location.origin, { auth: { token: API.getToken() } }) : null;
-      if (sock) {
-        sock.on('connect', () => {
-          sock.emit('send_test_donation', { tournamentId });
-          setTimeout(() => { try { sock.disconnect(); } catch (_) {} }, 1200);
-        });
-      }
-      UI.showToast('Тестовый донат отправлен в эфир');
-    } catch (_) {}
-  });
-
-  frameCheck.addEventListener('change', () => {
-    state.portrait_frame = frameCheck.checked;
-    opacityRow.style.display = state.portrait_frame ? 'flex' : 'none';
-    renderLiveCustomizerSample();
-  });
-
-  opacityInput.addEventListener('input', () => {
-    state.portrait_bg_opacity = Number(opacityInput.value) || 35;
-    opacityVal.textContent = state.portrait_bg_opacity + '%';
-    renderLiveCustomizerSample();
-  });
-
-  uploadLogoBtn?.addEventListener('click', () => logoFileInput?.click());
-  logoFileInput?.addEventListener('change', async () => {
-    const file = logoFileInput.files?.[0];
-    if (!file) return;
-    try {
-      uploadLogoBtn.disabled = true;
-      uploadLogoBtn.textContent = 'Загрузка...';
-      const res = await API.uploadTournamentLogo(file);
-      state.logo_url = res.logo_url || '';
-      logoUrlInput.value = state.logo_url;
-      renderLogoPreview(state.logo_url);
-      UI.showToast('Логотип загружен');
-    } catch (err) {
-      UI.showToast(err.message || 'Ошибка загрузки логотипа', 'error');
-    } finally {
-      uploadLogoBtn.disabled = false;
-      uploadLogoBtn.textContent = 'Загрузить с устройства';
-      logoFileInput.value = '';
-    }
-  });
-
-  // Кнопка выбора из ранее загруженных логотипов турниров
-  if (logoUrlInput && logoUrlInput.parentElement && !document.getElementById('ovPickSavedLogoBtn')) {
-    const pickBtn = document.createElement('button');
-    pickBtn.type = 'button';
-    pickBtn.className = 'btn btn-secondary';
-    pickBtn.id = 'ovPickSavedLogoBtn';
-    pickBtn.style.cssText = 'height:30px; padding:0 10px; font-size:12px;';
-    pickBtn.textContent = 'Из загруженных';
-    logoUrlInput.parentElement.insertBefore(pickBtn, clearLogoBtn || logoUrlInput);
-
-    let galBox = null;
-    pickBtn.addEventListener('click', async () => {
-      if (galBox && galBox.style.display !== 'none') { galBox.style.display = 'none'; return; }
-      if (!galBox) {
-        galBox = document.createElement('div');
-        galBox.id = 'mlLogoLibraryWrap';
-        galBox.style.cssText = 'margin-top:8px; padding:8px; background:#0D0F16; border:1px solid #262B3B; border-radius:8px; display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:8px; width:100%; max-height:170px; overflow-y:auto;';
-        logoUrlInput.closest('.cust-row')?.insertAdjacentElement('afterend', galBox);
-      }
-      galBox.style.display = 'grid';
-      galBox.innerHTML = '<span style="font-size:11px;color:#94A3B8;grid-column:1/-1;">Загрузка сохранённых логотипов...</span>';
-      try {
-        const data = await API.request('/upload/logos');
-        const list = Array.isArray(data?.logos) ? data.logos : [];
-        if (!list.length) {
-          galBox.innerHTML = '<span style="font-size:11px;color:#94A3B8;grid-column:1/-1;">Пока нет сохранённых логотипов</span>';
-          return;
-        }
-        galBox.innerHTML = list.map(item =>
-          '<button type="button" data-lurl="' + UI.escapeHtml(item.logo_url) + '" title="' + UI.escapeHtml(item.label || '') + '" style="background:#151823;border:1px solid #2A3042;border-radius:6px;padding:6px;height:56px;cursor:pointer;display:flex;align-items:center;justify-content:center;">' +
-            '<img src="' + UI.escapeHtml(item.logo_url) + '" style="max-width:100%;max-height:42px;object-fit:contain;">' +
-          '</button>'
-        ).join('');
-        galBox.querySelectorAll('[data-lurl]').forEach(b => {
-          b.onclick = () => {
-            state.logo_url = b.dataset.lurl;
-            logoUrlInput.value = state.logo_url;
-            renderLogoPreview(state.logo_url);
-            galBox.style.display = 'none';
-            UI.showToast('Выбран сохранённый логотип');
-          };
-        });
-      } catch (e) {
-        galBox.innerHTML = '<span style="font-size:11px;color:#F87171;grid-column:1/-1;">Ошибка: ' + UI.escapeHtml(e.message) + '</span>';
-      }
-    });
-  }
-
-  clearLogoBtn?.addEventListener('click', () => {
-    state.logo_url = '';
-    logoUrlInput.value = '';
-    renderLogoPreview('');
-  });
-
-  logoUrlInput?.addEventListener('input', () => {
-    state.logo_url = logoUrlInput.value.trim();
-    renderLogoPreview(state.logo_url);
-  });
-
-  resetBtn?.addEventListener('click', () => {
-    state = { ...DEFAULTS };
-    applyStateToUI();
-  });
-
-  saveBtn?.addEventListener('click', async () => {
-    try {
-      saveBtn.disabled = true;
-      state.logo_url = logoUrlInput.value.trim();
-      state.results_watermark = watermarkCheck.checked;
-      state.hide_vignette = hideVigCheck.checked;
-      state.holiday_mode = (state.decor_pack === 'holiday');
-    const typedDa = daTokenInput ? daTokenInput.value.trim() : '';
-    if (typedDa) {
-      state.da_token = typedDa;
-      delete state.clear_da_token;
-    } else if (clearSavedDaToken) {
-      state.da_token = '';
-      state.clear_da_token = true;
-    } else {
-      delete state.da_token;
-      delete state.clear_da_token;
-    }
-    if (daEnabledCheck) state.da_enabled = daEnabledCheck.checked;
-    if (daDurationInput) state.da_duration_sec = Math.max(4, Math.min(20, parseInt(daDurationInput.value, 10) || 8));
-
-      const updated = await API.updateTournament(tournamentId, {
-        overlay_theme: 'obsidian',
-        overlay_settings: state
-      });
-      if (tournament) {
-        tournament.overlay_theme = updated.overlay_theme;
-        tournament.overlay_settings = updated.overlay_settings;
-        loadStateFromTournament();
-        updateBroadcastSummaryStrip();
-      }
-      saveBtn.textContent = '✓ В эфире!';
-      saveBtn.classList.add('btn-applied-ok');
-      if (saveBtn._feedbackTimer) clearTimeout(saveBtn._feedbackTimer);
-      saveBtn._feedbackTimer = setTimeout(() => {
-        saveBtn.textContent = 'Применить в эфир';
-        saveBtn.classList.remove('btn-applied-ok');
-      }, 1700);
-      UI.showToast('Применено в эфир');
-    } catch (err) {
-      UI.showToast('Ошибка сохранения: ' + err.message, 'error');
-    } finally {
-      saveBtn.disabled = false;
     }
   });
 })();
@@ -1575,7 +1160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 (function initSeatingGeneratorModal() {
   document.addEventListener('DOMContentLoaded', () => {
     const openBtn = document.getElementById('openSeatingGeneratorBtn');
-    const modal = document.getElementById('seatingGeneratorModal');
+    const modal = document.getElementById('seatingGeneratorPanel') || document.getElementById('seatingGeneratorModal');
     const closeBtn = document.getElementById('closeSeatingGeneratorModal');
     const stageSelect = document.getElementById('seatingGenStageSelect');
     const overwriteCb = document.getElementById('seatingGenOverwrite');
@@ -1602,7 +1187,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     tabFairBtn?.addEventListener('click', () => switchTab('fairness'));
     tabSchedBtn?.addEventListener('click', () => switchTab('schedule'));
-    closeBtn?.addEventListener('click', () => modal.classList.remove('active'));
+    closeBtn?.addEventListener('click', () => { modal.style.display = 'none'; modal.classList.remove('active'); });
 
     function populateStageOptions(statsData) {
       const total = parseInt(tournament?.total_games, 10) || 0;
@@ -2033,7 +1618,12 @@ document.addEventListener('DOMContentLoaded', () => {
     printBtn?.addEventListener('click', openPrintableSeatingDocument);
 
     async function openModal() {
-      modal.classList.add('active');
+      if (modal.id === 'seatingGeneratorPanel') {
+        if (modal.style.display === 'block') { modal.style.display = 'none'; return; }
+        modal.style.display = 'block';
+      } else {
+        modal.classList.add('active');
+      }
       fairBox.innerHTML = '<div class="loading-state"><p>Загрузка матрицы рассадки...</p></div>';
       try {
         const stats = await API.getTournamentSeatingStats(tournamentId);

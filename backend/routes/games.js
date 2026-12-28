@@ -4,8 +4,26 @@ const router = express.Router();
 const pool = require('../config/database');
 const { v4: uuidv4 } = require('uuid');
 const Game = require('../models/Game');
-const { requireAuth, requireActiveSubscription, requireGameTournamentAccess } = require('../middleware/auth');
-const requireGameWrite = [requireAuth, requireActiveSubscription, requireGameTournamentAccess];
+const { requireAuth, requireActiveSubscription, requireGameTournamentAccess, resolveTournamentRole } = require('../middleware/auth');
+async function requireGameJudgeOrManager(req, res, next) {
+  if (req.user?.role === 'superadmin') return next();
+  const gid = req.params.id;
+  const tid = req.body?.tournament_id;
+  let targetTid = tid;
+  if (!targetTid && gid) {
+    const gr = await pool.query('SELECT tournament_id FROM games WHERE id = $1', [gid]);
+    if (!gr.rows.length) return res.status(404).json({ error: 'Игра не найдена' });
+    targetTid = gr.rows[0].tournament_id;
+  }
+  if (!targetTid) return next();
+  const info = await resolveTournamentRole(req.user, targetTid);
+  if (!info.exists) return res.status(404).json({ error: 'Турнир не найден' });
+  if (!info.role || !info.subscriptionValid || !['owner', 'manager', 'judge'].includes(info.role)) {
+    return res.status(403).json({ error: 'Нет судейских прав для изменения протокола игры' });
+  }
+  next();
+}
+const requireGameWrite = [requireAuth, requireActiveSubscription, requireGameJudgeOrManager];
 
 // Хелпер: достаём io из app в момент вызова, а не при загрузке модуля
 function getIO(req) {

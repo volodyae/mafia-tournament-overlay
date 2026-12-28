@@ -11,7 +11,10 @@
     "test": "node --test --test-concurrency=1 --test-force-exit tests/*.test.js",
     "test:unit": "node --test tests/01-unit.test.js",
     "test:security": "node --test tests/02-security-and-api.test.js",
-    "test:integration": "node --test tests/03-game-mlr-realtime-load.test.js"
+    "test:integration": "node --test tests/03-game-mlr-realtime-load.test.js",
+    "test:contracts": "node --test tests/04-static-contracts-and-dom.test.js",
+    "test:fuzz": "node --test tests/05-property-fuzz-and-contracts.test.js",
+    "qa:full": "node scripts/migrate.js --status && node --test --test-concurrency=1 --test-force-exit tests/*.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

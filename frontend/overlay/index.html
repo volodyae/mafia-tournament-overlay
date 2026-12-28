@@ -2525,6 +2525,50 @@ body.is-night-split .ml-donation-toast {
             filter: grayscale(0.75) brightness(0.82) !important;
             box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6) !important;
         }
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6) !important;
+        }
+        /* Церемония награждения турнира (MVP + 4 ролевые номинации) */
+        .bcast-awards-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+        .bcast-award-card { background: linear-gradient(180deg, rgba(22,25,34,0.95), rgba(11,13,18,0.98)); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; box-shadow: 0 16px 38px rgba(0,0,0,0.55); }
+        .bcast-award-card.aw-civ { border-top: 3px solid var(--red-main, #C41E3A); }
+        .bcast-award-card.aw-sh { border-top: 3px solid var(--sheriff-main, #E5A93C); }
+        .bcast-award-card.aw-maf { border-top: 3px solid #64748B; }
+        .bcast-award-card.aw-don { border-top: 3px solid #F8FAFC; }
+        .bcast-aw-role { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #CBD5E1; }
+        .bcast-aw-ava { width: 104px; height: 113px; border-radius: 12px; object-fit: cover; background: #090B10; border: 1px solid rgba(255,255,255,0.16); }
+        .bcast-aw-nick { font-family: var(--font-display, 'Oswald', sans-serif); font-size: 28px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.02em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bcast-aw-stat { font-size: 14px; font-weight: 600; color: #94A3B8; }
+    </style>
+    <style id="mlAwardsCeremonyCss">
+        .results-overlay.is-awards-ceremony .results-content { height: 920px; align-items: stretch; }
+        .results-overlay.is-awards-ceremony .results-table-wrapper { justify-content: space-between; min-width: 0; padding: 14px 0 18px; }
+        .results-overlay.is-awards-ceremony .results-title-row { margin-bottom: 18px; flex-shrink: 0; }
+        .bcast-awards-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: repeat(2, minmax(0, 1fr)) !important; gap: 18px 20px !important; flex: 1 1 auto; min-height: 0; width: 100%; }
+        .bcast-award-card { position: relative; display: grid; grid-template-columns: 204px minmax(0, 1fr); align-items: stretch; border-radius: 14px; background: radial-gradient(125% 110% at 0% 0%, rgba(var(--aw-rgb, 229, 169, 60), 0.17) 0%, rgba(16, 18, 25, 0) 62%), linear-gradient(155deg, rgba(20, 23, 32, 0.95) 0%, rgba(10, 12, 17, 0.98) 100%); border: 1px solid rgba(255, 255, 255, 0.085); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06); overflow: hidden; opacity: 0; animation: stripSlideIn 0.50s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .bcast-award-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 5; background: linear-gradient(90deg, var(--aw-accent, #E5A93C) 0%, rgba(var(--aw-rgb, 229, 169, 60), 0.25) 100%); box-shadow: 0 0 18px rgba(var(--aw-rgb, 229, 169, 60), 0.45); }
+        .bcast-award-card.role-civilian { --aw-accent: var(--red-main, #D91E36); --aw-rgb: var(--red-rgb, 217, 30, 54); }
+        .bcast-award-card.role-sheriff { --aw-accent: var(--sheriff-main, #E5A93C); --aw-rgb: var(--sheriff-rgb, 229, 169, 60); }
+        .bcast-award-card.role-mafia { --aw-accent: #CBD5E1; --aw-rgb: 148, 163, 184; }
+        .bcast-award-card.role-don { --aw-accent: #F8FAFC; --aw-rgb: 226, 232, 240; }
+        .bcast-award-media { position: relative; width: 204px; height: 100%; overflow: hidden; background: radial-gradient(95% 88% at 50% 28%, rgba(var(--aw-rgb, 229, 169, 60), 0.24) 0%, rgba(8, 10, 14, 0.96) 80%); border-right: 1px solid rgba(255, 255, 255, 0.06); }
+        .bcast-award-media::after { content: ''; position: absolute; inset: 0; z-index: 3; background: linear-gradient(90deg, rgba(10, 12, 17, 0) 64%, rgba(11, 13, 19, 0.92) 100%), linear-gradient(180deg, rgba(10, 12, 17, 0) 66%, rgba(10, 12, 17, 0.88) 100%); pointer-events: none; }
+        .bcast-award-photo { width: 100%; height: 108%; object-fit: cover; object-position: center top; display: block; position: relative; z-index: 2; }
+        .bcast-award-empty { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; color: rgba(255, 255, 255, 0.18); padding-top: 18px; }
+        .bcast-award-empty svg { width: 78%; height: 78%; }
+        .bcast-award-role-emblem { position: absolute; top: 12px; left: 12px; z-index: 4; width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(9, 11, 16, 0.84); border: 1px solid rgba(var(--aw-rgb, 229, 169, 60), 0.50); color: var(--aw-accent, #FFFFFF); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65); }
+        .bcast-award-role-emblem svg { width: 20px; height: 20px; }
+        .bcast-award-body { position: relative; z-index: 4; display: flex; flex-direction: column; justify-content: space-between; padding: 20px 24px 18px 22px; min-width: 0; }
+        .bcast-award-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--aw-accent, #E5A93C); }
+        .bcast-award-kicker::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--aw-accent, #E5A93C); box-shadow: 0 0 10px rgba(var(--aw-rgb, 229, 169, 60), 0.7); flex-shrink: 0; }
+        .bcast-award-main { margin: auto 0; padding: 6px 0; min-width: 0; }
+        .bcast-award-nick { font-size: 38px; font-weight: 700; line-height: 1.04; letter-spacing: 0.02em; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 4px 16px rgba(0, 0, 0, 0.75); }
+        .bcast-award-sub { margin-top: 6px; font-size: 15px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(226, 232, 240, 0.68); }
+        .bcast-award-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+        .bcast-award-metric { display: flex; flex-direction: column; gap: 2px; }
+        .bcast-award-metric-lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: rgba(161, 168, 184, 0.72); }
+        .bcast-award-metric-val { font-size: 22px; font-weight: 700; line-height: 1.1; color: #F8FAFC; font-variant-numeric: tabular-nums; }
+        .bcast-award-metric-val.is-accent { color: var(--aw-accent, #E5A93C); }
+        .bcast-award-unassigned { font-size: 22px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.28); }
     </style>
 </head>
 <body data-font="oswald" data-don="same" data-card="classic" data-grid="clean" data-header="clean" data-res-bg="glass_arena">
@@ -2577,7 +2621,7 @@ body.is-night-split .ml-donation-toast {
 </div>
 
 <script src="/config.js"></script>
-<script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 <script>
     const AVATAR_SILHOUETTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>';
     const CROWN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 19h19v2h-19v-2zm19.57-9.36c-.21-.8-1.04-1.28-1.84-1.06L16.9 9.5 13.18 4.2c-.57-.81-1.79-.81-2.36 0L7.1 9.5 3.77 8.58c-.8-.22-1.63.26-1.84 1.06-.07.27-.06.56.04.82L4.5 17h15l2.53-6.54c.1-.26.11-.55.04-.82z"/></svg>';
@@ -3281,7 +3325,7 @@ if (overlayLayoutMode === 'night_split') {
             const content = document.getElementById('resultsContent');
             const wm = document.getElementById('resultsWatermark');
 
-            overlay.classList.remove('is-grand-finale', 'is-standings-12');
+            overlay.classList.remove('is-grand-finale', 'is-standings-12', 'is-awards-ceremony');
 
             const winTeam = data.result?.winner_team;
             const winText = isEn()
@@ -3292,10 +3336,10 @@ if (overlayLayoutMode === 'night_split') {
             const root = document.documentElement;
             if (winTeam === 'red') {
                 root.style.setProperty('--hero-glow', root.style.getPropertyValue('--red-rgb') || '196, 30, 58');
-                root.style.setProperty('--title-bar-color', 'var(--red-main)');
+                overlay.style.setProperty('--title-bar-color', 'var(--red-main)');
             } else {
                 root.style.setProperty('--hero-glow', '150, 155, 175');
-                root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+                overlay.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
             }
             if (wm) wm.textContent = gameData?.tournament_name || 'MAFIA';
 
@@ -3313,7 +3357,7 @@ if (overlayLayoutMode === 'night_split') {
                 '<div class="results-table-wrapper">' +
                     '<div class="results-title-row">' +
                         '<div class="results-title">' +
-                            '<h2>' + ((parseInt(gameData.tournament_total_tables, 10) || 1) > 1 ? (isEn() ? 'TABLE ' : 'СТОЛ ') + (gameData.table_number || currentTableNumber) + ' · ' : '') + (isEn() ? ('GAME ' + gameData.game_number + ' RESULTS') : ('ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + gameData.game_number)) + ((Number(data.game_multiplier) || 1) > 1 ? ' <span class="final-mult-pill">' + (isEn() ? 'FINAL ×' : 'ФИНАЛ ×') + Number(data.game_multiplier) + '</span>' : '') + '</h2>' +
+                            '<h2>' + ((parseInt(gameData?.tournament_total_tables, 10) || 1) > 1 ? (isEn() ? 'TABLE ' : 'СТОЛ ') + (gameData?.table_number || currentTableNumber) + ' · ' : '') + (isEn() ? ('GAME ' + (gameData?.game_number || 1) + ' RESULTS') : ('ИТОГИ ИГРЫ <span class="numero-sign">№</span>' + (gameData?.game_number || 1))) + ((Number(data.game_multiplier) || 1) > 1 ? ' <span class="final-mult-pill">' + (isEn() ? 'FINAL ×' : 'ФИНАЛ ×') + Number(data.game_multiplier) + '</span>' : '') + '</h2>' +
                             '<div class="subtitle ' + winClass + '">' + winText + '</div>' +
                         '</div>' +
                         getBrandLogoHtml() +
@@ -3349,131 +3393,127 @@ if (overlayLayoutMode === 'night_split') {
                 '</div>';
 
             const container = document.querySelector('.overlay-container');
-            container.classList.add('hidden');
-            container.classList.remove('visible');
-
+            if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
             overlay.classList.add('active', 'fade-in');
             overlay.classList.remove('fade-out');
-            animateScoreCounters();
+            animateScoreCounters(overlay);
             setTimeout(() => overlay.classList.remove('fade-in'), 650);
         } catch (error) {
             console.error('Error showing game scores:', error);
         }
     }
 
-    // =====================================================================
-    // 2. ПРОМЕЖУТОЧНЫЙ РЕЙТИНГ И 3. ФИНАЛЬНАЯ ТАБЛИЦА ЧЕМПИОНА ТУРНИРА
-    // =====================================================================
     async function showTeamStandings(tId) {
-            try {
-                const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/team-standings');
-                if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                const data = await resp.json();
-                const allTeams = data.teams || [];
-                const maxRows = allTeams.length <= 12 ? 12 : 10;
-                const teams = allTeams.slice(0, maxRows);
-                if (teams.length === 0) return;
+        try {
+            const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/team-standings');
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            const allTeams = data.teams || [];
+            const maxRows = allTeams.length <= 12 ? 12 : 10;
+            const teams = allTeams.slice(0, maxRows);
+            if (teams.length === 0) return;
 
-                const isEn = (typeof currentSettings !== 'undefined' && currentSettings && currentSettings.broadcast_lang === 'en');
-                const leader = teams[0];
-                const leaderPhoto = (leader.members && leader.members.find(m => m.photo_url)?.photo_url) || '';
-                const overlay = document.getElementById('resultsOverlay');
-                const content = document.getElementById('resultsContent');
-                const wm = document.getElementById('resultsWatermark');
+            const en = isEn();
+            const leader = teams[0];
+            const leaderPhoto = (leader.members && leader.members.find(m => m.photo_url)?.photo_url) || '';
+            const overlay = document.getElementById('resultsOverlay');
+            const content = document.getElementById('resultsContent');
+            const wm = document.getElementById('resultsWatermark');
 
-                const isFinalStandings = Boolean(data.all_games_confirmed);
-                overlay.classList.toggle('is-grand-finale', isFinalStandings);
-                overlay.classList.toggle('is-standings-12', teams.length >= 11);
+            const isFinalStandings = Boolean(data.all_games_confirmed);
+            overlay.classList.remove('is-awards-ceremony');
+            overlay.classList.toggle('is-grand-finale', isFinalStandings);
+            overlay.classList.toggle('is-standings-12', teams.length >= 11);
 
-                const root = document.documentElement;
-                root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
-                root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
-                if (wm) wm.textContent = isFinalStandings ? 'CHAMPIONS' : (isEn ? 'TEAMS' : 'КОМАНДЫ');
+            const root = document.documentElement;
+            root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
+            overlay.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+            if (wm) wm.textContent = isFinalStandings ? 'CHAMPIONS' : (en ? 'TEAMS' : 'КОМАНДЫ');
 
-                const leaderScoreNum = Number(leader.total_score) || 0;
-                const tName = escapeHtml(data.tournament_name || gameData?.tournament_name || '');
-                const heroKickerHtml = isFinalStandings
-                    ? (CROWN_SVG + '<span>' + (isEn ? 'CHAMPION TEAM' : 'КОМАНДА-ЧЕМПИОН') + '</span>')
-                    : '<span>' + (isEn ? 'LEADING TEAM' : 'ЛИДЕР КОМАНДНОГО ЗАЧЁТА') + '</span>';
-                const mainTitle = isFinalStandings
-                    ? (isEn ? 'FINAL TEAM STANDINGS' : 'ИТОГОВЫЙ КОМАНДНЫЙ ЗАЧЁТ')
-                    : (isEn ? 'TEAM STANDINGS' : 'КОМАНДНЫЙ ЗАЧЁТ');
-                const subTitleHtml = '<div class="subtitle' + (isFinalStandings ? ' win-gold' : '') + '">' +
-                    (tName ? tName + ' · ' : '') +
-                    (isEn ? ('GAMES PLAYED: ' + (data.confirmed_games_count || 0) + ' / ' + (data.total_scheduled_games || 0)) : ('СЫГРАНО ИГР: ' + (data.confirmed_games_count || 0) + ' ИЗ ' + (data.total_scheduled_games || 0))) +
-                    '</div>';
+            const leaderScoreNum = Number(leader.total_score) || 0;
+            const tName = escapeHtml(data.tournament_name || gameData?.tournament_name || '');
+            const heroKickerHtml = isFinalStandings
+                ? (CROWN_SVG + '<span>' + (en ? 'CHAMPION TEAM' : 'КОМАНДА-ЧЕМПИОН') + '</span>')
+                : '<span>' + (en ? 'LEADING TEAM' : 'ЛИДЕР КОМАНДНОГО ЗАЧЁТА') + '</span>';
+            const mainTitle = isFinalStandings
+                ? (en ? 'FINAL TEAM STANDINGS' : 'ИТОГОВЫЙ КОМАНДНЫЙ ЗАЧЁТ')
+                : (en ? 'TEAM STANDINGS' : 'КОМАНДНЫЙ ЗАЧЁТ');
+            const subTitleHtml = '<div class="subtitle' + (isFinalStandings ? ' win-gold' : '') + '">' +
+                (tName ? tName + ' · ' : '') +
+                (en ? ('GAMES PLAYED: ' + (data.confirmed_games_count || 0) + ' / ' + (data.total_scheduled_games || 0)) : ('СЫГРАНО ИГР: ' + (data.confirmed_games_count || 0) + ' ИЗ ' + (data.total_scheduled_games || 0))) +
+                '</div>';
 
-                const rowsClass = teams.length >= 11 ? 'is-compact-12' : '';
-                const rowsHtml = teams.map((tm, i) => {
-                    const gp = Number(tm.games_played) || 0;
-                    const winsNum = Number(tm.wins) || 0;
-                    const extraNum = Number(tm.total_extra) || 0;
-                    const totalNum = Number(tm.total_score) || 0;
-                    const avgStr = gp > 0 ? (totalNum / gp).toFixed(2) : '';
-                    const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
-                    const notStartedCls = gp === 0 ? 'is-not-started' : '';
-                    const ava = (tm.members && tm.members.find(m => m.photo_url)?.photo_url) || '';
-                    const membersLine = (tm.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
+            const rowsClass = teams.length >= 11 ? 'is-compact-12' : '';
+            const rowsHtml = teams.map((tm, i) => {
+                const gp = Number(tm.games_played) || 0;
+                const winsNum = Number(tm.wins) || 0;
+                const extraNum = Number(tm.total_extra) || 0;
+                const totalNum = Number(tm.total_score) || 0;
+                const avgStr = gp > 0 ? (totalNum / gp).toFixed(2) : '';
+                const topCls = i < 3 ? 'is-top-' + (i + 1) : '';
+                const notStartedCls = gp === 0 ? 'is-not-started' : '';
+                const ava = (tm.members && tm.members.find(m => m.photo_url)?.photo_url) || '';
+                const membersLine = (tm.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
 
-                    return '<div class="bcast-row bcast-grid-standings ' + topCls + ' ' + notStartedCls + '" style="animation-delay:' + (70 + i * 30) + 'ms">' +
-                        '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
-                        '<div class="bcast-avatar-wrap">' +
-                            (ava
-                                ? '<img src="' + escapeHtml(ava) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
-                                : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
-                        '</div>' +
-                        '<div class="bcast-tier-bar"></div>' +
-                        '<div class="bcast-nick-cell" style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0;">' +
-                            '<span class="bcast-nick" style="line-height:1.1;">' + escapeHtml(tm.team_name) + '</span>' +
-                            (membersLine ? '<span style="font-size:12px; font-weight:500; color:rgba(255,255,255,0.52); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; margin-top:2px;">' + membersLine + '</span>' : '') +
-                        '</div>' +
-                        '<div class="bcast-val">' + (gp > 0 ? gp : '<span class="bcast-dot">&middot;</span>') + '</div>' +
-                        '<div class="bcast-val">' + (gp > 0 && winsNum > 0 ? winsNum : '<span class="bcast-dot">&middot;</span>') + '</div>' +
-                        '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + (gp > 0 ? formatScoreCell(extraNum) : '<span class="bcast-dot">&middot;</span>') + '</div>' +
-                        '<div class="bcast-val is-avg">' + (gp > 0 ? avgStr : '<span class="bcast-dot">&middot;</span>') + '</div>' +
-                        (gp > 0
-                            ? '<div class="bcast-total" data-count-to="' + totalNum + '">' + formatScoreTotal(totalNum) + '</div>'
-                            : '<div class="bcast-total" style="color:rgba(255,255,255,0.32);">0</div>') +
-                    '</div>';
-                }).join('');
-
-                const leaderMembers = (leader.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
-                content.innerHTML =
-                    '<div class="results-hero">' +
-                        (leaderPhoto
-                            ? '<img src="' + escapeHtml(leaderPhoto) + '" alt="' + escapeHtml(leader.team_name) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
-                            : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
-                        '<div class="results-hero-caption">' +
-                            '<div class="results-hero-kicker">' + heroKickerHtml + '</div>' +
-                            '<div class="results-hero-name">' + escapeHtml(leader.team_name) + '</div>' +
-                            (leaderMembers ? '<div style="font-size:13px; color:rgba(255,255,255,0.68); margin-top:2px; text-align:center;">' + leaderMembers + '</div>' : '') +
-                            '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + leaderScoreNum + '">' + formatScoreTotal(leaderScoreNum) + '</span><span>' + pluralizePoints(leaderScoreNum) + '</span></div>' +
-                        '</div>' +
+                return '<div class="bcast-row bcast-grid-standings ' + topCls + ' ' + notStartedCls + '" style="animation-delay:' + (70 + i * 30) + 'ms">' +
+                    '<div class="bcast-rank">' + renderRankCell(i) + '</div>' +
+                    '<div class="bcast-avatar-wrap">' +
+                        (ava
+                            ? '<img src="' + escapeHtml(ava) + '" class="bcast-avatar" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'block\';"><div class="bcast-avatar-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                            : '<div class="bcast-avatar-empty">' + AVATAR_SILHOUETTE + '</div>') +
                     '</div>' +
-                    '<div class="results-table-wrapper">' +
-                        '<div class="results-title-row">' +
-                            '<div class="results-title"><h2>' + mainTitle + '</h2>' + subTitleHtml + '</div>' +
-                            getBrandLogoHtml() +
-                        '</div>' +
-                        '<div class="bcast-head bcast-grid-standings">' +
-                            '<div>' + (isEn ? 'RANK' : 'МЕСТО') + '</div><div></div><div></div><div class="al-left">' + (isEn ? 'TEAM' : 'КОМАНДА') + '</div>' +
-                            '<div>' + (isEn ? 'GP' : 'ИГРЫ') + '</div><div>' + (isEn ? 'WINS' : 'ПОБЕДЫ') + '</div><div>' + (isEn ? 'EXTRA' : 'ДОП.') + '</div><div>' + (isEn ? 'AVG' : 'СРЕД.') + '</div><div class="al-right">' + (isEn ? 'POINTS' : 'БАЛЛЫ') + '</div>' +
-                        '</div>' +
-                        '<div class="bcast-rows ' + rowsClass + '">' + rowsHtml + '</div>' +
-                    '</div>';
+                    '<div class="bcast-tier-bar"></div>' +
+                    '<div class="bcast-nick-cell" style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; min-width:0;">' +
+                        '<span class="bcast-nick" style="line-height:1.1;">' + escapeHtml(tm.team_name) + '</span>' +
+                        (membersLine ? '<span style="font-size:12px; font-weight:500; color:rgba(255,255,255,0.52); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; margin-top:2px;">' + membersLine + '</span>' : '') +
+                    '</div>' +
+                    '<div class="bcast-val">' + (gp > 0 ? gp : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                    '<div class="bcast-val">' + (gp > 0 && winsNum > 0 ? winsNum : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                    '<div class="bcast-val ' + (extraNum < 0 ? 'is-neg' : '') + '">' + (gp > 0 ? formatScoreCell(extraNum) : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                    '<div class="bcast-val is-avg">' + (gp > 0 ? avgStr : '<span class="bcast-dot">&middot;</span>') + '</div>' +
+                    (gp > 0
+                        ? '<div class="bcast-total" data-count-to="' + totalNum + '">' + formatScoreTotal(totalNum) + '</div>'
+                        : '<div class="bcast-total" style="color:rgba(255,255,255,0.32);">0</div>') +
+                '</div>';
+            }).join('');
 
-                const container = document.querySelector('.overlay-container');
-                if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
-                overlay.classList.add('active', 'fade-in');
-                overlay.classList.remove('fade-out');
-                animateScoreCounters(overlay);
-                setTimeout(() => overlay.classList.remove('fade-in'), 650);
-            } catch (error) {
-                console.error('Team standings render error:', error);
-            }
+            const leaderMembers = (leader.members || []).map(m => escapeHtml(m.nickname)).join(' · ');
+            content.innerHTML =
+                '<div class="results-hero">' +
+                    (leaderPhoto
+                        ? '<img src="' + escapeHtml(leaderPhoto) + '" alt="' + escapeHtml(leader.team_name) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                        : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                    '<div class="results-hero-caption">' +
+                        '<div class="results-hero-kicker">' + heroKickerHtml + '</div>' +
+                        '<div class="results-hero-name">' + escapeHtml(leader.team_name) + '</div>' +
+                        (leaderMembers ? '<div style="font-size:13px; color:rgba(255,255,255,0.68); margin-top:2px; text-align:center;">' + leaderMembers + '</div>' : '') +
+                        '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + leaderScoreNum + '">' + formatScoreTotal(leaderScoreNum) + '</span><span>' + pluralizePoints(leaderScoreNum) + '</span></div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="results-table-wrapper">' +
+                    '<div class="results-title-row">' +
+                        '<div class="results-title"><h2>' + mainTitle + '</h2>' + subTitleHtml + '</div>' +
+                        getBrandLogoHtml() +
+                    '</div>' +
+                    '<div class="bcast-head bcast-grid-standings">' +
+                        '<div>' + (en ? 'RANK' : 'МЕСТО') + '</div><div></div><div></div><div class="al-left">' + (en ? 'TEAM' : 'КОМАНДА') + '</div>' +
+                        '<div>' + (en ? 'GP' : 'ИГРЫ') + '</div><div>' + (en ? 'WINS' : 'ПОБЕДЫ') + '</div><div>' + (en ? 'EXTRA' : 'ДОП.') + '</div><div>' + (en ? 'AVG' : 'СРЕД.') + '</div><div class="al-right">' + (en ? 'POINTS' : 'БАЛЛЫ') + '</div>' +
+                    '</div>' +
+                    '<div class="bcast-rows ' + rowsClass + '">' + rowsHtml + '</div>' +
+                '</div>';
+
+            const container = document.querySelector('.overlay-container');
+            if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
+            overlay.classList.add('active', 'fade-in');
+            overlay.classList.remove('fade-out');
+            animateScoreCounters(overlay);
+            setTimeout(() => overlay.classList.remove('fade-in'), 650);
+        } catch (error) {
+            console.error('Team standings render error:', error);
         }
+    }
 
-        async function showTournamentStandings(tId) {
+    async function showTournamentStandings(tId) {
         try {
             const resp = await fetch(API_BASE_URL + '/tournaments/' + tId + '/standings');
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -3496,12 +3536,13 @@ if (overlayLayoutMode === 'night_split') {
                 ? Boolean(data.all_games_confirmed)
                 : (totalGames > 0 && currGame >= totalGames);
 
+            overlay.classList.remove('is-awards-ceremony');
             overlay.classList.toggle('is-grand-finale', isFinalStandings);
             overlay.classList.toggle('is-standings-12', standings.length >= 11);
 
             const root = document.documentElement;
             root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
-            root.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+            overlay.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
             if (wm) wm.textContent = isFinalStandings ? 'CHAMPION' : (gameData?.tournament_name || 'РЕЙТИНГ');
 
             const leaderScoreNum = Number(leader.total_score) || 0;
@@ -3590,10 +3631,7 @@ if (overlayLayoutMode === 'night_split') {
                 '</div>';
 
             const container = document.querySelector('.overlay-container');
-            if (container) {
-                container.classList.add('hidden');
-                container.classList.remove('visible');
-            }
+            if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
             overlay.classList.add('active', 'fade-in');
             overlay.classList.remove('fade-out');
             animateScoreCounters(overlay);
@@ -3603,16 +3641,162 @@ if (overlayLayoutMode === 'night_split') {
         }
     }
 
+    const AWARD_SHIELD_SVG = '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M16 3L5 7.5v7.8C5 22.4 9.7 28.6 16 30c6.3-1.4 11-7.6 11-14.7V7.5L16 3zm0 4.3l7 2.9v5.1c0 4.9-3.1 9.4-7 10.7-3.9-1.3-7-5.8-7-10.7v-5.1l7-2.9z"/></svg>';
+
+    function getAwardRoleSvg(roleKey) {
+        if (roleKey === 'sheriff' && typeof ROLE_SVGS !== 'undefined' && ROLE_SVGS.sheriff) return ROLE_SVGS.sheriff;
+        if (roleKey === 'mafia' && typeof ROLE_SVGS !== 'undefined' && ROLE_SVGS.mafia) return ROLE_SVGS.mafia;
+        if (roleKey === 'don' && typeof ROLE_SVGS !== 'undefined' && ROLE_SVGS.don) return ROLE_SVGS.don;
+        return AWARD_SHIELD_SVG;
+    }
+
+    async function showTournamentAwards(tId) {
+        try {
+            const res = await fetch(API_BASE_URL + '/tournaments/' + encodeURIComponent(tId) + '/awards?_t=' + Date.now());
+            if (!res.ok) return;
+            const data = await res.json();
+            const awards = data.awards || {};
+            const overlay = document.getElementById('resultsOverlay');
+            const content = document.getElementById('resultsContent');
+            if (!overlay || !content) return;
+
+            const pickWinner = (catObj) => {
+                if (!catObj) return null;
+                if (catObj.unassigned || catObj.override_player_id === '__none__') return null;
+                if (catObj.winner && catObj.winner.nickname) return catObj.winner;
+                if (catObj.nickname) return catObj;
+                if (Array.isArray(catObj.candidates) && catObj.candidates.length > 0) {
+                    const qualified = catObj.candidates.find(c => c.qualified !== false && (Number(c.wins ?? c.role_wins) || 0) > 0);
+                    return qualified || catObj.candidates[0];
+                }
+                return null;
+            };
+
+            overlay.classList.remove('is-standings-12');
+            overlay.classList.add('is-grand-finale', 'is-awards-ceremony');
+            const root = document.documentElement;
+            root.style.setProperty('--hero-glow', root.style.getPropertyValue('--sheriff-rgb') || '229, 169, 60');
+            overlay.style.setProperty('--title-bar-color', 'var(--sheriff-main)');
+
+            const wm = document.getElementById('resultsWatermark');
+            if (wm) wm.textContent = 'MVP';
+
+            const mvp = pickWinner(awards.mvp);
+            const mvpNick = mvp ? mvp.nickname : (isEn() ? 'TBD' : 'ОПРЕДЕЛЯЕТСЯ');
+            const mvpPhoto = mvp ? (mvp.photo_url || '') : '';
+            const mvpExtra = mvp && mvp.extra_points != null ? Number(mvp.extra_points) : null;
+            const mvpPts = mvp ? (mvpExtra !== null && mvpExtra > 0 ? mvpExtra : (Number(mvp.standings_total ?? mvp.total_score ?? mvp.total_pts ?? mvp.mvp_index) || 0)) : 0;
+            const mvpHasExtra = mvpExtra !== null && mvpExtra > 0;
+
+            const roleOrder = [
+                { key: 'best_civilian', fallbackKey: 'civilian', svgKey: 'civilian', cls: 'role-civilian', ru: 'ЛУЧШИЙ МИРНЫЙ',  en: 'BEST CIVILIAN' },
+                { key: 'best_sheriff',  fallbackKey: 'sheriff',  svgKey: 'sheriff',  cls: 'role-sheriff',  ru: 'ЛУЧШИЙ ШЕРИФ',   en: 'BEST SHERIFF' },
+                { key: 'best_mafia',    fallbackKey: 'mafia',    svgKey: 'mafia',    cls: 'role-mafia',    ru: 'ЛУЧШАЯ МАФИЯ',   en: 'BEST MAFIA' },
+                { key: 'best_don',      fallbackKey: 'don',      svgKey: 'don',      cls: 'role-don',      ru: 'ЛУЧШИЙ ДОН',     en: 'BEST DON' }
+            ];
+
+            const cardsHtml = roleOrder.map((rc, idx) => {
+                const cat = awards[rc.key] || awards[rc.fallbackKey] || null;
+                const w = pickWinner(cat);
+                const titleTxt = isEn() ? rc.en : rc.ru;
+                const roleSvg = getAwardRoleSvg(rc.svgKey);
+                if (!w) {
+                    return '<div class="bcast-award-card ' + rc.cls + '" style="animation-delay:' + (90 + idx * 65) + 'ms">' +
+                        '<div class="bcast-award-media">' +
+                            '<div class="bcast-award-role-emblem">' + roleSvg + '</div>' +
+                            '<div class="bcast-award-empty">' + AVATAR_SILHOUETTE + '</div>' +
+                        '</div>' +
+                        '<div class="bcast-award-body">' +
+                            '<div class="bcast-award-kicker">' + titleTxt + '</div>' +
+                            '<div class="bcast-award-main"><div class="bcast-award-unassigned">' + (isEn() ? 'NOT ASSIGNED' : 'НЕ НАЗНАЧЕНО') + '</div></div>' +
+                            '<div class="bcast-award-metrics">' +
+                                '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'GAMES' : 'ИГР') + '</span><span class="bcast-award-metric-val">&mdash;</span></div>' +
+                                '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'WINS' : 'ПОБЕД') + '</span><span class="bcast-award-metric-val">&mdash;</span></div>' +
+                                '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'WINRATE' : 'ВИНРЕЙТ') + '</span><span class="bcast-award-metric-val">&mdash;</span></div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+                }
+                const rGames = Number(w.games ?? w.role_games ?? w.games_played) || 0;
+                const rWins = Number(w.wins ?? w.role_wins) || 0;
+                const wr = w.win_rate != null ? Math.round(Number(w.win_rate)) : (rGames > 0 ? Math.round((rWins / rGames) * 100) : 0);
+                const rawIdx = w.shrinkage_score ?? w.bayesian_score ?? w.award_score ?? w.raw_pts ?? w.role_pts ?? w.standings_total ?? w.total_score;
+                const rScore = rawIdx != null ? Number(rawIdx).toFixed(2) : '0.00';
+                return '<div class="bcast-award-card ' + rc.cls + '" style="animation-delay:' + (90 + idx * 65) + 'ms">' +
+                    '<div class="bcast-award-media">' +
+                        '<div class="bcast-award-role-emblem">' + roleSvg + '</div>' +
+                        (w.photo_url
+                            ? '<img src="' + escapeHtml(w.photo_url) + '" class="bcast-award-photo" alt="' + escapeHtml(w.nickname) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="bcast-award-empty" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                            : '<div class="bcast-award-empty">' + AVATAR_SILHOUETTE + '</div>') +
+                    '</div>' +
+                    '<div class="bcast-award-body">' +
+                        '<div class="bcast-award-kicker">' + titleTxt + '</div>' +
+                        '<div class="bcast-award-main">' +
+                            '<div class="bcast-award-nick">' + escapeHtml(w.nickname) + '</div>' +
+                            '<div class="bcast-award-sub">' + (isEn() ? 'ROLE RATING ' : 'РЕЙТИНГ РОЛИ ') + rScore + '</div>' +
+                        '</div>' +
+                        '<div class="bcast-award-metrics">' +
+                            '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'ROLE GP' : 'НА РОЛИ') + '</span><span class="bcast-award-metric-val">' + rGames + '</span></div>' +
+                            '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'WINS' : 'ПОБЕД') + '</span><span class="bcast-award-metric-val">' + rWins + ' / ' + rGames + '</span></div>' +
+                            '<div class="bcast-award-metric"><span class="bcast-award-metric-lbl">' + (isEn() ? 'WINRATE' : 'ВИНРЕЙТ') + '</span><span class="bcast-award-metric-val is-accent">' + wr + '%</span></div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+
+            const rawTrnName = String(data.tournament_name || gameData?.tournament_name || '').trim();
+            const isTrashTestName = /^(удалить|тест|test)$/i.test(rawTrnName);
+            const confirmedCnt = Number(data.confirmed_games_count ?? data.total_confirmed_games) || 0;
+            const subParts = [];
+            if (rawTrnName && !isTrashTestName) subParts.push(escapeHtml(rawTrnName));
+            subParts.push(isEn() ? 'TOURNAMENT NOMINATIONS' : 'ИТОГОВЫЕ НОМИНАЦИИ');
+            if (confirmedCnt > 0) subParts.push((isEn() ? 'GAMES: ' : 'ПАРТИЙ В ЗАЧЁТЕ: ') + confirmedCnt);
+
+            content.innerHTML =
+                '<div class="results-hero">' +
+                    (mvpPhoto
+                        ? '<img src="' + escapeHtml(mvpPhoto) + '" alt="' + escapeHtml(mvpNick) + '" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';"><div class="leader-placeholder" style="display:none;">' + AVATAR_SILHOUETTE + '</div>'
+                        : '<div class="leader-placeholder">' + AVATAR_SILHOUETTE + '</div>') +
+                    '<div class="results-hero-caption">' +
+                        '<div class="results-hero-kicker">' + CROWN_SVG + '<span>' + (isEn() ? 'TOURNAMENT MVP' : 'MVP ТУРНИРА') + '</span></div>' +
+                        '<div class="results-hero-name">' + escapeHtml(mvpNick) + '</div>' +
+                        '<div class="results-hero-pts"><span class="pts-num" data-count-to="' + mvpPts + '">' + (mvpHasExtra ? '+' : '') + formatScoreTotal(mvpPts) + '</span><span>' + (mvpHasExtra ? (isEn() ? 'EXTRA PTS' : 'ДОП. БАЛЛОВ') : pluralizePoints(mvpPts)) + '</span></div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="results-table-wrapper">' +
+                    '<div class="results-title-row">' +
+                        '<div class="results-title">' +
+                            '<h2>' + (isEn() ? 'TOURNAMENT AWARDS' : 'ЛУЧШИЕ ИГРОКИ ТУРНИРА') + '</h2>' +
+                            '<div class="subtitle win-gold">' + subParts.join(' &middot; ') + '</div>' +
+                        '</div>' +
+                        getBrandLogoHtml() +
+                    '</div>' +
+                    '<div class="bcast-awards-grid">' + cardsHtml + '</div>' +
+                '</div>';
+
+            const container = document.querySelector('.overlay-container');
+            if (container) { container.classList.add('hidden'); container.classList.remove('visible'); }
+            overlay.classList.add('active', 'fade-in');
+            overlay.classList.remove('fade-out');
+            animateScoreCounters(overlay);
+            setTimeout(() => overlay.classList.remove('fade-in'), 650);
+        } catch (err) {
+            console.error('Awards overlay render error:', err);
+        }
+    }
+
     function hideResultsOverlay() {
         const overlay = document.getElementById('resultsOverlay');
         if (!overlay.classList.contains('active')) return;
         overlay.classList.add('fade-out');
         overlay.classList.remove('fade-in');
         setTimeout(() => {
-            overlay.classList.remove('active', 'fade-out', 'is-grand-finale');
+            overlay.classList.remove('active', 'fade-out', 'is-grand-finale', 'is-awards-ceremony');
             const container = document.querySelector('.overlay-container');
-            container.classList.remove('hidden');
-            container.classList.add('visible');
+            if (container) {
+                container.classList.remove('hidden');
+                container.classList.add('visible');
+            }
         }, 400);
     }
 
@@ -3637,7 +3821,7 @@ if (overlayLayoutMode === 'night_split') {
     }
 
     function connectWebSocket() {
-        socket = io(SOCKET_URL);
+        socket = io(SOCKET_URL, { transports: ['websocket', 'polling'] });
 
         socket.on('connect', () => {
             socketConnected = true;
@@ -3689,6 +3873,11 @@ if (overlayLayoutMode === 'night_split') {
         socket.on('show_tournament_standings', (data) => {
             if (!data || !data.tournamentId) return;
             showTournamentStandings(data.tournamentId);
+        });
+
+        socket.on('show_tournament_awards', (data) => {
+            if (!data || !data.tournamentId) return;
+            showTournamentAwards(data.tournamentId);
         });
 
         socket.on('switch_overlay_game', (data) => {

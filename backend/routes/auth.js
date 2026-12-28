@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const {
   generateToken,
   generateObsDockToken,
+  hasDelegatedActiveAssignment,
   requireAuth,
   requireActiveSubscription,
   requireSuperadmin,
@@ -57,9 +58,9 @@ router.post('/login', loginRateLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Неверный логин или пароль' });
     }
 
-    // Проверяем подписку (кроме суперадмина)
+    // Проверяем подписку (кроме суперадмина и приглашённых судей/кастеров активных клубных/мультистоловых турниров)
     if (user.role !== 'superadmin' && user.subscription_until) {
-      if (new Date(user.subscription_until) < new Date()) {
+      if (new Date(user.subscription_until) < new Date() && !(await hasDelegatedActiveAssignment(user.id))) {
         return res.status(403).json({ error: 'Подписка истекла. Обратитесь к администратору.' });
       }
     }
@@ -183,11 +184,22 @@ router.post('/users', requireAuth, requireSuperadmin, async (req, res) => {
       subscriptionUntil.setDate(subscriptionUntil.getDate() + subscription_days);
     }
 
+    const newUserId = uuidv4();
+    const cleanUname = username.trim().toLowerCase();
     const result = await pool.query(
       `INSERT INTO users (id, username, password_hash, role, subscription_until, is_active)
        VALUES ($1, $2, $3, 'user', $4, TRUE)
        RETURNING id, username, role, subscription_until, is_active, created_at`,
-      [uuidv4(), username.trim().toLowerCase(), passwordHash, subscriptionUntil]
+      [newUserId, cleanUname, passwordHash, subscriptionUntil]
+    );
+    const orgRes = await pool.query(
+      `INSERT INTO organizations (id, name, is_personal, owner_user_id, plan_tier, subscription_until)
+       VALUES (gen_random_uuid(), $1, TRUE, $2, 'solo', $3) RETURNING id`,
+      ['Организация · ' + cleanUname, newUserId, subscriptionUntil]
+    );
+    await pool.query(
+      `INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, 'owner') ON CONFLICT DO NOTHING`,
+      [orgRes.rows[0].id, newUserId]
     );
 
     res.status(201).json(result.rows[0]);
@@ -224,6 +236,10 @@ router.put('/users/:id', requireAuth, requireSuperadmin, async (req, res) => {
 
       await pool.query(
         'UPDATE users SET subscription_until = $1 WHERE id = $2',
+        [baseDate, userId]
+      );
+      await pool.query(
+        'UPDATE organizations SET subscription_until = $1, updated_at = NOW() WHERE owner_user_id = $2 AND is_personal = TRUE',
         [baseDate, userId]
       );
     }

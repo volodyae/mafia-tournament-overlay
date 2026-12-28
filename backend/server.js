@@ -58,6 +58,7 @@ const importRouter = require('./routes/import');
 const presetsRouter = require('./routes/presets');
 const seriesRouter = require('./routes/series');
 const seriesStatsRouter = require('./routes/seriesStats');
+const organizationsRouter = require('./routes/organizations');
 
 // API Routes
 app.use('/api/auth', authRouter);
@@ -70,6 +71,7 @@ app.use('/api/import', importRouter);
 app.use('/api/presets', presetsRouter);
 app.use('/api/series', seriesRouter);
 app.use('/api/series-stats', seriesStatsRouter);
+app.use('/api/organizations', organizationsRouter);
 app.use('/uploads', express.static(path.join(__dirname, '../frontend/uploads'), {
   setHeaders: (res, filePath) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -137,6 +139,8 @@ async function startServer() {
 
     const PORT = process.env.PORT || 3000;
     const HOST = '0.0.0.0';
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
 
     server.listen(PORT, HOST, () => {
       console.log(`🚀 Server running on http://${HOST}:${PORT}`);
